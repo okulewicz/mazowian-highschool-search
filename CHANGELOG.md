@@ -9,10 +9,26 @@ All notable changes to this project are documented here, following
 
 - Initial architecture and implementation briefs for the six project
   components.
-- A fixture-tested GTFS refresh command and candidate source registry for
-  Warsaw, WKD, and Polish Trains static and realtime feeds. Feed downloads and
-  snapshot publication remain disabled pending explicit owner approval.
+- Local transport refresh container for Kuran static GTFS feeds and Geofabrik
+  Mazowieckie OSM, plus pinned OTP v2.10 graph building, smoke testing, and
+  atomic activation.
+- Offline transport and routing fixture tests and local Compose instructions.
+- Local point-to-point map, PMTiles generation, Compose update job and
+  Playwright fixture tests. Regional deployment is not yet verified.
+- Isolated local test scripts with an option to select a cached snapshot.
+- WKD-only local deployment configuration while the other feed terms are
+  reviewed.
+- Separate, disabled candidate registry/importer for static and realtime
+  sources, their attribution and freshness metadata.
+- A synthetic two-feed regression covering rail, city buses and frontend
+  routing without downloading regional GTFS data.
+- Optional local WKD+WTP configuration requiring the complete feed attribution.
+- Optional Polish Trains configuration including Koleje Mazowieckie, requiring
+  the feed's complete attribution.
 
 ### Changed
 
 - CI whitespace checks compare full pull-request and push event ranges.
+- Transit searches prefer transit itineraries and disclose walking-only
+  fallbacks; source coverage and schedule validity are shown in the UI.
+- OTP no longer infers in-seat transfers from GTFS block IDs.

@@ -9,20 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  transport-data-tests:
-    name: Transport-data fixture tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-        with:
-          persist-credentials: false
-      - name: Run fixture tests
-        run: python3 -m unittest discover -s components/transport-data/tests -v
-
   scaffold:
-    name: Scaffold checks
+    name: Scaffold checks (not application tests)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -61,4 +49,31 @@ jobs:
           else
             git show --format= --check HEAD
           fi
-      # Add component-specific checks as more application code is introduced.
+
+  application:
+    name: Offline application tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.15.0
+          cache: npm
+          cache-dependency-path: components/frontend/package-lock.json
+      - name: Unit tests and frontend build
+        run: |
+          python3 -m unittest discover -s components/transport-data -p 'test_*.py'
+          python3 -m unittest discover -s components/transport-data/tests -p 'test_*.py'
+          python3 -m unittest discover -s components/transport-data/tiles -p 'test_*.py'
+          python3 -m unittest discover -s components/routing -p 'test_*.py'
+          cd components/frontend
+          npm ci
+          npm test
+          npm run build
+      - name: Build integration images
+        run: docker compose --profile jobs --profile tests build update frontend e2e
+      - name: Run Playwright against synthetic data
+        run: bash tests/integration/run.sh

@@ -7,12 +7,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 COMPONENT_DIR = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location("transport_refresh", COMPONENT_DIR / "refresh.py")
+SPEC = importlib.util.spec_from_file_location("transport_refresh", COMPONENT_DIR / "candidate_refresh.py")
 refresh_module = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(refresh_module)
 
 ATTRIBUTIONS = (
-    "ZTM Warszawa\nMikołaj Kuranowski\nOpenStreetMap contributors\n"
+    "Zarząd Transportu Miejskiego w Warszawie\nMikołaj Kuranowski\nOpenStreetMap contributors\n"
 )
 
 
@@ -33,16 +33,15 @@ def static_feed(attributions=ATTRIBUTIONS, unsafe_path=None, table_overrides=Non
             "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n"
             "t,08:00:00,08:00:00,s,1\n"
         ),
+        "calendar.txt": (
+            "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
+            "s,1,1,1,1,1,0,0,20260101,20991231\n"
+        ),
     }
     tables.update(table_overrides or {})
     with zipfile.ZipFile(buffer, "w") as archive:
         for filename, contents in tables.items():
             archive.writestr(filename, contents)
-        archive.writestr(
-            "calendar.txt",
-            "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
-            "s,1,1,1,1,1,0,0,20260101,20261231\n",
-        )
         if attributions is not None:
             archive.writestr("attributions.txt", attributions)
         if unsafe_path:
@@ -70,6 +69,7 @@ class RefreshTests(unittest.TestCase):
         self.root = Path(self.temp_dir.name)
         self.config_path = self.root / "sources.json"
         self.output = self.root / "output"
+        self.candidate_output = self.output / "candidate-feeds"
         self.sources = [
             {
                 "id": "ztm-warsaw-static",
@@ -82,7 +82,7 @@ class RefreshTests(unittest.TestCase):
                 "license": ["ZTM terms", "ODbL bus shapes"],
                 "attribution_file": "attributions.txt",
                 "required_attributions": [
-                    "ZTM Warszawa",
+                    "Zarząd Transportu Miejskiego w Warszawie",
                     "Mikołaj Kuranowski",
                     "OpenStreetMap contributors",
                 ],
@@ -161,7 +161,7 @@ class RefreshTests(unittest.TestCase):
 
         self.assertEqual(static["kind"], "static_gtfs")
         self.assertEqual(static["feed_validity"], {
-            "start_date": "20260101", "end_date": "20261231", "expired": False
+            "start_date": "20260101", "end_date": "20991231", "expired": False
         })
         self.assertEqual(static["attribution_text"], ATTRIBUTIONS)
         self.assertIn("sha256", static)
@@ -172,11 +172,11 @@ class RefreshTests(unittest.TestCase):
         self.assertTrue((snapshot / "ztm-warsaw-static.zip").is_file())
         self.assertTrue((snapshot / "warsaw-vehicles.pb").is_file())
         self.assertTrue((snapshot / "polish-updates-json.json").is_file())
-        self.assertEqual(vehicle["freshness"], "fresh")
+        self.assertEqual(vehicle["freshness_at_retrieval"], "fresh")
         self.assertIn("Miasto Stołeczne Warszawa", vehicle["required_attribution"])
         self.assertIn("http://api.um.warszawa.pl", vehicle["required_attribution"])
         self.assertIn("trip_id values may not match", vehicle["limitations"][0])
-        self.assertEqual(updates["freshness"], "stale")
+        self.assertEqual(updates["freshness_at_retrieval"], "stale")
 
     def test_unavailable_realtime_does_not_prevent_static_snapshot(self):
         with self.mock_downloads(**{
@@ -213,7 +213,7 @@ class RefreshTests(unittest.TestCase):
             if item["id"] == "polish-updates-json"
         )
         self.assertEqual(record["status"], "unavailable")
-        self.assertNotIn("freshness", record)
+        self.assertNotIn("freshness_at_retrieval", record)
         self.assertNotIn("file", record)
 
     def test_invalid_optional_realtime_is_not_exposed_in_snapshot(self):
@@ -278,7 +278,7 @@ class RefreshTests(unittest.TestCase):
             with self.assertRaisesRegex(refresh_module.RefreshError, "Required sources are not approved"):
                 refresh_module.refresh(self.output)
         download_mock.assert_not_called()
-        self.assertFalse((self.output / "current.json").exists())
+        self.assertFalse((self.candidate_output / "current.json").exists())
 
     def test_registry_without_owner_approval_fails_before_download(self):
         config = json.loads(self.config_path.read_text(encoding="utf-8"))
@@ -288,11 +288,11 @@ class RefreshTests(unittest.TestCase):
             with self.assertRaises(refresh_module.RefreshError):
                 refresh_module.refresh(self.output)
         download_mock.assert_not_called()
-        self.assertFalse((self.output / "current.json").exists())
+        self.assertFalse((self.candidate_output / "current.json").exists())
 
     def test_candidate_registry_fails_closed_before_download(self):
         patcher = patch.object(
-            refresh_module, "SOURCES_FILE", COMPONENT_DIR / "sources.json"
+            refresh_module, "SOURCES_FILE", COMPONENT_DIR / "candidate_sources.json"
         )
         with patcher, patch.object(refresh_module, "download") as download_mock:
             with self.assertRaisesRegex(
@@ -300,12 +300,12 @@ class RefreshTests(unittest.TestCase):
             ):
                 refresh_module.refresh(self.output)
         download_mock.assert_not_called()
-        self.assertFalse((self.output / "current.json").exists())
+        self.assertFalse((self.candidate_output / "current.json").exists())
 
     def test_required_source_failure_preserves_current_snapshot(self):
         with self.mock_downloads():
             previous = refresh_module.refresh(self.output)
-        current_before = (self.output / "current.json").read_text(encoding="utf-8")
+        current_before = (self.candidate_output / "current.json").read_text(encoding="utf-8")
 
         with self.mock_downloads(**{
             self.sources[0]["url"]: refresh_module.RefreshError("offline")
@@ -313,7 +313,7 @@ class RefreshTests(unittest.TestCase):
             with self.assertRaises(refresh_module.RefreshError):
                 refresh_module.refresh(self.output)
 
-        self.assertEqual((self.output / "current.json").read_text(encoding="utf-8"),
+        self.assertEqual((self.candidate_output / "current.json").read_text(encoding="utf-8"),
                          current_before)
         self.assertTrue(previous.is_dir())
 
@@ -359,9 +359,25 @@ class RefreshTests(unittest.TestCase):
             "2026-01-01T00:00:00Z",
         )
 
+    def test_candidate_snapshots_do_not_replace_application_snapshot(self):
+        self.output.mkdir()
+        (self.output / "current").write_text("application snapshot")
+        with self.mock_downloads():
+            snapshot = refresh_module.refresh(self.output)
+        self.assertEqual((self.output / "current").read_text(), "application snapshot")
+        self.assertTrue(snapshot.is_relative_to(self.candidate_output))
+
+    def test_future_realtime_timestamp_is_not_reported_fresh(self):
+        future = int(refresh_module.time.time()) + 3600
+        with self.mock_downloads(**{self.sources[1]["url"]: gtfs_realtime_feed(future)}):
+            snapshot = refresh_module.refresh(self.output)
+        manifest = json.loads((snapshot / "manifest.json").read_text(encoding="utf-8"))
+        record = next(item for item in manifest["sources"] if item["id"] == "warsaw-vehicles")
+        self.assertEqual(record["freshness_at_retrieval"], "unknown")
+
     def test_source_configuration_keeps_all_feeds_separate(self):
         config = json.loads(
-            (COMPONENT_DIR / "sources.json").read_text(encoding="utf-8")
+            (COMPONENT_DIR / "candidate_sources.json").read_text(encoding="utf-8")
         )
         records = config["sources"]
         self.assertEqual(len(records), 8)

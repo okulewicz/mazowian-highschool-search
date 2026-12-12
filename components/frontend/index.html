@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mapa dojazdu</title>
+  </head>
+  <body>
+    <main>
+      <section class="panel" aria-labelledby="title">
+        <h1 id="title">Mapa dojazdu</h1>
+        <p>Wskaż na mapie punkt początkowy i cel albo wpisz współrzędne.</p>
+        <form id="route-form">
+          <fieldset>
+            <legend>Punkt A</legend>
+            <label>Szerokość <input id="from-lat" type="number" step="any" min="-90" max="90" required></label>
+            <label>Długość <input id="from-lon" type="number" step="any" min="-180" max="180" required></label>
+          </fieldset>
+          <fieldset>
+            <legend>Punkt B</legend>
+            <label>Szerokość <input id="to-lat" type="number" step="any" min="-90" max="90" required></label>
+            <label>Długość <input id="to-lon" type="number" step="any" min="-180" max="180" required></label>
+          </fieldset>
+          <label>Podróż
+            <select id="mode">
+              <option value="transit">Komunikacja publiczna</option>
+              <option value="walk">Pieszo</option>
+              <option value="bike">Rowerem</option>
+            </select>
+          </label>
+          <label>Wyjazd <input id="departure" type="datetime-local" required></label>
+          <button type="submit">Wyznacz trasę</button>
+          <button type="button" id="clear" class="secondary">Wyczyść punkty</button>
+        </form>
+        <p id="status" role="status" aria-live="polite">Wybierz punkt A.</p>
+        <ol id="legs"></ol>
+        <p id="schedule-validity" class="warning" aria-live="polite">Sprawdzam ważność rozkładów…</p>
+        <p class="privacy">Współrzędne są wysyłane do lokalnego serwera wyznaczania tras.</p>
+        <details>
+          <summary>Źródła i atrybucje danych</summary>
+          <p>Dane zostały przetworzone na potrzeby wyznaczania tras i mapy.</p>
+          <p>Katalog i opracowanie danych GTFS: <a href="https://mkuran.pl/gtfs/">Mikołaj Kuranowski</a>. Szczegółowe atrybucje znajdują się poniżej.</p>
+          <pre id="sources">Wczytywanie źródeł…</pre>
+          <a href="/sources/manifest.json" target="_blank" rel="noopener">Pełny manifest źródeł</a>
+        </details>
+      </section>
+      <div id="map" aria-label="Mapa. Możesz też wpisać współrzędne w formularzu."></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
