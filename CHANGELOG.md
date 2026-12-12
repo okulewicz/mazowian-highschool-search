@@ -27,6 +27,7 @@ All notable changes to this project are documented here, following
   the feed's complete attribution.
 - Agent skills for task triage, branch-per-concern, parallel subagents, and
   renewing GitHub access in Remote sessions.
+- Skills for Copilot Lite review follow-up and matching Git/Docker release tags.
 
 ### Changed
 
@@ -34,6 +35,7 @@ All notable changes to this project are documented here, following
 - Transit searches prefer transit itineraries and disclose walking-only
   fallbacks; source coverage and schedule validity are shown in the UI.
 - OTP no longer infers in-seat transfers from GTFS block IDs.
+- Document delegated review follow-up and safe branch and issue cleanup.
 
 ### Fixed
 
