@@ -25,6 +25,8 @@ All notable changes to this project are documented here, following
 - Optional local WKD+WTP configuration requiring the complete feed attribution.
 - Optional Polish Trains configuration including Koleje Mazowieckie, requiring
   the feed's complete attribution.
+- Agent skills for task triage, branch-per-concern, parallel subagents, and
+  renewing GitHub access in Remote sessions.
 
 ### Changed
 
