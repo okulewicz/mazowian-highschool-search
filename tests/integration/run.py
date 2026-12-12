@@ -49,8 +49,9 @@ try:
         destination: { location: { coordinate: { latitude: 52.23, longitude: 21.01 } } }
         dateTime: { earliestDeparture: "2026-12-14T06:55:00Z" }
         modes: { direct: [WALK] }
+        preferences: { transit: { transfer: { cost: 120, slack: "PT5M" } } }
       ) {
-        edges { node { start end legs { mode from { name } to { name } route { shortName } legGeometry { points } } } }
+        edges { node { start end generalizedCost legs { mode from { name } to { name } route { shortName } legGeometry { points } } } }
       }
     }"""
     body = json.dumps({"query": query}).encode()
@@ -84,6 +85,19 @@ try:
             for edge in edges for leg in edge["node"]["legs"]
         ):
             raise RuntimeError(f"Fixture {expected_mode} transit route missing: {transit_result}")
+    rail_results = []
+    for departure in ("2026-12-14T06:40:00Z", "2026-12-14T06:55:00Z"):
+        rail_query = query.replace("2026-12-14T06:55:00Z", departure)
+        _, raw = request("http://otp:8080/otp/gtfs/v1", json.dumps({"query": rail_query}).encode(), headers)
+        result = json.loads(raw)
+        edges = result.get("data", {}).get("planConnection", {}).get("edges", [])
+        rail_results.append(next(edge["node"] for edge in edges if any(
+            (leg.get("route") or {}).get("shortName") == "RAIL" for leg in edge["node"]["legs"]
+        )))
+    if any(rail_results[0][field] != rail_results[1][field] for field in ("start", "end", "generalizedCost")):
+        raise RuntimeError(f"Expected shifted access with the same OTP cost: {rail_results}")
+    if not isinstance(rail_results[0]["generalizedCost"], int) or rail_results[0]["generalizedCost"] <= 0:
+        raise RuntimeError(f"Expected computed OTP cost for the fixture trip: {rail_results[0]}")
     docker("run", "-d", "--name", frontend, "--network", network,
            "--network-alias", "web", "--network-alias", "frontend.test",
            "--mount", f"type=volume,source={volume},target=/data,readonly",

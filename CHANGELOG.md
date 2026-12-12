@@ -36,7 +36,10 @@ All notable changes to this project are documented here, following
   fallbacks; source coverage and schedule validity are shown in the UI.
 - OTP no longer infers in-seat transfers from GTFS block IDs.
 - Document delegated review follow-up and safe branch and issue cleanup.
+- Transit selection uses a provisional transfer penalty and five-minute buffer,
+  considering pre-departure waiting among the alternatives returned by OTP.
 
 ### Fixed
 
 - Synthetic graph builds use a CPU limit supported by GitHub-hosted CI runners.
+- Uncomputed OTP transit costs no longer win itinerary ranking.

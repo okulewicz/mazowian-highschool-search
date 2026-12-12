@@ -66,6 +66,14 @@ No project backend, accounts, or server-side project storage.
    Show the linked OpenStreetMap contributor attribution visibly on the map;
    preserve any source processing credit from tile metadata.
 
+For transit the client requests a 120-second additional transfer cost and
+five-minute transfer slack, then ranks returned transit alternatives by OTP
+generalized cost plus the time before itinerary start. The choice is a
+provisional general trade-off, not a learned preference or reliability
+guarantee; see the README for default boarding cost, search limitations and
+synthetic-test assumptions. GTFS alone does not establish early boarding,
+heating or shelter at a first stop.
+
 ## Acceptance checks
 
 Test project export/import round trips, reload persistence, invalid/oversized

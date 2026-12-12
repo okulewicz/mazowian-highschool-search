@@ -156,7 +156,7 @@ byId<HTMLFormElement>("route-form").addEventListener("submit", async (event) => 
       signal: controller.signal,
     });
     if (!response.ok) throw new Error(`Serwer tras jest niedostępny (HTTP ${response.status}).`);
-    const result = parseResponse(await response.json(), mode.value as Mode);
+    const result = parseResponse(await response.json(), mode.value as Mode, date.toISOString());
     if (version !== requestVersion) return;
     if (!result) { status.textContent = "Nie znaleziono trasy."; return; }
     const minutes = Math.round((Date.parse(result.end) - Date.parse(result.start)) / 60000);
