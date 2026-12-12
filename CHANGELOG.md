@@ -43,4 +43,6 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- Linux integration runner now forwards custom fixture image names to the
+  test container, matching the Windows runner.
 - Synthetic graph builds use a CPU limit supported by GitHub-hosted CI runners.

@@ -69,6 +69,7 @@ jobs:
           python3 -m unittest discover -s components/transport-data/tests -p 'test_*.py'
           python3 -m unittest discover -s components/transport-data/tiles -p 'test_*.py'
           python3 -m unittest discover -s components/routing -p 'test_*.py'
+          python3 -m unittest discover -s tests/integration -p 'test_*.py'
           cd components/frontend
           npm ci
           npm test

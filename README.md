@@ -96,6 +96,10 @@ tiles without downloading regional data. Unit tests are configured in
 [CI](.github/workflows/ci.yml), which caches npm dependencies and also uses
 the synthetic fixture.
 
+For isolated image tags, set `FRONTEND_IMAGE`, `E2E_IMAGE` and `UPDATE_IMAGE`
+when invoking the Linux runner, or pass `-FrontendImage`, `-E2eImage` and
+`-UpdateImage` to the Windows runner. The default tags are unchanged.
+
 To test a specific already-downloaded local snapshot instead of `latest`, use
 `.\tests\integration\run.ps1 -SnapshotId <snapshot-id>` on Windows or
 `bash tests/integration/run.sh <snapshot-id>` on Linux. The snapshot is copied
