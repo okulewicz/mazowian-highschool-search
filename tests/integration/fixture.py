@@ -44,10 +44,13 @@ def osm_fixture():
     bbox = signed(1, 20990000000) + signed(2, 21020000000)
     bbox += signed(3, 52240000000) + signed(4, 52220000000)
     header = data(1, bbox) + data(4, b"OsmSchema-V0.6") + data(4, b"DenseNodes")
-    strings = b"".join(data(1, item) for item in (b"", b"highway", b"residential"))
+    strings = b"".join(data(1, item) for item in (
+        b"", b"highway", b"residential", b"place", b"city", b"name", "Łąki".encode(),
+    ))
     nodes = data(1, b"".join(zigzag(value) for value in (1, 1, 1)))
     nodes += data(8, b"".join(zigzag(value) for value in (522300000, 0, 0)))
     nodes += data(9, b"".join(zigzag(value) for value in (210000000, 50000, 50000)))
+    nodes += data(10, b"".join(varint(value) for value in (3, 4, 5, 6, 0, 0, 0)))
     way = integer(1, 10) + data(2, varint(1)) + data(3, varint(2))
     way += data(8, b"".join(varint(2) for _ in range(3)))
     primitive = data(1, strings) + data(2, data(2, nodes)) + data(2, data(3, way))

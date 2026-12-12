@@ -31,6 +31,10 @@ All notable changes to this project are documented here, following
 
 ### Changed
 
+- Improve map contrast and locally rendered place and street labels; separate
+  the style from tile generation and cache immutable versioned archives and
+  content-hashed frontend assets without rebuilding existing PMTiles.
+- Compress frontend text assets for compatible browsers.
 - CI whitespace checks compare full pull-request and push event ranges.
 - Transit searches prefer transit itineraries and disclose walking-only
   fallbacks; source coverage and schedule validity are shown in the UI.
