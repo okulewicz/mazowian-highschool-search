@@ -101,7 +101,7 @@ try:
     docker("run", "-d", "--name", frontend, "--network", network,
            "--network-alias", "web", "--network-alias", "frontend.test",
            "--mount", f"type=volume,source={volume},target=/data,readonly",
-           "mazowian-highschool-local-frontend:latest")
+           os.environ.get("FRONTEND_IMAGE", "mazowian-highschool-local-frontend:latest"))
     containers.append(frontend)
     for attempt in range(30):
         try:
@@ -126,8 +126,10 @@ try:
         raise RuntimeError("Frontend did not serve the source manifest")
     subprocess.run(
         ["docker", "run", "--rm", "--network", network,
+         "--mount", f"type=volume,source={volume},target=/data",
          "-e", "PLAYWRIGHT_BASE_URL=http://frontend.test:8080",
-         "mazowian-highschool-local-e2e:latest"],
+         "-e", "TILE_TEST_ROOT=/data/tiles",
+         os.environ.get("E2E_IMAGE", "mazowian-highschool-local-e2e:latest")],
         check=True,
     )
     print("Fixture graph, point-to-point routing, local tiles and frontend proxy are working.")

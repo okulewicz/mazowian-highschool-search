@@ -29,6 +29,20 @@ No project backend, accounts, or server-side project storage.
   PMTiles-capable vector-tile renderer and a frontend-owned style. The local
   deployment serves tiles through the frontend; never fall back to bulk
   requests to the public OSM tile service.
+- The frontend-owned `src/map-style.ts` can be changed independently of the
+  tile generator; its source layers and properties must match the existing
+  tile schema. MapLibre 5.24 generates glyphs locally when the style omits a
+  glyph URL, using the browser's sans-serif font; appearance depends on the
+  device. No external font or tile service is contacted.
+- The client fetches the tile manifest at page load and requests the
+  immutable versioned archive with its output SHA-256 in the URL. HTML and
+  the legacy `current` archive are not stored, while Vite's content-hashed assets
+  and versioned archives are cacheable for one year. If the manifest is
+  unavailable or invalid, a visible warning accompanies fallback to the
+  uncached `current` archive. Existing tiles need not be rebuilt for style
+  changes. Version directories must remain available to clients while in use.
+  Nginx gzip-compresses JavaScript, CSS, JSON and HTML for clients that accept
+  it; PMTiles range responses remain uncompressed.
 - Project: `schema_version`, school/profile comparison entries, home point,
   comparison and travel preferences. Each entry references a `school_id` and
   profile/program identity (or unresolved raw profile text). Multiple profiles

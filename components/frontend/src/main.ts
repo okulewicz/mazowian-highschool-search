@@ -2,6 +2,7 @@ import maplibregl from "maplibre-gl";
 import { Protocol } from "pmtiles";
 import { parseResponse, routeQuery, validPoint, type Mode, type Point } from "./route";
 import { scheduleSummary } from "./sources";
+import { mapStyle } from "./map-style";
 import "./style.css";
 
 const byId = <T extends HTMLElement>(id: string): T => {
@@ -11,6 +12,7 @@ const byId = <T extends HTMLElement>(id: string): T => {
 };
 const input = (id: string) => byId<HTMLInputElement>(id);
 const status = byId<HTMLElement>("status");
+const mapStatus = byId<HTMLElement>("map-status");
 const legs = byId<HTMLOListElement>("legs");
 const mode = byId<HTMLSelectElement>("mode");
 const departure = input("departure");
@@ -46,32 +48,35 @@ async function showSources() {
 }
 void showSources();
 
-maplibregl.addProtocol("pmtiles", new Protocol().tile);
+const tileUrl = fetch("/tiles/manifest.json", { cache: "no-cache" })
+  .then(async (response) => {
+    if (!response.ok) throw new Error("Tile manifest unavailable");
+    const manifest: unknown = await response.json();
+    if (!manifest || typeof manifest !== "object" || !("schema_version" in manifest) ||
+        manifest.schema_version !== 1 || !("version" in manifest) ||
+        typeof manifest.version !== "string" || !/^[0-9a-f]{64}$/.test(manifest.version) ||
+        !("tiles_sha256" in manifest) || typeof manifest.tiles_sha256 !== "string" ||
+        !/^[0-9a-f]{64}$/.test(manifest.tiles_sha256)) {
+      throw new Error("Invalid tile version");
+    }
+    return `/tiles/versions/${manifest.version}/map.pmtiles?sha256=${manifest.tiles_sha256}`;
+  })
+  .catch(() => {
+    mapStatus.textContent = "Nie można sprawdzić wersji mapy; używam bieżących kafelków bez trwałego cache.";
+    return "/tiles/map.pmtiles";
+  });
+const protocol = new Protocol();
+maplibregl.addProtocol("pmtiles", async (params, controller) =>
+  protocol.tile({ ...params, url: params.url.replace("/tiles/map.pmtiles", await tileUrl) }, controller)
+);
 const map = new maplibregl.Map({
   container: "map",
   center: [21.0122, 52.2297],
   zoom: 9,
-  style: {
-    version: 8,
-    sources: {
-      local: {
-        type: "vector",
-        url: `pmtiles://${window.location.origin}/tiles/map.pmtiles`,
-        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>; Geofabrik GmbH',
-      },
-    },
-    layers: [
-      { id: "background", type: "background", paint: { "background-color": "#f0eee7" } },
-      { id: "landuse", type: "fill", source: "local", "source-layer": "landuse", paint: { "fill-color": "#dce9d5", "fill-opacity": 0.6 } },
-      { id: "water", type: "fill", source: "local", "source-layer": "water", paint: { "fill-color": "#a7cfdf" } },
-      { id: "waterway", type: "line", source: "local", "source-layer": "waterway", paint: { "line-color": "#a7cfdf", "line-width": 1 } },
-      { id: "roads", type: "line", source: "local", "source-layer": "transportation", paint: { "line-color": "#aeb7b5", "line-width": ["interpolate", ["linear"], ["zoom"], 7, 0.4, 14, 2] } },
-      { id: "buildings", type: "fill", source: "local", "source-layer": "building", paint: { "fill-color": "#d3d0c8" } },
-    ],
-  },
+  style: mapStyle(`pmtiles://${window.location.origin}/tiles/map.pmtiles`),
 });
 map.addControl(new maplibregl.NavigationControl(), "top-right");
-map.on("error", () => { status.textContent = "Nie można wczytać lokalnej mapy. Sprawdź, czy wygenerowano kafelki."; });
+map.on("error", () => { mapStatus.textContent = "Nie można wczytać lokalnej mapy. Sprawdź, czy wygenerowano kafelki."; });
 
 let markers: maplibregl.Marker[] = [];
 let currentRequest: AbortController | undefined;
