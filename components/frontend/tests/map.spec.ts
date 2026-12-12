@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { createHash, randomBytes } from "node:crypto";
+import { mkdir, readFile, readlink, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 
 test("map and point-to-point routing work with the local fixtures", async ({ page }) => {
   const tiles = page.waitForResponse(
@@ -70,6 +73,62 @@ test("warns and uses the uncached current archive if the manifest is invalid", a
   await page.goto("/");
   expect((await archive).headers()["cache-control"]).toContain("no-store");
   await expect(page.locator("#map-status")).toContainText("Nie można sprawdzić wersji mapy");
+});
+
+test("reuses cached ranges and fetches the new archive when the version changes", async ({ page, context }) => {
+  const root = process.env.TILE_TEST_ROOT;
+  test.skip(!root, "Requires the isolated synthetic tile volume");
+  const current = join(root!, "current");
+  const originalTarget = await readlink(current);
+  const original = JSON.parse(await readFile(join(current, "manifest.json"), "utf8"));
+  const version = randomBytes(32).toString("hex");
+  const versionDir = join(root!, "versions", version);
+  const nextLink = join(root!, `.current-test-${version}`);
+  const responses: { url: string; cached: boolean }[] = [];
+  const session = await context.newCDPSession(page);
+  await session.send("Network.enable");
+  session.on("Network.responseReceived", ({ response }) => {
+    if (response.url.includes("/tiles/versions/") && response.url.includes("/map.pmtiles")) {
+      responses.push({ url: response.url, cached: response.fromDiskCache });
+    }
+  });
+  try {
+    await mkdir(versionDir);
+    const archive = Buffer.concat([await readFile(join(current, "map.pmtiles")), Buffer.from("new fixture version")]);
+    const checksum = createHash("sha256").update(archive).digest("hex");
+    await writeFile(join(versionDir, "map.pmtiles"), archive);
+    await writeFile(join(versionDir, "manifest.json"), JSON.stringify({ ...original, version, tiles_sha256: checksum }));
+    await page.goto("/");
+    await expect.poll(() => responses.some((response) => response.url.includes(original.version))).toBe(true);
+
+    responses.length = 0;
+    await page.reload();
+    await expect.poll(() => responses.some((response) =>
+      response.url.includes(original.version) && response.cached,
+    )).toBe(true);
+
+    await symlink(`versions/${version}`, nextLink);
+    await rename(nextLink, current);
+    responses.length = 0;
+    const freshArchive = page.waitForResponse((response) =>
+      response.url().includes(`/tiles/versions/${version}/map.pmtiles?sha256=${checksum}`),
+    );
+    await page.reload();
+    await expect.poll(() => responses.some((response) =>
+      response.url.includes(version) && !response.cached,
+    )).toBe(true);
+    const fresh = await freshArchive;
+    const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(fresh.headers()["content-range"]);
+    expect(range).not.toBeNull();
+    expect(Number(range![3])).toBe(archive.length);
+    expect(await fresh.body()).toEqual(archive.subarray(Number(range![1]), Number(range![2]) + 1));
+  } finally {
+    await rm(nextLink, { force: true });
+    await symlink(originalTarget, nextLink);
+    await rename(nextLink, current);
+    await rm(versionDir, { recursive: true, force: true });
+    await session.detach();
+  }
 });
 
 test("reports no connection returned by routing", async ({ page }) => {

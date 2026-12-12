@@ -112,7 +112,9 @@ try:
         raise RuntimeError("Frontend did not serve the source manifest")
     subprocess.run(
         ["docker", "run", "--rm", "--network", network,
+         "--mount", f"type=volume,source={volume},target=/data",
          "-e", "PLAYWRIGHT_BASE_URL=http://frontend.test:8080",
+         "-e", "TILE_TEST_ROOT=/data/tiles",
          os.environ.get("E2E_IMAGE", "mazowian-highschool-local-e2e:latest")],
         check=True,
     )
