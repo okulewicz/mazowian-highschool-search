@@ -18,6 +18,9 @@ Use after `task-triage` marked tasks as independent.
 4. When each finishes, review its diff against the task, then run its checks.
 5. Integrate: resolve shared-file entries (`CHANGELOG.md` under `Unreleased`,
    briefs for both producer and consumer) and open one PR per branch.
+6. Request Copilot Lite review for each PR using `pr-review-followup`. Send
+   substantive feedback back to the authoring subagent to fix or rebut with
+   evidence, then verify the outcome and checks before considering a merge.
 
 Do not parallelize tasks that touch the same files or depend on each other;
 use sequential work or `pr-stack` for those.

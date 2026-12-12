@@ -20,3 +20,13 @@ the branch topic. Move strays to their own branch.
 
 Name branches by topic, e.g. `copilot/<short-topic>`. One PR per branch; follow
 the repository PR template if one exists.
+
+When asked to clean up, confirm a branch's PR is merged and its current tip
+matches the PR's last commit. Check open PR bases and heads, active worktrees,
+and ongoing agents before deleting; never delete active or unmerged work.
+Account for squash merges rather than relying only on commit ancestry. Use a
+guard against branch changes between inspection and deletion.
+
+Close an issue as completed only after checking its acceptance criteria against
+the merged work. Add a comment identifying the resolving PR and any separate
+follow-up; leave incomplete issues open.
