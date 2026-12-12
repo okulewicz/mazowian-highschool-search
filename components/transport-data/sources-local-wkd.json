@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "osm": {
+    "id": "geofabrik-mazowieckie",
+    "url": "https://download.geofabrik.de/europe/poland/mazowieckie-latest.osm.pbf",
+    "source_page": "https://download.geofabrik.de/europe/poland/mazowieckie.html",
+    "license": "ODbL-1.0",
+    "attribution": "© OpenStreetMap contributors; Geofabrik GmbH"
+  },
+  "gtfs": [
+    {
+      "id": "wkd",
+      "url": "https://mkuran.pl/gtfs/wkd.zip",
+      "license": "CC0-1.0",
+      "attribution": "Warszawska Kolej Dojazdowa; GTFS: Mikołaj Kuranowski (https://mkuran.pl/gtfs/)"
+    }
+  ]
+}

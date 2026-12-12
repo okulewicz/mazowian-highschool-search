@@ -1,0 +1,19 @@
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+:root { font-family: system-ui, sans-serif; color: #172033; background: #e7eef1; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; min-height: 100vh; }
+.panel { padding: 1.25rem; overflow: auto; background: white; }
+h1 { margin-top: 0; }
+fieldset { margin: .75rem 0; border: 1px solid #cbd5db; }
+label { display: block; margin: .5rem 0; }
+input, select, button { display: block; width: 100%; padding: .5rem; font: inherit; }
+button { margin-top: .75rem; background: #175c78; color: white; border: 0; cursor: pointer; }
+.secondary { background: #e3eaed; color: #172033; }
+#map { min-height: 60vh; }
+.privacy { font-size: .85rem; color: #53636b; }
+.warning { color: #8a4100; font-size: .9rem; }
+#sources { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; }
+.marker { border-radius: 50%; width: 28px; height: 28px; text-align: center; line-height: 28px; color: white; font-weight: bold; background: #175c78; border: 2px solid white; }
+@media (max-width: 700px) { main { display: flex; flex-direction: column-reverse; } #map { height: 55vh; } }

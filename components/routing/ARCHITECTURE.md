@@ -1,24 +1,38 @@
 # OpenTripPlanner routing process
 
-Status: placeholder; no engine configuration, image, graph, or endpoint exists.
+Status: local OTP 2.10 graph build, smoke-test, activation, and serving process
+implemented. Walking and a WKD trip have been exercised on a local
+Mazowieckie/WKD graph; other regional modes remain unverified.
 Read [the main architecture](../../ARCHITECTURE.md) first.
+
+The first local deployment must support the frontend's point-to-point map,
+including trips using the approved Warsaw, WKD, and Polish Trains schedules.
+Expose OTP only to the frontend within Docker; the frontend is the LAN entry
+point. School destinations are a later milestone.
 
 ## Responsibility and boundary
 
 Run OpenTripPlanner **v2.10** using the downloader's GTFS and OSM snapshots.
+For Kuranowski feeds, graph builds disable `gtfsDefaults.blockBasedInterlining`:
+these feeds' block IDs must not be used to infer stay-seated transfers.
 Graph construction and serving are separate invocations of this component.
 The frontend uses this component for travel estimates; it does not store user
 projects. Do not introduce a second engine without owner approval.
 
 ## Inputs and outputs
 
-- Build inputs: a validated `transport-data` snapshot manifest and its GTFS/OSM
-  files, plus version-controlled OTP build/router configuration.
+- Build inputs: a transport snapshot in the named Docker volume with a valid
+  manifest and checksummed GTFS/OSM files. The updater runs the build inside
+  the pinned OTP container. The synthetic integration fixture limits graph
+  building to two CPUs; the regional update keeps its six-CPU default.
 - Build output: a versioned graph associated with the exact input checksums,
-  OTP version, and configuration. Activate only after a successful smoke test.
+  OTP image digest, and recorded invocation/configuration checksum. The graph
+  is smoke-tested against the v2.10 GTFS GraphQL endpoint before atomically
+  updating the volume's `routing/active` pointer.
 - Retained OTP build caches are performance aids, not graph artifacts. Keep them
   separate from published graphs and associate them with the exact OTP version,
-  build-configuration checksum, and input checksums from the manifest.
+  build-configuration checksum, and input checksums from the manifest. Cache
+  reuse and invalidation are not implemented by the current build command.
 - Query inputs: origin/destination coordinates, departure or arrival time,
   timezone, and supported mode/accessibility preferences.
 - Query outputs: duration, legs/modes, transfers, geometry, and clear no-route
@@ -31,10 +45,20 @@ projects. Do not introduce a second engine without owner approval.
 2. Prove walking, bike, transit, and mixed-mode support with a small graph.
    Explicitly verify car-only versus car/transit support. Escalate unsupported
    product requirements to the owner rather than treating them as implemented.
-3. Add reproducible graph-build and serve commands, resource guidance,
-   health/readiness checks, and safe graph replacement/rollback.
-4. Configure frontend access, bounded queries, and logging without coordinates
-   or home locations. Document GTFS validity and Europe/Warsaw time handling.
+3. The Compose update job verifies source checksums, builds in a temporary
+   directory, smoke-tests, and activates only on success. OTP serves the
+   active graph on the internal Docker network.
+4. The GTFS GraphQL endpoint is `/otp/gtfs/v1`. The build smoke query only
+   proves endpoint readiness; a separate fixture exercises a walking route.
+
+The pinned image is
+`opentripplanner/opentripplanner:2.10.0@sha256:8d54e5c589186707ee365417f2202dc878c451fa3001b8edff07019531100933`.
+The smoke check is not a claim that car-only, park-and-ride, or other mixed
+modes are verified. The frontend proxies routing and disables Nginx access
+logs; do not enable request-body/debug logging or expose the OTP endpoint
+publicly. Query bounds, Europe/Warsaw edge cases, no-route
+semantics, stale realtime, and unavailable-graph responses still need focused
+fixture verification.
 
 ## OTP v2.10 graph-build reuse
 
@@ -69,13 +93,14 @@ DEM requires invalidating the elevation cache because its sampled values are
 not represented by edge geometry. OTP prunes removed entries and does not
 require manual invalidation of the visibility cache.
 
-When graph-building is implemented, verify reuse with local synthetic OSM,
-DEM, and GTFS fixtures and pinned OTP v2.10: build and save `streetGraph.obj`,
-then load it for a GTFS-only rebuild; change the OSM fixture and confirm the
-sidecar check forces a street-graph rebuild. Also verify task-cache reuse on an
-identical build and invalidation after relevant OSM/DEM changes. CI must use
-only these small local fixtures, never the regional extract. This scaffold has
-no OTP build command or fixture yet, so no cache-hit experiment is claimed.
+The current build command does not use a retained street graph or task caches.
+Before implementing reuse, verify it with local synthetic OSM, DEM, and GTFS
+fixtures and pinned OTP v2.10: build and save `streetGraph.obj`, then load it
+for a GTFS-only rebuild; change the OSM fixture and confirm the sidecar check
+forces a street-graph rebuild. Also verify task-cache reuse on an identical
+build and invalidation after relevant OSM/DEM changes. CI must use only these
+small local fixtures, never the regional extract. No cache-hit experiment is
+claimed.
 
 ## Acceptance checks
 
@@ -83,5 +108,5 @@ Test a small permitted fixture graph, unsupported modes, no-route results,
 invalid coordinates, service-date/timezone boundaries, unavailable graphs, and
 failed rebuilds. Measure click-to-route latency against the owner's agreed
 budget. Confirm street-graph reuse and invalidation with the local experiment
-above.
+above before claiming cache reuse.
 Real regional graph builds belong outside routine pull-request CI.

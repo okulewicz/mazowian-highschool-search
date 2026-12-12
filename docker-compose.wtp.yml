@@ -1,0 +1,7 @@
+services:
+  update:
+    volumes:
+      - ./components/transport-data/sources-local-wkd-wtp.json:/app/sources.json:ro
+  scheduler:
+    volumes:
+      - ./components/transport-data/sources-local-wkd-wtp.json:/app/sources.json:ro
