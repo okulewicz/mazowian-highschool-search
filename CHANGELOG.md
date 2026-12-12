@@ -9,6 +9,8 @@ All notable changes to this project are documented here, following
 
 - Initial architecture and implementation briefs for the six project
   components.
+- Agent skills for task triage, branch-per-concern, parallel subagents, and
+  renewing GitHub access in Remote sessions.
 
 ### Changed
 
