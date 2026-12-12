@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { decodePolyline, parseResponse, routeQuery, validPoint } from "./route.ts";
+import { decodePolyline, parseResponse, routeQuery, TRANSFER_COST, validPoint } from "./route.ts";
 
 test("validates coordinates and rejects invalid departure", () => {
   assert.equal(validPoint({ latitude: 52.2, longitude: 21 }), true);
@@ -8,10 +9,12 @@ test("validates coordinates and rejects invalid departure", () => {
   assert.throws(() => routeQuery({ latitude: 100, longitude: 21 }, { latitude: 52, longitude: 21 }, "bad", "walk"));
 });
 
-test("direct walking excludes transit and transit uses OTP defaults", () => {
+test("direct walking excludes transit and transit applies transfer preferences", () => {
   const a = { latitude: 52, longitude: 21 }, b = { latitude: 52.1, longitude: 21.1 };
   assert.match(routeQuery(a, b, "2026-12-12T10:00:00Z", "walk"), /directOnly: true/);
   assert.doesNotMatch(routeQuery(a, b, "2026-12-12T10:00:00Z", "transit"), /directOnly/);
+  assert.match(routeQuery(a, b, "2026-12-12T10:00:00Z", "transit"), /cost: 120, slack: "PT5M"/);
+  assert.doesNotMatch(routeQuery(a, b, "2026-12-12T10:00:00Z", "walk"), /preferences:/);
 });
 
 test("decodes route geometry and handles empty or invalid responses", () => {
@@ -30,12 +33,53 @@ test("decodes route geometry and handles empty or invalid responses", () => {
 });
 
 test("prefers a transit itinerary over a direct walk when transit is requested", () => {
-  const itinerary = (mode: string, route: string | null) => ({ node: {
-    start: "2026-12-12T10:00:00Z", end: "2026-12-12T10:30:00Z",
+  const itinerary = (mode: string, route: string | null, start = "2026-12-12T10:00:00Z", generalizedCost = 1800) => ({ node: {
+    start, end: "2026-12-12T11:00:00Z", generalizedCost,
     legs: [{ mode, from: { name: "A" }, to: { name: "B" }, route: route && { shortName: route } }],
   } });
   const response = { data: { planConnection: { edges: [itinerary("WALK", null), itinerary("BUS", "42")] } } };
-  assert.equal(parseResponse(response, "transit")?.legs[0].route, "42");
+  assert.equal(parseResponse(response, "transit", "2026-12-12T10:00:00Z")?.legs[0].route, "42");
   assert.equal(parseResponse(response, "walk")?.legs[0].mode, "WALK");
-  assert.equal(parseResponse({ data: { planConnection: { edges: [itinerary("WALK", null)] } } }, "transit")?.legs[0].mode, "WALK");
+  assert.equal(parseResponse({ data: { planConnection: { edges: [itinerary("WALK", null)] } } }, "transit", "2026-12-12T10:00:00Z")?.legs[0].mode, "WALK");
+  const alternatives = { data: { planConnection: { edges: [
+    itinerary("BUS", "early", "2026-12-12T10:00:00Z", 1500),
+    itinerary("BUS", "late", "2026-12-12T10:30:00Z", 1000),
+    itinerary("BUS", "better", "2026-12-12T10:01:00Z", 1200),
+  ] } } };
+  assert.equal(parseResponse(alternatives, "transit", "2026-12-12T10:00:00Z")?.legs[0].route, "better");
+});
+
+test("illustrates trade-offs on synthetic, feasible alternatives", () => {
+  type Alternative = { id: string; ride: number; walk: number; transferWait: number; transfers: number; initialWait: number };
+  type Scenario = { name: string; expected: string; alternatives: Alternative[] };
+  const scenarios: Scenario[] = JSON.parse(readFileSync(new URL("../tests/routing-cases.json", import.meta.url), "utf8"));
+  const departure = "2030-01-01T08:00:00Z";
+  const failures = scenarios.filter((scenario) => {
+    const edges = scenario.alternatives.map((alternative) => ({ node: {
+        start: new Date(Date.parse(departure) + alternative.initialWait * 1000).toISOString(),
+        end: "2030-01-01T10:00:00Z",
+        generalizedCost: alternative.ride + 2 * alternative.walk + alternative.transferWait +
+          600 * (alternative.transfers + 1) + TRANSFER_COST * alternative.transfers,
+        legs: Array.from({ length: alternative.transfers + 1 }, () => ({
+          mode: "BUS", from: { name: "A" }, to: { name: "B" }, route: { shortName: alternative.id },
+        })),
+    } }));
+    assert.ok(scenario.alternatives.every((alternative) => alternative.transferWait >= 300 * alternative.transfers));
+    return parseResponse({ data: { planConnection: { edges } } }, "transit", departure)?.legs[0].route !== scenario.expected;
+  }).map((scenario) => scenario.name);
+  assert.deepEqual(failures, []);
+});
+
+test("rejects invalid transit costs and keeps the first result on a score tie", () => {
+  const itinerary = (route: string, cost: unknown) => ({ node: {
+    start: "2030-01-01T08:00:00Z", end: "2030-01-01T09:00:00Z", generalizedCost: cost,
+    legs: [{ mode: "BUS", from: { name: "A" }, to: { name: "B" }, route: { shortName: route } }],
+  } });
+  const response = (edges: unknown[]) => ({ data: { planConnection: { edges } } });
+  for (const cost of [undefined, null, -1, NaN, Infinity, "123"]) {
+    assert.throws(() => parseResponse(response([itinerary("bad", cost)]), "transit", "2030-01-01T08:00:00Z"),
+      /nieprawidłowy koszt trasy/);
+  }
+  assert.equal(parseResponse(response([itinerary("first", 600), itinerary("second", 600)]),
+    "transit", "2030-01-01T08:00:00Z")?.legs[0].route, "first");
 });

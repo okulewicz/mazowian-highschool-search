@@ -19,6 +19,13 @@ Graph construction and serving are separate invocations of this component.
 The frontend uses this component for travel estimates; it does not store user
 projects. Do not introduce a second engine without owner approval.
 
+The frontend requests five minutes of transfer slack and 120 additional
+generalized-cost seconds per ordinary transfer. With OTP defaults the
+separate walking board cost is 600 per boarding; configured or constrained
+transfer behavior may differ. The client reranks only returned itineraries and
+adds the interval before itinerary start, not all wait before first boarding.
+See the README for synthetic-model and early-boarding limitations.
+
 ## Inputs and outputs
 
 - Build inputs: a transport snapshot in the named Docker volume with a valid

@@ -9,6 +9,8 @@ export type Leg = {
   geometry: [number, number][];
 };
 export type Itinerary = { start: string; end: string; legs: Leg[] };
+export const TRANSFER_COST = 120;
+export const TRANSFER_SLACK = "PT5M";
 
 export function validPoint(point: Point): boolean {
   return Number.isFinite(point.latitude) && Math.abs(point.latitude) <= 90 &&
@@ -44,14 +46,18 @@ export function routeQuery(from: Point, to: Point, departure: string, mode: Mode
   const modes = mode === "transit"
     ? "direct: [WALK]"
     : `direct: [${mode === "bike" ? "BICYCLE" : "WALK"}], directOnly: true`;
+  const preferences = mode === "transit"
+    ? `preferences: { transit: { transfer: { cost: ${TRANSFER_COST}, slack: "${TRANSFER_SLACK}" } } }`
+    : "";
   return `{
     planConnection(
       origin: { location: { coordinate: { latitude: ${from.latitude}, longitude: ${from.longitude} } } }
       destination: { location: { coordinate: { latitude: ${to.latitude}, longitude: ${to.longitude} } } }
       dateTime: { earliestDeparture: ${JSON.stringify(departure)} }
       modes: { ${modes} }
+      ${preferences}
     ) {
-      edges { node { start end legs { mode from { name } to { name } route { shortName } legGeometry { points } } } }
+      edges { node { start end generalizedCost legs { mode from { name } to { name } route { shortName } legGeometry { points } } } }
     }
   }`;
 }
@@ -63,7 +69,7 @@ function object(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-export function parseResponse(value: unknown, preferredMode?: Mode): Itinerary | null {
+export function parseResponse(value: unknown, preferredMode?: Mode, earliestDeparture?: string): Itinerary | null {
   const response = object(value);
   if (Array.isArray(response.errors) && response.errors.length) {
     throw new Error("Serwer nie mógł wyznaczyć trasy.");
@@ -71,12 +77,23 @@ export function parseResponse(value: unknown, preferredMode?: Mode): Itinerary |
   const connection = object(object(response.data).planConnection);
   if (!Array.isArray(connection.edges)) throw new Error("Serwer zwrócił nieprawidłową trasę.");
   if (!connection.edges.length) return null;
-  const edge = preferredMode === "transit"
-    ? connection.edges.find((item) => {
-      const legs = object(object(item).node).legs;
-      return Array.isArray(legs) && legs.some((leg) => object(leg).route != null);
-    }) ?? connection.edges[0]
-    : connection.edges[0];
+  let edge = connection.edges[0];
+  if (preferredMode === "transit") {
+    let bestScore = Infinity;
+    for (const candidate of connection.edges) {
+      const node = object(object(candidate).node);
+      if (!Array.isArray(node.legs)) throw new Error("Serwer zwrócił nieprawidłową trasę.");
+      if (!node.legs.some((leg) => object(leg).route != null)) continue;
+      const start = typeof node.start === "string" ? Date.parse(node.start) : NaN;
+      const requested = earliestDeparture ? Date.parse(earliestDeparture) : NaN;
+      if (!Number.isFinite(start) || !Number.isFinite(requested) ||
+          typeof node.generalizedCost !== "number" || !Number.isFinite(node.generalizedCost) || node.generalizedCost < 0) {
+        throw new Error("Serwer zwrócił nieprawidłowy koszt trasy.");
+      }
+      const score = node.generalizedCost + Math.max(0, start - requested) / 1000;
+      if (score < bestScore) { edge = candidate; bestScore = score; }
+    }
+  }
   const node = object(object(edge).node);
   if (typeof node.start !== "string" || typeof node.end !== "string" || !Array.isArray(node.legs)) {
     throw new Error("Serwer zwrócił nieprawidłową trasę.");

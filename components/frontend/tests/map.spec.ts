@@ -59,6 +59,26 @@ test("labels a walking-only fallback when transit is unavailable", async ({ page
   await expect(page.getByRole("status")).toContainText("pokazuję trasę pieszą");
 });
 
+test("ranks returned transit routes against the selected departure", async ({ page }) => {
+  await page.route("**/otp/gtfs/v1", (route) => route.fulfill({ json: {
+    data: { planConnection: { edges: [
+      { node: { start: "2030-01-01T08:30:00Z", end: "2030-01-01T09:00:00Z", generalizedCost: 1000,
+        legs: [{ mode: "BUS", from: { name: "A" }, to: { name: "B" }, route: { shortName: "later" } }] } },
+      { node: { start: "2030-01-01T08:00:00Z", end: "2030-01-01T09:00:00Z", generalizedCost: 1500,
+        legs: [{ mode: "BUS", from: { name: "A" }, to: { name: "B" }, route: { shortName: "earlier" } }] } },
+    ] } },
+  } }));
+  await page.goto("/");
+  await page.locator("#from-lat").fill("52.23");
+  await page.locator("#from-lon").fill("21");
+  await page.locator("#to-lat").fill("52.23");
+  await page.locator("#to-lon").fill("21.01");
+  await page.locator("#mode").selectOption("transit");
+  await page.locator("#departure").fill("2030-01-01T08:00");
+  await page.getByRole("button", { name: "Wyznacz trasę" }).click();
+  await expect(page.locator("#legs")).toContainText("earlier");
+});
+
 test("finds separate rail and city bus services in the fixture graph", async ({ page }) => {
   await page.goto("/");
   await page.locator("#from-lat").fill("52.23");

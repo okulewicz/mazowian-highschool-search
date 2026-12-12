@@ -66,6 +66,45 @@ about to expire. The interface lists loaded schedule sources and warns when
 the selected date is outside their validity. With WKD alone, WTP/ZTM bus,
 tram and metro services cannot appear in routing results. Transit searches
 prefer a transit itinerary when available and identify a walking-only fallback.
+Transit requests add an OTP transfer cost of 120 generalized-cost seconds
+and a five-minute transfer slack. This penalty is additional to OTP's default
+600 cost for every ordinary boarding, including the first; another ordinary
+boarding therefore adds 720 before walking and waiting, not just 120. OTP's
+default walking reluctance is 2 and waiting reluctance is 1. Server
+configuration, constrained transfers and other costs can change these numbers.
+See the [OTP v2.10 request defaults](https://docs.opentripplanner.org/en/v2.10.0/RouteRequest/)
+and its [boarding-cost calculation](https://github.com/opentripplanner/OpenTripPlanner/blob/v2.10.0/application/src/main/java/org/opentripplanner/routing/algorithm/raptoradapter/transit/cost/DefaultCostCalculator.java).
+Cost is not a predicted delay. The slack is required in addition to transfer
+walking and boarding/alighting slack; it is not a guarantee against disruption
+and can exclude otherwise useful connections.
+
+Among returned transit alternatives the frontend selects the lowest OTP
+generalized cost plus the time between the requested departure and itinerary
+start, at weight 1, preserving OTP's order on ties. OTP can shift the access
+leg later and count the waiting *within* an itinerary already. Thus only time
+before its start is added; adding the whole time until boarding would double
+count. In a synthetic OTP graph the same rail trip returned the same shifted
+start and cost for two earlier request times, but this does not establish
+behavior for all access modes or constrained transfers. Only returned results
+are ranked: OTP's search window, limits, Pareto criteria and itinerary filters
+may exclude alternatives that this subsequent scoring would prefer.
+
+The hand-authored choices in `components/frontend/tests/routing-cases.json`
+exercise travel time, walking, initial and transfer waiting and feasible
+five-minute buffers under a simplified ordinary-transfer model. For example,
+removing the extra 120 changes a near-boundary choice, while much larger
+savings still justify a transfer. They are illustrative, not sampled user
+preferences, real reliability data, independent validation, or evidence that
+120 is optimal. A larger empirical study and additional OTP graph scenarios
+would be needed for calibration; waiting and walking preferences vary.
+
+The current data do not establish whether a vehicle at its first stop is
+available for early boarding, heated, or sheltered from the weather. The
+ranking therefore cannot yet credit waiting in a warm vehicle or shelter;
+being the first stop alone is not proof of those conditions. The synthetic
+tie case deliberately supplies no inferred warmth or early-boarding benefit.
+If early heated boarding were actually available, real preferences could differ.
+
 To diagnose missing services, compare the frontend's source list and schedule
 validity with `/data/routing/active/graph-manifest.json` in the data volume
 and check the selected departure time. The previously deployed graph contained
