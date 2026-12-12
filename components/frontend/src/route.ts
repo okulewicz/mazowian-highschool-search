@@ -87,7 +87,7 @@ export function parseResponse(value: unknown, preferredMode?: Mode, earliestDepa
       const start = typeof node.start === "string" ? Date.parse(node.start) : NaN;
       const requested = earliestDeparture ? Date.parse(earliestDeparture) : NaN;
       if (!Number.isFinite(start) || !Number.isFinite(requested) ||
-          typeof node.generalizedCost !== "number" || !Number.isFinite(node.generalizedCost) || node.generalizedCost < 0) {
+          typeof node.generalizedCost !== "number" || !Number.isFinite(node.generalizedCost) || node.generalizedCost <= 0) {
         throw new Error("Serwer zwrócił nieprawidłowy koszt trasy.");
       }
       const score = node.generalizedCost + Math.max(0, start - requested) / 1000;

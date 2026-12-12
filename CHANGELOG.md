@@ -42,3 +42,4 @@ All notable changes to this project are documented here, following
 ### Fixed
 
 - Synthetic graph builds use a CPU limit supported by GitHub-hosted CI runners.
+- Uncomputed OTP transit costs no longer win itinerary ranking.

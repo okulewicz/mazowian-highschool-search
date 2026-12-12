@@ -49,25 +49,32 @@ test("prefers a transit itinerary over a direct walk when transit is requested",
   assert.equal(parseResponse(alternatives, "transit", "2026-12-12T10:00:00Z")?.legs[0].route, "better");
 });
 
-test("illustrates trade-offs on synthetic, feasible alternatives", () => {
+test("compares transfer penalties on synthetic, feasible alternatives", (context) => {
   type Alternative = { id: string; ride: number; walk: number; transferWait: number; transfers: number; initialWait: number };
   type Scenario = { name: string; expected: string; alternatives: Alternative[] };
   const scenarios: Scenario[] = JSON.parse(readFileSync(new URL("../tests/routing-cases.json", import.meta.url), "utf8"));
   const departure = "2030-01-01T08:00:00Z";
-  const failures = scenarios.filter((scenario) => {
-    const edges = scenario.alternatives.map((alternative) => ({ node: {
+  const penalties = [0, 60, 120, 180, 300, 600, 900];
+  const results = penalties.map((penalty) => {
+    const failures = scenarios.filter((scenario) => {
+      const edges = scenario.alternatives.map((alternative) => ({ node: {
         start: new Date(Date.parse(departure) + alternative.initialWait * 1000).toISOString(),
         end: "2030-01-01T10:00:00Z",
         generalizedCost: alternative.ride + 2 * alternative.walk + alternative.transferWait +
-          600 * (alternative.transfers + 1) + TRANSFER_COST * alternative.transfers,
+          600 * (alternative.transfers + 1) + penalty * alternative.transfers,
         legs: Array.from({ length: alternative.transfers + 1 }, () => ({
           mode: "BUS", from: { name: "A" }, to: { name: "B" }, route: { shortName: alternative.id },
         })),
-    } }));
-    assert.ok(scenario.alternatives.every((alternative) => alternative.transferWait >= 300 * alternative.transfers));
-    return parseResponse({ data: { planConnection: { edges } } }, "transit", departure)?.legs[0].route !== scenario.expected;
-  }).map((scenario) => scenario.name);
-  assert.deepEqual(failures, []);
+      } }));
+      assert.ok(scenario.alternatives.every((alternative) => alternative.transferWait >= 300 * alternative.transfers));
+      return parseResponse({ data: { planConnection: { edges } } }, "transit", departure)?.legs[0].route !== scenario.expected;
+    }).map((scenario) => scenario.name);
+    context.diagnostic(`${penalty}: ${failures.length} disagreements${failures.length ? ` (${failures.join("; ")})` : ""}`);
+    return { penalty, failures };
+  });
+  assert.deepEqual(results.map(({ failures }) => failures.length), [1, 1, 0, 0, 0, 1, 2]);
+  const minFailures = Math.min(...results.map(({ failures }) => failures.length));
+  assert.equal(TRANSFER_COST, results.find(({ failures }) => failures.length === minFailures)?.penalty);
 });
 
 test("rejects invalid transit costs and keeps the first result on a score tie", () => {
@@ -76,10 +83,12 @@ test("rejects invalid transit costs and keeps the first result on a score tie", 
     legs: [{ mode: "BUS", from: { name: "A" }, to: { name: "B" }, route: { shortName: route } }],
   } });
   const response = (edges: unknown[]) => ({ data: { planConnection: { edges } } });
-  for (const cost of [undefined, null, -1, NaN, Infinity, "123"]) {
+  for (const cost of [undefined, null, -1, 0, NaN, Infinity, "123"]) {
     assert.throws(() => parseResponse(response([itinerary("bad", cost)]), "transit", "2030-01-01T08:00:00Z"),
       /nieprawidłowy koszt trasy/);
   }
+  assert.throws(() => parseResponse(response([itinerary("valid", 600), itinerary("uncomputed", 0)]),
+    "transit", "2030-01-01T08:00:00Z"), /nieprawidłowy koszt trasy/);
   assert.equal(parseResponse(response([itinerary("first", 600), itinerary("second", 600)]),
     "transit", "2030-01-01T08:00:00Z")?.legs[0].route, "first");
 });

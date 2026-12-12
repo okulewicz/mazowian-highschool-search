@@ -96,6 +96,8 @@ try:
         )))
     if any(rail_results[0][field] != rail_results[1][field] for field in ("start", "end", "generalizedCost")):
         raise RuntimeError(f"Expected shifted access with the same OTP cost: {rail_results}")
+    if not isinstance(rail_results[0]["generalizedCost"], int) or rail_results[0]["generalizedCost"] <= 0:
+        raise RuntimeError(f"Expected computed OTP cost for the fixture trip: {rail_results[0]}")
     docker("run", "-d", "--name", frontend, "--network", network,
            "--network-alias", "web", "--network-alias", "frontend.test",
            "--mount", f"type=volume,source={volume},target=/data,readonly",

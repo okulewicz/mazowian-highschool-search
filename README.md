@@ -87,16 +87,32 @@ count. In a synthetic OTP graph the same rail trip returned the same shifted
 start and cost for two earlier request times, but this does not establish
 behavior for all access modes or constrained transfers. Only returned results
 are ranked: OTP's search window, limits, Pareto criteria and itinerary filters
-may exclude alternatives that this subsequent scoring would prefer.
+may exclude alternatives that this subsequent scoring would prefer. OTP uses
+zero to indicate an uncomputed generalized cost; a transit result containing
+one is rejected instead of treating it as a winning score.
 
 The hand-authored choices in `components/frontend/tests/routing-cases.json`
 exercise travel time, walking, initial and transfer waiting and feasible
-five-minute buffers under a simplified ordinary-transfer model. For example,
-removing the extra 120 changes a near-boundary choice, while much larger
-savings still justify a transfer. They are illustrative, not sampled user
-preferences, real reliability data, independent validation, or evidence that
-120 is optimal. A larger empirical study and additional OTP graph scenarios
-would be needed for calibration; waiting and walking preferences vary.
+five-minute buffers under a simplified ordinary-transfer model. Run `npm test`
+in `components/frontend` to reproduce the comparison. The following candidate
+additional transfer costs produce these disagreements with the nine manually
+specified outcomes (one case merely checks stable ordering when conditions
+are unknown):
+
+| Cost | 0 | 60 | 120 | 180 | 300 | 600 | 900 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Disagreements | 1 | 1 | 0 | 0 | 0 | 1 | 2 |
+
+We choose 120 as the *smallest tested* penalty with the fewest disagreements:
+among the tied candidates it adds the least deterrence on top of the existing
+boarding cost. This is a conservative policy choice, not a result uniquely
+determined by the examples; untested values may also tie. The examples and
+expected choices are hand-authored and serve as calibration illustrations and
+regressions on the same set, not independent validation, sampled user
+preferences, real reliability data, or evidence of real-world optimality.
+Actual OTP searches can return different sets at different costs, unlike this
+fixed-alternative model. A larger empirical study and additional OTP graph
+scenarios would be needed for calibration; preferences vary.
 
 The current data do not establish whether a vehicle at its first stop is
 available for early boarding, heated, or sheltered from the weather. The
