@@ -35,7 +35,7 @@ def request(url, data=None, headers=None):
 
 try:
     root = Path("/data")
-    build(root / "transport", root / "routing")
+    build(root / "transport", root / "routing", build_cpus=2)
     osm = root / "transport/current/mazowieckie.osm.pbf"
     run_generation(osm, hashlib.sha256(osm.read_bytes()).hexdigest(), root / "tiles",
                    "https://example.test/fixture", "2026-01-01T00:00:00Z")

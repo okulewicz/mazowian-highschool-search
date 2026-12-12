@@ -23,7 +23,8 @@ projects. Do not introduce a second engine without owner approval.
 
 - Build inputs: a transport snapshot in the named Docker volume with a valid
   manifest and checksummed GTFS/OSM files. The updater runs the build inside
-  the pinned OTP container.
+  the pinned OTP container. The synthetic integration fixture limits graph
+  building to two CPUs; the regional update keeps its six-CPU default.
 - Build output: a versioned graph associated with the exact input checksums,
   OTP image digest, and recorded invocation/configuration checksum. The graph
   is smoke-tested against the v2.10 GTFS GraphQL endpoint before atomically

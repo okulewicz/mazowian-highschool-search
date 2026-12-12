@@ -78,7 +78,7 @@ def smoke_test(graph_path):
         subprocess.run(["docker", "stop", name], check=False, capture_output=True)
 
 
-def build(snapshot_root, routing_root, snapshot_path=None):
+def build(snapshot_root, routing_root, snapshot_path=None, *, build_cpus=6):
     snapshot_root = Path(snapshot_root).resolve()
     routing_root = Path(routing_root).resolve()
     current = Path(snapshot_path) if snapshot_path else snapshot_root / "current"
@@ -121,7 +121,7 @@ def build(snapshot_root, routing_root, snapshot_path=None):
         mounts, graph_dir = container_mount(staging)
         subprocess.run(
             ["docker", "run", "--rm", "--network", "none", "--memory", "12g",
-             "--cpus", "6", *mounts, "--entrypoint", "java",
+             "--cpus", str(build_cpus), *mounts, "--entrypoint", "java",
              OTP_IMAGE, "-Xmx9g", *JAVA_MAIN, "--build", "--save", graph_dir],
             check=True,
         )

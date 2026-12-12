@@ -38,16 +38,20 @@ class GraphBuildTests(unittest.TestCase):
             root = Path(temporary)
             transport = self._snapshot(root)
 
+            build_commands = []
+
             def fake_docker(command, **kwargs):
                 if "--build" in command:
+                    build_commands.append(command)
                     volume = next(arg for arg in command if arg.startswith("type=bind,source="))
                     folder = volume.split("source=", 1)[1].split(",target=", 1)[0]
                     Path(folder, "graph.obj").write_bytes(b"synthetic graph")
 
             with patch("build_graph.subprocess.run", side_effect=fake_docker), patch("build_graph.smoke_test"):
-                manifest = build(transport, root / "routing")
+                manifest = build(transport, root / "routing", build_cpus=2)
 
             active = root / "routing" / "active"
+            self.assertEqual(build_commands[0][build_commands[0].index("--cpus") + 1], "2")
             self.assertTrue((active / "graph.obj").is_file())
             self.assertEqual(manifest["otp_image"], OTP_IMAGE)
             self.assertEqual(manifest["transport_snapshot_id"], "fixture")

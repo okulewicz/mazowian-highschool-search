@@ -32,3 +32,7 @@ All notable changes to this project are documented here, following
 - Transit searches prefer transit itineraries and disclose walking-only
   fallbacks; source coverage and schedule validity are shown in the UI.
 - OTP no longer infers in-seat transfers from GTFS block IDs.
+
+### Fixed
+
+- Synthetic graph builds use a CPU limit supported by GitHub-hosted CI runners.
