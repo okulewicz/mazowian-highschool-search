@@ -153,6 +153,7 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   User-Agent; redirects off the host or off https stop it; 401/403/429 stop it
   (no bypass, no retry); output inside the repository is refused; writes
   `OUTPUT.html.meta.json`. Never run in CI.
+- Area powiat minski (#59): config `minski`, `https://minskmazowiecki.edu.com.pl/`, `organ_portal`. The 2026/27 offer there is reported as partial, so classes without seats or subjects stay `null` (never 0), with the raw text kept. No thresholds are parsed; if added, 'zakwalifikowani' and 'przyjeci' must be separate fields. Terms (BIP: source and time must be given) and the real layout are unverified. The area lies in the WTP catchment, but the repository has no school-level transport data, so which schools are served only by WTP/L lines cannot be checked offline.
 - Tests (`test_vulcan_nabor.py`) use a synthetic inline page only.
 
 ## Implementation round
