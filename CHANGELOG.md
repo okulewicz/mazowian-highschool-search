@@ -7,6 +7,7 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- Mazovia admission sources survey (`components/school-discovery/MAZOVIA-SOURCES.md`): recruitment systems, schools, offers, thresholds and reuse terms per county and city with county rights.
 - Frontend (issues #38, #45, #103): side-by-side comparison of up to 4 classes
   (thresholds labelled "zakwalifikowanych"/"przyjętych", missing = "brak danych",
   profile, languages, bilingual, seats, commute), "Ustaw jako punkt B" for schools
