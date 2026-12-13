@@ -5,6 +5,11 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+### Changed
+
+- An expired GTFS feed no longer fails the data update: the latest available
+  feed is kept with a warning and the UI shows its validity dates.
+
 ### Added
 
 - Documented the 13 Dec 2026 provider feed status (expired WKD calendar, PKP PLK

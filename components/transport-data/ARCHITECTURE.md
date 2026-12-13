@@ -132,6 +132,7 @@ out of version control.
 ## Acceptance checks
 
 Use tiny synthetic/local fixtures for successful refresh, unchanged sources,
-timeouts, corrupt archives, unsafe paths/URLs, expired feeds, and partial
+timeouts, corrupt archives, unsafe paths/URLs, expired feeds (kept with a
+warning; the UI warns from `service_valid_to`), and partial
 failure. Verify atomic publication and last-known-good retention. The
 orchestrator must build and smoke-test the new graph before restarting OTP.

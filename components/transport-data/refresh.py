@@ -199,7 +199,8 @@ def refresh(source_config, snapshot_root, downloader=_download_with_retry, publi
             metadata.update(_validate_gtfs(gtfs_path, feed))
             metadata.update(_record_validity(gtfs_path))
             if metadata["service_valid_to"] and metadata["service_valid_to"] < datetime.now(timezone.utc).date().isoformat():
-                raise ValueError(f"GTFS feed has expired: {feed['id']}")
+                # Keep the newest available feed; the manifest's service_valid_to lets the UI warn.
+                print(f"WARNING: GTFS feed {feed['id']} expired on {metadata['service_valid_to']}; keeping the latest available version", file=sys.stderr, flush=True)
             sources_manifest.append(metadata)
 
         manifest = {
