@@ -9,10 +9,12 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, "/app")
 from routing.build_graph import JAVA_MAIN, OTP_IMAGE, build
+from routing.health import check
 from tiles.generate import run_generation
 
 network = os.environ["OTP_SMOKE_NETWORK"]
@@ -36,6 +38,11 @@ def request(url, data=None, headers=None):
 try:
     root = Path("/data")
     build(root / "transport", root / "routing", build_cpus=2)
+    health = check(root / "routing", datetime.now(timezone.utc), timedelta(days=1))
+    if health[0] != "ok":
+        raise RuntimeError(f"Freshly built fixture graph is not healthy: {health}")
+    if check(root / "routing", datetime.now(timezone.utc) + timedelta(days=2), timedelta(days=1))[0] != "stale":
+        raise RuntimeError("Old fixture graph was not reported stale")
     osm = root / "transport/current/mazowieckie.osm.pbf"
     run_generation(osm, hashlib.sha256(osm.read_bytes()).hexdigest(), root / "tiles",
                    "https://example.test/fixture", "2026-01-01T00:00:00Z")
@@ -98,6 +105,35 @@ try:
         raise RuntimeError(f"Expected shifted access with the same OTP cost: {rail_results}")
     if not isinstance(rail_results[0]["generalizedCost"], int) or rail_results[0]["generalizedCost"] <= 0:
         raise RuntimeError(f"Expected computed OTP cost for the fixture trip: {rail_results[0]}")
+    def plan(text):
+        try:
+            _, raw = request("http://otp:8080/otp/gtfs/v1", json.dumps({"query": text}).encode(), headers)
+        except urllib.error.HTTPError as error:
+            raw = error.read()
+        return json.loads(raw)
+
+    def first_rail_start(departure):
+        result = plan(query.replace("2026-12-14T06:55:00Z", departure))
+        edges = result["data"]["planConnection"]["edges"]
+        for edge in edges:
+            if any((leg.get("route") or {}).get("shortName") == "RAIL" for leg in edge["node"]["legs"]):
+                return edge["node"]["start"]
+        raise RuntimeError(f"No rail itinerary for {departure}: {result}")
+
+    unsupported = plan(query.replace("direct: [WALK]", "direct: [HOVERCRAFT]"))
+    if not unsupported.get("errors") or unsupported.get("data"):
+        raise RuntimeError(f"Unsupported mode was not rejected: {unsupported}")
+    no_route = plan(query.replace("latitude: 52.23, longitude: 21.01", "latitude: 50.0, longitude: 19.0"))
+    if no_route.get("data", {}).get("planConnection", {}).get("edges"):
+        raise RuntimeError(f"Destination outside the graph unexpectedly routed: {no_route}")
+    # The fixture trip runs daily at 08:00 Europe/Warsaw: winter UTC+1, summer UTC+2.
+    for departure, expected in (
+        ("2026-12-15T07:55:00+01:00", "2026-12-15T08:00:00+01:00"),
+        ("2026-07-01T05:55:00Z", "2026-07-01T08:00:00+02:00"),
+        ("2026-07-01T07:55:00+02:00", "2026-07-01T08:00:00+02:00"),
+    ):
+        if first_rail_start(departure) != expected:
+            raise RuntimeError(f"Unexpected Europe/Warsaw service time for {departure}")
     docker("run", "-d", "--name", frontend, "--network", network,
            "--network-alias", "web", "--network-alias", "frontend.test",
            "--mount", f"type=volume,source={volume},target=/data,readonly",
@@ -132,6 +168,22 @@ try:
          os.environ.get("E2E_IMAGE", "mazowian-highschool-local-e2e:latest")],
         check=True,
     )
+    otp_logs = subprocess.run(["docker", "logs", otp], capture_output=True, text=True)
+    otp_text = otp_logs.stdout + otp_logs.stderr
+    # The startup line "Computed ellipsoid/geoid offset at (...)" names the graph centre, not a request.
+    leaked = [line for line in otp_text.splitlines()
+              if ("52.23" in line or "21.01" in line) and "ellipsoid/geoid" not in line]
+    if leaked:
+        raise RuntimeError(f"OTP logs contain query coordinates: {leaked[:3]}")
+    docker("stop", otp)
+    containers.remove(otp)
+    try:
+        request("http://web:8080/otp/gtfs/v1", body, headers)
+    except urllib.error.HTTPError as error:
+        if error.code not in (502, 504):
+            raise RuntimeError(f"Unexpected status for an unavailable graph: {error.code}")
+    else:
+        raise RuntimeError("Frontend proxy answered although OTP was stopped")
     print("Fixture graph, point-to-point routing, local tiles and frontend proxy are working.")
 finally:
     for container in reversed(containers):

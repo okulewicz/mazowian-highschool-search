@@ -63,9 +63,57 @@ The pinned image is
 The smoke check is not a claim that car-only, park-and-ride, or other mixed
 modes are verified. The frontend proxies routing and disables Nginx access
 logs; do not enable request-body/debug logging or expose the OTP endpoint
-publicly. Query bounds, Europe/Warsaw edge cases, no-route
-semantics, stale realtime, and unavailable-graph responses still need focused
-fixture verification.
+publicly. Server-side query bounds beyond the proxy's 16 KB body limit and
+5 requests/s rate limit are not implemented.
+
+## Health check
+
+`python -m routing.health --max-age-days N` (in the update image, from `/app`;
+`--routing-root` defaults to `/data/routing`) inspects the active graph without
+changing it and exits with a distinct code and JSON status:
+
+| Status | Exit | Meaning |
+| --- | --- | --- |
+| `ok` | 0 | Manifest complete and `graph.obj` matches `graph_sha256`; graph is younger than the limit. |
+| `missing` | 2 | No `routing/active` pointer has been published. |
+| `stale` | 3 | The graph is valid but older than the limit (measured from `built_at`). |
+| `invalid` | 4 | Dangling pointer, unreadable/incomplete manifest, naive timestamp or checksum mismatch. |
+
+The maximum acceptable staleness is an open owner question, so the limit is a
+required argument without a default. The check covers the routing graph only,
+not the transport snapshot, tiles or a running OTP process.
+
+## Verified behavior and frontend query contract
+
+The frontend sends GraphQL `planConnection` queries to `/otp/gtfs/v1` through
+its Nginx proxy (POST only; the query is built in `components/frontend/src/route.ts`):
+`origin`/`destination` WGS84 coordinates, `dateTime.earliestDeparture` as an
+RFC 3339 timestamp with `Z` or an offset, `modes.direct` of `WALK` or
+`BICYCLE` (`directOnly` for those modes; transit searches use `[WALK]` access),
+and a transfer cost of 120 with `PT5M` slack. Results use
+`edges[].node.{start,end,generalizedCost,legs}`; `start`/`end` are returned in
+the service-day offset. Car modes are not used or verified.
+
+`tests/integration/run.py` verifies against the pinned OTP and the synthetic
+two-feed graph (offline):
+
+- a request with an unknown mode (`HOVERCRAFT`) is rejected with a GraphQL
+  validation error and no `data`;
+- a destination outside the graph yields `edges: []` (the frontend shows
+  no route);
+- a daily 08:00 Europe/Warsaw trip is returned at `+01:00` in winter and
+  `+02:00` in summer for UTC and offset inputs;
+- OTP's log contains no request coordinates (only a startup line naming the
+  graph centre);
+- the graph health check reports `ok` for a fresh graph and `stale` for an
+  old one;
+- with OTP stopped, the proxy answers 502/504, and the Playwright suite checks
+  that the frontend reports an unavailable routing service.
+
+Realtime is not consumed: OTP is built without realtime updaters, and the
+optional candidate importer (see transport-data) is separate from OTP, so stale
+or unmatched realtime data cannot invalidate the static schedule. Behavior of a
+realtime-enabled OTP is therefore not verified.
 
 ## OTP v2.10 graph-build reuse
 
