@@ -241,7 +241,7 @@ def read_sidecar(path, host):
     except (AttributeError, ValueError):
         when = None
     parts = urlsplit(url) if isinstance(url, str) else None
-    ok = parts is not None and parts.scheme == "https" and parts.hostname == host
+    ok = parts is not None and parts.scheme == "https" and host is not None and parts.hostname == host
     return (url if ok else None), when
 
 

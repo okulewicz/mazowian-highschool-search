@@ -149,6 +149,9 @@ class SidecarTest(unittest.TestCase):
             self.assertEqual(vn.read_sidecar(path, "x.example.pl"), (meta["source_url"], meta["retrieved_at"]))
             self.assertEqual(vn.read_sidecar(path, "other.pl"), (None, meta["retrieved_at"]))
             self.assertEqual(vn.read_sidecar(os.path.join(d, "none.html"), "x.example.pl"), (None, None))
+            with open(path + ".meta.json", "w", encoding="utf-8") as f:
+                json.dump({"source_url": "https:///untrusted", "retrieved_at": "2026-12-13T10:00:00Z"}, f)
+            self.assertEqual(vn.read_sidecar(path, None), (None, "2026-12-13T10:00:00Z"))
 
 
 class FetchTest(unittest.TestCase):
