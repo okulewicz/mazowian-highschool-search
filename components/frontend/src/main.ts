@@ -269,7 +269,18 @@ byId<HTMLFormElement>("route-form").addEventListener("submit", async (event) => 
   }
 });
 
+function setDestination(position: Point, label: string) {
+  invalidateRoute();
+  setPoint("to", position);
+  updateMarkers();
+  map.flyTo({ center: [position.longitude, position.latitude], zoom: Math.max(map.getZoom(), 14) });
+  byId<HTMLElement>("to-status").textContent = `Ustawiono punkt B: ${label}.`;
+  byId<HTMLElement>("to-results").replaceChildren();
+  status.textContent = validPoint(point("from")) ? "Punkty wybrane. Wyznacz trasę." : "Wybierz punkt A.";
+}
+
 void setupClassesView({
+  setDestination,
   origin: () => point("from"),
   departure: () => departure.value,
   mode: () => mode.value as Mode,

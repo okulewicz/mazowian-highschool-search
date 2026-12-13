@@ -8,6 +8,14 @@ All notable changes to this project are documented here, following
 ### Added
 
 - Mazovia admission sources survey (`components/school-discovery/MAZOVIA-SOURCES.md`): recruitment systems, schools, offers, thresholds and reuse terms per county and city with county rights.
+- Frontend (issues #38, #45, #103): side-by-side comparison of up to 4 classes
+  (thresholds labelled "zakwalifikowanych"/"przyjętych", missing = "brak danych",
+  profile, languages, bilingual, seats, commute), "Ustaw jako punkt B" for schools
+  with coordinates (reuses the route form), and profile filters: category tags and
+  extended subjects (any/all), class type and technikum profession, with the
+  mapping in `components/frontend/config/profile-tags.json`. Unknown values never
+  exclude a class. No contract change; synthetic fixtures only.
+
 - Shared Asseco Omikron adapter (issue #50, `school-details`): offer-table parser
   and a manual Playwright connector (one visit, no 403 bypass, needs
   `--terms-confirmed`), one config entry per area; `powiat-piaseczynski` first.
@@ -17,6 +25,9 @@ All notable changes to this project are documented here, following
   with a synthetic partial-offer fixture; missing seats stay `null`.
 - Omikron area `powiat-pruszkowski` (issue #68): config entry plus the optional
   `free_seats` column (`wolne miejsca`; 0 is real, empty is `null`); synthetic tests only.
+- Area `wolominski` (issue #89) in the shared VULCAN Nabor adapter: an "unresolved"
+  config entry (no official source found yet, so no URL and no `source_kind`); it
+  parses synthetic fixtures and the connector refuses to fetch it. Synthetic tests only.
 - Data contract `components/school-data-format` (documentation only, issue #41):
   published school data as static JSON files (`schools.json`, `classes.json`, later
   `school_results.json`) with a shared envelope (`schema_version`, `records`),

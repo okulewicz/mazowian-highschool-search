@@ -120,6 +120,29 @@ Extra fields by school type or class type (flat, `null` when not applicable):
 - **non-point requirements** (portfolio, trials, certificates):
   `non_point_requirements_raw`, text only, never turned into points.
 
+## Profile filter (issue #45)
+
+Specification implemented by the frontend (the issue's recommendations; the owner
+has not confirmed them yet, see the open-questions table in the main
+architecture). It needs no contract change:
+
+- **Model:** a flat filter by `extended_subjects` plus category tags; no tree.
+- **Tags:** `humanistyczne`, `ścisłe`, `przyrodnicze`, `językowe`, `sportowe`,
+  `artystyczne`, `inne`. A class may have several (union over its subjects).
+  A subject that is not in the mapping gets `inne`.
+- **Mapping:** subject code -> tags (and `class_type` -> tags) is the
+  configuration file `components/frontend/config/profile-tags.json`, not code;
+  the repository owner maintains it. Codes are the `extended_subjects` values.
+- **Class types** (sportowy, dwujezyczny, mundurowy, ...) have their own filter on
+  `class_type`, not on subjects (the `sportowe` tag is derived from sport class
+  types).
+- **Technikum:** a separate filter on `profession`/`profession_raw`, not mixed
+  with the liceum profiles.
+- **Logic:** several choices combine with any (OR, default) or all (AND). A
+  class with unknown (`null`) `extended_subjects` or `class_type` is never
+  excluded by these filters.
+- Counting real profiles needs the real data and stays outside the repository.
+
 ## JSON Schemas and fixtures
 
 `schemas/classes.schema.json` and `schemas/schools.schema.json` (draft 2020-12,
@@ -157,6 +180,7 @@ Details and links are in issue #34. A source marked "opened" was read in full;
 | gmina Piaseczno | primary schools only | nothing for secondary schools | Snippets only |
 | VULCAN Nabor style area pages (shared adapter; first config: powiat warszawski zachodni, #85) | school name, class label, extended subjects, seats, admission cycle (assumed table layout) | thresholds, street, RSPO id | Adapter and synthetic tests only (`school-details/vulcan_nabor.py`); layout not yet checked on a real page; #85 names own school portals, not VULCAN; terms of reuse not confirmed (connector disabled without `--terms-confirmed`) |
 | VULCAN Nabor, powiat miński (#59, config `minski`, minskmazowiecki.edu.com.pl, `official_public`) | as the shared adapter row; offer 2026/27 reported as partial, so seats and subjects may be `null` | thresholds (unknown; 'zakwalifikowani' and 'przyjeci' stay separate) | Config and synthetic tests only; layout and terms not verified (BIP requires source and time attribution); connector disabled without `--terms-confirmed` |
+| Powiat wolominski (#89; config `wolominski` of the same adapter) | nothing yet: the organ running the schools and the admission system are unknown, so the entry has no URL or `source_kind` | everything | Entry is `unresolved`: parses synthetic fixtures only, the connector refuses it; needs the operator to find an official source and confirm terms |
 | CKE (matura, EWD) | per-school EWD (publisher to be verified), result reports as PDF/HTML | per-school machine-readable format not confirmed | Snippets only; publisher, format and terms not verified |
 | Asseco Omikron areas (offer tables rendered by JS; powiat piaseczynski first, issue #50) | school name, class label, profession or profile, seats | street, thresholds (XLS of qualified points returned 403, not bypassed), RSPO id | Adapter `school-details/omikron_offer.py` on synthetic fixtures only; real layout and reuse terms not verified; `source_kind` `official_public` |
 | Asseco Omikron area: powiat legionowski (issue #51; 7 schools, offer 2026/27 partial; same adapter, config `powiat-legionowski`) | school name, class label, profession or profile, seats (empty = `null`) | thresholds (only secondary sources exist, not used), street, RSPO id | Synthetic fixture only (`test_omikron_legionowski.py`); real layout and reuse terms not verified; `source_kind` `official_public` |

@@ -1,5 +1,7 @@
 // Pure model of the school classes view: validates the published artifacts
 // (components/school-data-format), joins them by school_id and filters them.
+import { EMPTY_TAG_CONFIG, classTags, matchesSubjects, matchesTags, type TagConfig } from "./profile-tags.ts";
+
 export const SCHEMA_VERSION = 1;
 export const NO_THRESHOLD_TEXT = "brak danych - oficjalnych progów nie ma";
 
@@ -13,7 +15,8 @@ export type Threshold = {
 };
 export type ClassView = {
   id: string; label: string; code: string | null; schoolYear: string | null; classType: string | null;
-  profile: string | null; languages: string | null; bilingual: boolean; bilingualLanguage: string | null;
+  profile: string | null; profession: string | null; languages: string | null; bilingual: boolean; bilingualLanguage: string | null;
+  subjects: string[] | null; tags: string[];
   groups: number | null; seats: number | null; threshold: Threshold;
   sourceUrl: string | null; retrievedAt: string | null;
 };
@@ -26,10 +29,13 @@ export type Travel = { minutes: number } | { status: "noroute" | "error" | "noco
 export type Filters = {
   name: string; district: string; schoolType: "" | SchoolType; profile: string; language: string;
   bilingualOnly: boolean; myPoints: number | null; hideNoThreshold: boolean; maxTravel: number | null;
+  // Issue #45: category tags and extended subjects (any/all), class type and technikum profession.
+  tags: string[]; subjects: string[]; matchAll: boolean; classType: string; profession: string;
 };
 export const NO_FILTERS: Filters = {
   name: "", district: "", schoolType: "", profile: "", language: "", bilingualOnly: false,
   myPoints: null, hideNoThreshold: false, maxTravel: null,
+  tags: [], subjects: [], matchAll: false, classType: "", profession: "",
 };
 
 const str = (value: unknown): string | null =>
@@ -88,11 +94,13 @@ function threshold(record: Record<string, unknown>): Threshold {
   };
 }
 
-function classView(record: Record<string, unknown>, type: SchoolType | null, index: number): ClassView {
+function classView(record: Record<string, unknown>, type: SchoolType | null, index: number, config: TagConfig): ClassView {
   const subjects = strings(record.extended_subjects);
+  const known = Array.isArray(record.extended_subjects) ? subjects : null;
   const bilingualLanguage = str(record.bilingual_language);
   const bilingual = str(record.class_type)?.startsWith("dwuj") === true || bilingualLanguage !== null;
-  const profile = type === "technikum"
+  const vocational = type === "technikum" || type === "branzowa";
+  const profile = vocational
     ? str(record.profession) ?? str(record.profession_raw)
     : str(record.profile_name) ?? (subjects.length ? subjects.join(", ") : null);
   const languages = str(record.language_track_raw) ?? (strings(record.languages).join(", ") || null) ?? bilingualLanguage;
@@ -101,13 +109,17 @@ function classView(record: Record<string, unknown>, type: SchoolType | null, ind
     label: str(record.class_label_raw) ?? str(record.class_code) ?? "oddział bez nazwy",
     code: str(record.class_code), schoolYear: str(record.school_year), classType: str(record.class_type),
     profile, languages, bilingual, bilingualLanguage,
+    profession: vocational ? str(record.profession) ?? str(record.profession_raw) : null,
+    subjects: known, tags: classTags(config, known, str(record.class_type)),
     groups: positive(record.groups_count), seats: positive(record.seats), threshold: threshold(record),
     sourceUrl: safeUrl(record.source_url), retrievedAt: str(record.retrieved_at),
   };
 }
 
 // One school per school_id; only its newest school year is listed.
-export function buildSchools(schools: Record<string, unknown>[], classes: Record<string, unknown>[]): SchoolView[] {
+export function buildSchools(
+  schools: Record<string, unknown>[], classes: Record<string, unknown>[], config: TagConfig = EMPTY_TAG_CONFIG,
+): SchoolView[] {
   const byId = new Map(schools.map((school) => [String(school.school_id), school]));
   const grouped = new Map<string, Record<string, unknown>[]>();
   for (const record of classes) {
@@ -126,7 +138,7 @@ export function buildSchools(schools: Record<string, unknown>[], classes: Record
       id, name: str(school?.name) ?? id, knownSchool: !!school, district: str(school?.district), street: str(school?.street),
       schoolType: type, lat: lat !== null && lon !== null ? lat : null, lon: lat !== null && lon !== null ? lon : null,
       provisional: flags.includes("ambiguous_key") || current.some((row) => row.id_status !== "confirmed"),
-      classes: current.map((row, index) => classView(row, type, index)),
+      classes: current.map((row, index) => classView(row, type, index, config)),
     };
   }).sort((a, b) => a.name.localeCompare(b.name, "pl"));
 }
@@ -148,16 +160,34 @@ export function thresholdText(value: Threshold): string {
   return `Próg ${kind}${year}: ${parts.length ? parts.join(", ") : "brak liczbowego progu"}${scale}.${note}`;
 }
 
+export function travelText(school: SchoolView, travel?: Travel): string {
+  if (!travel) return school.lat === null ? "Dojazd: brak współrzędnych szkoły." : "Dojazd: nie obliczono.";
+  if ("minutes" in travel) return `Dojazd (szacunek OTP): ${travel.minutes} min.`;
+  return travel.status === "nocoords" ? "Dojazd: brak współrzędnych szkoły."
+    : travel.status === "noroute" ? "Dojazd: nie znaleziono trasy." : "Dojazd: błąd usługi tras.";
+}
+
 export function travelMinutes(start: string, end: string): number | null {
   const minutes = Math.round((Date.parse(end) - Date.parse(start)) / 60000);
   return Number.isFinite(minutes) && minutes >= 0 ? minutes : null;
 }
 
-function matchesClass(item: ClassView, filters: Filters): boolean {
+// Profession is a technikum/branżowa notion: liceum classes are excluded, an unknown school type is not.
+function matchesProfession(item: ClassView, type: SchoolType | null, profession: string): boolean {
+  if (!profession) return true;
+  if (type === "liceum") return false;
+  return fold(`${item.profession ?? ""} ${item.label}`).includes(profession);
+}
+
+function matchesClass(item: ClassView, filters: Filters, type: SchoolType | null): boolean {
   const profile = fold(filters.profile), language = fold(filters.language);
   if (profile && !fold(`${item.profile ?? ""} ${item.label}`).includes(profile)) return false;
   if (language && !fold(`${item.languages ?? ""} ${item.label}`).includes(language)) return false;
   if (filters.bilingualOnly && !item.bilingual) return false;
+  if (filters.classType && item.classType !== null && fold(item.classType) !== fold(filters.classType)) return false;
+  if (!matchesProfession(item, type, fold(filters.profession))) return false;
+  if (!matchesTags(filters.tags, item.tags, item.subjects !== null, filters.matchAll)) return false;
+  if (!matchesSubjects(filters.subjects, item.subjects, filters.matchAll)) return false;
   if (item.threshold.min === null) return !filters.hideNoThreshold;
   return filters.myPoints === null || item.threshold.min <= filters.myPoints;
 }
@@ -171,7 +201,7 @@ export function filterSchools(schools: SchoolView[], filters: Filters, travel: M
     if (filters.schoolType && school.schoolType !== filters.schoolType) return [];
     const time = travel.get(school.id);
     if (filters.maxTravel !== null && time && "minutes" in time && time.minutes > filters.maxTravel) return [];
-    const classes = school.classes.filter((item) => matchesClass(item, filters));
+    const classes = school.classes.filter((item) => matchesClass(item, filters, school.schoolType));
     return classes.length ? [{ ...school, classes }] : [];
   });
 }
