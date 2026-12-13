@@ -7,6 +7,9 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- Documented the 13 Dec 2026 provider feed status (expired WKD calendar, PKP PLK
+  notification requirement).
+
 - Initial architecture and implementation briefs for the six project
   components.
 - Local transport refresh container for Kuran static GTFS feeds and Geofabrik

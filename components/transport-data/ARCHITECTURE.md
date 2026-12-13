@@ -60,6 +60,20 @@ the original index and GTFS compilation credit Mikołaj Kuranowski. Their
 terms include further requirements beyond listing attribution and must be
 reviewed before use or redistribution.
 
+Feed status (checked 13 Dec 2026): `mkuran.pl/gtfs/wkd.zip` was last modified
+12 Dec 2026 and its calendar ends on 12 Dec 2026, so WKD trips cannot be
+routed after that date. WKD announced a timetable for 1 Jan–27 Jun 2027 on
+11 Dec 2026, but the semi-manually prepared mkuran feed does not yet include
+it; do not generate a replacement feed from the PDF schedules. The weekly
+update picks up a newer approved feed when published. WTP and Polish Trains
+were valid until 11 Jan 2027.
+
+PKP PLK's reuse terms (<https://bip.plk-sa.pl/ponowne-wykorzystywanie>), where
+no separate terms apply, require citing the exact source, creation time and
+acquisition time, and informing PKP PLK about the processing. No notification
+has been sent; sending it is an owner decision (see the open-questions table).
+Publishing regional data remains unapproved.
+
 `candidate_refresh.py` is an isolated optional importer: it requires explicit
 registry approval, writes under `candidate-feeds`, and is not invoked by the
 normal update or scheduler. It records realtime freshness and attribution but
