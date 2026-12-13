@@ -14,16 +14,15 @@ configuration) and holds no user data.
 
 ## Inputs and outputs
 
-- Input: a Photon search index limited to the supported region, built from
-  OSM-derived (ODbL) data. Candidate source: the country extracts published by
-  GraphHopper (`photon-db-pl-latest.tar.bz2`, about 3 GB, July 2025 at the time
-  of writing). It is a country dump, so it is larger than the Mazovian tiles;
-  confirm the licence notice shipped with the dump and whether a smaller
-  regional index can be built from the Geofabrik snapshot at implementation.
+- Input: a Photon search index limited to Mazovia, built by the owner's
+  decision from the same Geofabrik OSM snapshot as the tiles (ODbL), via a
+  Nominatim import and Photon's export/import. Record the snapshot identity in
+  the manifest so tiles, graph and geocoder editions can be compared.
 - Output: the Photon HTTP search API (GeoJSON), reachable only on the compose
   network and through the frontend's same-origin proxy.
-- The Photon release and the dump must be version-compatible. Pin the Photon
-  version (latest release checked: 1.3.0), the dump file and its checksum.
+- The Photon release and the index format must be compatible. Pin the Photon
+  version (latest release checked: 1.3.0), the Nominatim image and the source
+  snapshot checksum.
   Record source, retrieval time, edition and ODbL attribution in a manifest.
 
 ## Rules
@@ -49,7 +48,9 @@ configuration) and holds no user data.
 
 ## Open points
 
-- Country dump versus a smaller regional index: asked in the open-questions
-  table (recommendation: the ready Poland dump first); do not start the
-  index work until the owner answers.
+- Country dump versus a smaller regional index: answered 13 Dec 2026, the
+  owner chose a Mazovia-only index built from the Geofabrik snapshot used for
+  the tiles (Nominatim import, then Photon export). The GraphHopper country
+  dump is not used. Nominatim is a build-time tool only and is not run in
+  production; document its resource needs and import time when implemented.
 - Whether reverse geocoding is needed for map clicks.
