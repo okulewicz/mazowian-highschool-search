@@ -4,7 +4,7 @@ One plain HTTPS GET of the area's base URL with an honest User-Agent: no
 Playwright, no disguise. A 403/429 or any redirect off the area host stops the
 script; nothing is retried or bypassed (no CAPTCHA/login handling). Never run
 this in CI or in a loop. Only official public sources are configured (see
-``vulcan_nabor.OFFICIAL_SOURCE_KINDS``). Keep the output outside the repository.
+``vulcan_nabor.SOURCE_KIND``). Keep the output outside the repository.
 
 Disabled by default: the terms of reuse are not confirmed, so the script refuses
 to run without `--terms-confirmed`, which means the operator has confirmed them.

@@ -23,3 +23,13 @@ button { margin-top: .75rem; background: #175c78; color: white; border: 0; curso
 #sources { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; }
 .marker { border-radius: 50%; width: 28px; height: 28px; text-align: center; line-height: 28px; color: white; font-weight: bold; background: #175c78; border: 2px solid white; }
 @media (max-width: 700px) { main { display: flex; flex-direction: column-reverse; } #map { height: 55vh; } }
+#schools-list, .classes { list-style: none; margin: 0; padding: 0; }
+#schools-list > li { margin: .75rem 0; padding: .5rem; border: 1px solid #cbd5db; }
+#schools-list h3 { margin: 0 0 .25rem; font-size: 1rem; }
+.classes > li { padding: .5rem 0; border-top: 1px solid #e3eaed; }
+.classes dl { display: grid; grid-template-columns: auto 1fr; gap: .1rem .5rem; margin: .25rem 0; font-size: .9rem; }
+.classes dt { color: #53636b; }
+.classes dd { margin: 0; }
+.threshold { font-size: .9rem; margin: .25rem 0; }
+label.inline { display: flex; gap: .5rem; align-items: center; }
+label.inline input { width: auto; }

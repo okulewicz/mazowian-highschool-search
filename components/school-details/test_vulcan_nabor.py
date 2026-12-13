@@ -32,7 +32,7 @@ class ParseOfferTest(unittest.TestCase):
         self.assertEqual(r["seats"], 30)
         self.assertEqual(r["school_year"], "2026/2027")
         self.assertEqual(r["area"], "warszawski-zachodni")
-        self.assertEqual(r["source_kind"], "school_site")
+        self.assertEqual(r["source_kind"], "official_public")
         self.assertIsNone(r["school_id"])
         self.assertEqual(r["parse_status"], "parsed")
         self.assertEqual(meta["admission_cycle"], "2026/2027")
@@ -103,7 +103,7 @@ class AreaConfigTest(unittest.TestCase):
             vn.validate_area(key, area)
 
     def test_secondary_or_commercial_source_rejected(self):
-        good = {"area_name": "x", "base_url": "https://x.example.pl/", "source_kind": "school_site", "issue": 1}
+        good = {"area_name": "x", "base_url": "https://x.example.pl/", "source_kind": "official_public", "issue": 1}
         vn.validate_area("x", good)
         for kind in ("commercial", "aggregator", "ranking", None):
             with self.assertRaises(ValueError):

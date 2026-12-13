@@ -11,6 +11,9 @@ All notable changes to this project are documented here, following
   and a manual Playwright connector (one visit, no 403 bypass, needs
   `--terms-confirmed`), one config entry per area; `powiat-piaseczynski` first.
   Only official public sources (`source_kind: official_public`). Synthetic tests only.
+- Omikron area `powiat-legionowski` (issue #51): one config entry
+  (`rekrutacje-powiatlegionowski.pzo.edu.pl`) and `test_omikron_legionowski.py`
+  with a synthetic partial-offer fixture; missing seats stay `null`.
 - Data contract `components/school-data-format` (documentation only, issue #41):
   published school data as static JSON files (`schools.json`, `classes.json`, later
   `school_results.json`) with a shared envelope (`schema_version`, `records`),
@@ -32,7 +35,18 @@ All notable changes to this project are documented here, following
   class profiles (extended subjects, language track, class type) and last-round
   minimum, maximum and median points from the city's published PDF; unrecognised
   layouts stay unparsed. Offline tests only; no downloaded data is committed.
+- Nabor PCSS adapter (issues #54, #55, `school-details`): one parser and one manual
+  downloader for the powiat plonski and zyrardowski portals; only official public
+  sources (`source_kind: official_public`, owner rule); unrecognised rows stay
+  unparsed. Offline tests on synthetic HTML only; no downloaded data is committed.
 - Getting started chapter in the README: start the application from scratch.
+- Frontend view of school classes for Warsaw (issue #38, first slice): classes
+  with profile/profession, language, bilingual flag and seats; thresholds
+  labelled as qualified or admitted, `null` shown as "brak danych - oficjalnych
+  progów nie ma"; filters by school type, profile, language, bilingual classes,
+  points and travel time (existing OTP routing). Data contract gained
+  `points_kind` and JSON Schemas; tested on synthetic fixtures only, no data
+  publisher yet.
 - Routing API fixture checks (issue #6): the pinned OTP is exercised for
   bicycle routes, empty no-route results, and clear errors for unsupported modes
   and out-of-range coordinates; the health command has a missing-graph test; the

@@ -51,7 +51,35 @@
         <p class="legend" aria-label="Legenda mapy"><span class="swatch school" aria-hidden="true"></span>szkoła (OSM) <span class="swatch stop" aria-hidden="true"></span>przystanek (OSM)</p>
         <p id="map-status" class="warning" aria-live="polite"></p>
         <ol id="legs"></ol>
-        <p id="schedule-validity" class="warning" aria-live="polite">Sprawdzam ważność rozkładów…</p>
+        <section id="schools" aria-labelledby="schools-title">
+          <h2 id="schools-title">Szkoły i klasy (Warszawa)</h2>
+          <p id="schools-status" aria-live="polite">Wczytywanie danych o klasach…</p>
+          <p id="schools-source" class="privacy"></p>
+          <form id="schools-filters" autocomplete="off">
+            <label>Nazwa lub ulica szkoły <input id="f-name" type="search" maxlength="100"></label>
+            <label>Dzielnica
+              <select id="f-district"><option value="">wszystkie</option></select>
+            </label>
+            <label>Rodzaj szkoły
+              <select id="f-type">
+                <option value="">wszystkie</option>
+                <option value="liceum">liceum</option>
+                <option value="technikum">technikum</option>
+                <option value="branzowa">szkoła branżowa I stopnia</option>
+              </select>
+            </label>
+            <label>Profil lub zawód (np. mat, programista) <input id="f-profile" type="search" maxlength="100"></label>
+            <label>Język (np. niem, hiszp) <input id="f-language" type="search" maxlength="100"></label>
+            <label class="inline"><input id="f-bilingual" type="checkbox"> Tylko klasy dwujęzyczne</label>
+            <label>Moje punkty (pokaż klasy z progiem do tej wartości) <input id="f-points" type="number" min="0" max="200" step="0.5"></label>
+            <label class="inline"><input id="f-hide-no-threshold" type="checkbox"> Ukryj klasy bez oficjalnego progu</label>
+            <label>Maksymalny czas dojazdu, min (tylko szkoły z obliczonym dojazdem) <input id="f-travel" type="number" min="1" max="300" step="1"></label>
+            <button type="button" id="compute-travel" class="secondary">Oblicz dojazd z punktu A do widocznych szkół</button>
+          </form>
+          <p id="travel-status" aria-live="polite"></p>
+          <p class="privacy">Progi z poprzedniego naboru to kontekst, nie prognoza przyjęcia. Progi zakwalifikowanych i przyjętych to różne wielkości i są opisane osobno. Obliczenie dojazdu wysyła współrzędne punktu A i szkół do lokalnego serwera tras.</p>
+          <ul id="schools-list"></ul>
+        </section>        <p id="schedule-validity" class="warning" aria-live="polite">Sprawdzam ważność rozkładów…</p>
         <p class="privacy">Współrzędne są wysyłane do lokalnego serwera wyznaczania tras.</p>
         <details>
           <summary>Źródła i atrybucje danych</summary>

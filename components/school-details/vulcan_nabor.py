@@ -23,14 +23,14 @@ import sys
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
-OFFICIAL_SOURCE_KINDS = ("school_site", "organ_site", "organ_portal")
+SOURCE_KIND = "official_public"
 
 # Add an area by adding an entry; nothing else in the code changes.
 AREAS = {
     "warszawski-zachodni": {
         "area_name": "powiat warszawski zachodni",
         "base_url": "https://rekrutacja.zs1-blonie.pl/",
-        "source_kind": "school_site",
+        "source_kind": SOURCE_KIND,
         "issue": 85,
     },
 }
@@ -44,7 +44,7 @@ SCHEMA_VERSION = 1
 
 def validate_area(key, area):
     """Raise ValueError unless the area entry is complete, https and an official source."""
-    if area.get("source_kind") not in OFFICIAL_SOURCE_KINDS:
+    if area.get("source_kind") != SOURCE_KIND:
         raise ValueError("area %s: only official public sources are allowed" % key)
     parts = urlsplit(area.get("base_url") or "")
     if parts.scheme != "https" or not parts.hostname:

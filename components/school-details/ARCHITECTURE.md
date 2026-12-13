@@ -44,6 +44,8 @@ records. It must not create a separate school identity scheme or scrape rankings
   from the shared id function of `school-discovery` (see its brief): derived
   from district and name once, then frozen in `schools.json`, with aliases for
   renames. The adapter does not implement its own id scheme.
+- The frontend classes view already reads this format (synthetic fixtures; no
+  writer yet). For the Warsaw points table `points_kind` is `zakwalifikowani`.
 - Field list and technikum/liceum/dwujezyczny columns: see the
   [data contract](../school-data-format/ARCHITECTURE.md). Not yet implemented.
 
@@ -130,8 +132,7 @@ legend are skipped; any other non-empty row goes to `unparsed`.
 - **Source rule (owner decision, 13 Dec 2026): only official public sources are
   published**, that is websites of schools and of the organs running them (and
   admission portals they operate). Secondary or commercial sources (rankings,
-  aggregators, paid portals) are not ingested. `source_kind` is one of
-  `school_site`, `organ_site`, `organ_portal`; `validate_area` rejects any other
+  aggregators, paid portals) are not ingested.   `source_kind` is `official_public`; `validate_area` rejects any other
   value and the kind is copied to every record and to `metadata`.
 - Finding for #85: its recognition note names the schools' own portals (for
   example `rekrutacja.zs1-blonie.pl`), not a VULCAN portal. The entry reuses the
@@ -164,8 +165,8 @@ legend are skipped; any other non-empty row goes to `unparsed`.
 
 - One shared adapter for all Omikron areas: `omikron_offer.py` (parser) and
   `fetch_omikron_files.py` (connector). An area is one `OmikronArea` entry in
-  `AREAS` (key, name, https page URL); only `powiat-piaseczynski` (issue #50)
-  is configured. Later areas (#51, #68, #69, #70) add one entry each, not new code.
+  `AREAS` (key, name, https page URL); configured so far: `powiat-piaseczynski` (issue #50),
+  `powiat-legionowski` (#51). Later areas (#68, #69, #70) add one entry each, not new code.
 - **Rule (owner, 13 Dec 2026): only official public sources** (school and
   school-operator sites). Secondary or commercial sources are never ingested;
   `OmikronArea` rejects any `source_kind` other than `official_public`, and
@@ -186,9 +187,44 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   valid sidecar (`source_url` on the area host, `retrieved_at`). Bad rows go to `unparsed`
   with a reason; empty cells are `null`. No `school_id` yet: join by name via
   `school-discovery` once its id function exists.
+- Area `powiat-legionowski` (issue #51): config entry
+  `https://rekrutacje-powiatlegionowski.pzo.edu.pl` (7 schools, offer 2026/27
+  partial, so seats may be empty = `null`); fixture in `test_omikron_legionowski.py`.
+  Historical thresholds exist only in secondary sources and are not used. Which of
+  its schools are reachable by WTP/L lines is not checkable offline from the
+  transport-data docs, so it is not recorded here.
 - Not verified: the real page layout (the header aliases are an assumption; the
   site was not fetched because terms are unconfirmed). Historical XLS points
   returned 403 and are out of scope.
+
+## Source adapter: Nabor PCSS (issues #54, #55)
+
+- One adapter for the powiat admission portals on `nabor.pcss.pl`: `plonsk`
+  (powiat plonski) and `zyrardow` (powiat zyrardowski). Areas are config entries
+  in `AREAS` of `pcss_nabor.py` (powiat, https URL, `source_kind`).
+- **Owner rule (13 Dec 2026): only official public sources** (school websites and
+  the organ prowadzacy's own portals); secondary and commercial sources are not
+  ingested. Every area carries `source_kind: "official_public"`, copied to the
+  metadata and to each record; the parser raises for any other value.
+- `pcss_nabor.py AREA INPUT.html OUTPUT.json` is pure (standard library only, no
+  network). It expects one table with the header `Szkola, Oddzial, Typ szkoly,
+  Przedmioty rozszerzone, Jezyki, Liczba miejsc`. **That layout is an assumption:
+  the live portal was not fetched (terms of reuse unconfirmed), so it must be
+  checked on the first manual run.** A different layout, nested tables or a
+  script-rendered shell without the table raise `ValueError`; non-conforming rows
+  (unknown school type, non-numeric or zero seats, more than three extended
+  subjects, wrong cell count) go to `unparsed` with a reason. Empty cells are
+  `null`, never `0`; `parse_status` is `partial` when seats are missing.
+- `fetch_pcss_offer.py --terms-confirmed AREA OUTPUT.html` makes one plain GET
+  (https, same host also after redirects, size and time limits, no retries, no
+  login; a 403/CAPTCHA/error stops it, nothing is bypassed), refuses an output
+  path inside the repository, and writes `OUTPUT.html.meta.json`. Without the flag
+  it downloads nothing. Never part of CI.
+- Output: `{schema_version: 1, metadata, records, unparsed}`; each record carries
+  `source_url` and `retrieved_at` from the sidecar written by the downloader
+  (`null` when missing, or when the URL is not https on the area's host).
+- No `school_id`: assigned later by `school-discovery` (join by name and powiat).
+- Tests (`test_pcss_nabor.py`) use small synthetic HTML only.
 
 ## Implementation round
 
