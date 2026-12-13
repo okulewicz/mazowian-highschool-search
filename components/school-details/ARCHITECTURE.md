@@ -147,6 +147,12 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   valid sidecar (`source_url` on the area host, `retrieved_at`). Bad rows go to `unparsed`
   with a reason; empty cells are `null`. No `school_id` yet: join by name via
   `school-discovery` once its id function exists.
+- Area `powiat-legionowski` (issue #51): config entry
+  `https://rekrutacje-powiatlegionowski.pzo.edu.pl` (7 schools, offer 2026/27
+  partial, so seats may be empty = `null`); fixture in `test_omikron_legionowski.py`.
+  Historical thresholds exist only in secondary sources and are not used. Which of
+  its schools are reachable by WTP/L lines is not checkable offline from the
+  transport-data docs, so it is not recorded here.
 - Not verified: the real page layout (the header aliases are an assumption; the
   site was not fetched because terms are unconfirmed). Historical XLS points
   returned 403 and are out of scope.

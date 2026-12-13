@@ -11,6 +11,9 @@ All notable changes to this project are documented here, following
   and a manual Playwright connector (one visit, no 403 bypass, needs
   `--terms-confirmed`), one config entry per area; `powiat-piaseczynski` first.
   Only official public sources (`source_kind: official_public`). Synthetic tests only.
+- Omikron area `powiat-legionowski` (issue #51): one config entry
+  (`rekrutacje-powiatlegionowski.pzo.edu.pl`) and `test_omikron_legionowski.py`
+  with a synthetic partial-offer fixture; missing seats stay `null`.
 - Data contract `components/school-data-format` (documentation only, issue #41):
   published school data as static JSON files (`schools.json`, `classes.json`, later
   `school_results.json`) with a shared envelope (`schema_version`, `records`),
