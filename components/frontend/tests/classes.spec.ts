@@ -42,6 +42,9 @@ test("lists classes, labels thresholds and filters; travel time comes from the r
   await page.locator("#f-travel").fill("30");
   await expect(list).not.toContainText("Liceum Testowe nr 1");
   await expect(list).toContainText("Technikum Testowe nr 2");
+  await page.locator("#from-lat").fill("52.24");
+  await expect(list).toContainText("Liceum Testowe nr 1");
+  await expect(list).toContainText("Dojazd: nie obliczono.");
 });
 
 test("says so when the classes artifact is not published", async ({ page }) => {

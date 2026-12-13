@@ -120,7 +120,10 @@ export async function setupClassesView(context: Context) {
 
   try {
     const classes = await loadFile("/data/classes.json", "classes.json");
-    const known = await loadFile("/data/schools.json", "schools.json").catch(() => null);
+    const known = await loadFile("/data/schools.json", "schools.json").catch((error: unknown) => {
+      if (error instanceof Error && error.message === "missing") return null;
+      throw error;
+    });
     schools = buildSchools(known?.records ?? [], classes.records);
     const districts = [...new Set(schools.flatMap((school) => school.district ?? []))].sort((a, b) => a.localeCompare(b, "pl"));
     el<HTMLSelectElement>("f-district").append(...districts.map((district) => {
@@ -181,7 +184,16 @@ export async function setupClassesView(context: Context) {
       : "Brak szkół ze współrzędnymi do obliczenia (albo wszystkie już obliczone).";
   }
   el<HTMLButtonElement>("compute-travel").addEventListener("click", () => void computeTravel());
-  // A new origin, date or mode makes earlier estimates stale.
-  const reset = () => { travelRun?.abort(); travel.clear(); travelStatus.textContent = ""; render(); };
-  for (const id of ["from-lat", "from-lon", "departure", "mode"]) el(id).addEventListener("change", reset);
+  // A new origin, date or mode makes earlier estimates stale (main.ts announces changes, also programmatic ones).
+  const travelKey = () => `${JSON.stringify(context.origin())}|${context.departure()}|${context.mode()}`;
+  let lastKey = travelKey();
+  const reset = () => {
+    if (travelKey() === lastKey) return;
+    lastKey = travelKey();
+    travelRun?.abort();
+    travel.clear();
+    travelStatus.textContent = "";
+    render();
+  };
+  document.addEventListener("route-inputs-changed", reset);
 }
