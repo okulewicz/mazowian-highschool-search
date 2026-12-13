@@ -59,7 +59,11 @@ SCHEMA_VERSION = 1
 
 
 def validate_area(key, area):
-    """Raise ValueError unless the area entry is complete, https and an official source."""
+    """Raise ValueError unless the area entry is complete, https and an official source.
+
+    Exception: ``source_status == "unresolved"`` is allowed only with ``base_url`` and
+    ``source_kind`` both None (no source chosen yet; such an area cannot be fetched).
+    """
     if not area.get("area_name"):
         raise ValueError("area %s: missing area_name" % key)
     if area.get("source_status") == "unresolved":
