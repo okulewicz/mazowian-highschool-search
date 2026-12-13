@@ -54,6 +54,11 @@ exposing the service beyond your machine.
    Open <http://127.0.0.1:8088>. Pick points A and B on the map, or type an
    address or place name once the geocoder (step 7) is running, and choose a
    departure time. OTP needs a short while to load the graph after start.
+   The WKD calendar ended on 12 Dec 2026 (status check in the
+   [transport-data brief](components/transport-data/ARCHITECTURE.md)), so a
+   search dated after that finds no WKD trips until a newer feed is published;
+   the interface shows each source's validity dates and warns when the
+   selected date is outside them.
 6. **Check the graph** (`ok`, `missing`, `stale` or `invalid`):
 
    ```sh
@@ -196,7 +201,7 @@ and check the selected departure time. The previously deployed graph contained
 only WKD; the frontend also used to display the first OTP result even when a
 later result contained transit. The synthetic regression covers separate rail
 and city-bus feeds and a no-connection response.
-School data are not implemented. Realtime feeds are not
+School discovery and comparison are not implemented (OSM school markers are shown on the map). Realtime feeds are not
 connected to OTP; an isolated candidate-feed importer exists but is disabled
 and never runs from the scheduler.
 
