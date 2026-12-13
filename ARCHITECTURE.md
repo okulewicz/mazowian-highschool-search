@@ -19,6 +19,7 @@ the open product/design questions below on the owner's behalf.
 | --- | --- | --- |
 | `transport-data` | Maintain fresh Mazovian GTFS schedules and OSM street data | [Brief](components/transport-data/ARCHITECTURE.md) |
 | `routing` | OpenTripPlanner v2.10 graph building and route estimation | [Brief](components/routing/ARCHITECTURE.md) |
+| `geocoder` | Self-hosted Photon address search, so a home address is not sent to a third party | [Brief](components/geocoder/ARCHITECTURE.md) |
 | `school-discovery` | Extract high school websites and locations | [Brief](components/school-discovery/ARCHITECTURE.md) |
 | `school-details` | Parse class profiles, admission exam points, private-school fees, open days, and important deadlines | [Brief](components/school-details/ARCHITECTURE.md) |
 | `school-rankings` | Import high school rankings from Perspektywy | [Brief](components/school-rankings/ARCHITECTURE.md) |
@@ -56,7 +57,7 @@ part of this scaffold. The routing component exposes its routing interface.
 These are starting choices, not implemented dependencies:
 
 - Ollama is assumed available throughout the infrastructure as a shared
-  capability, not a seventh product component. Processes may use it for
+  capability, not a separate product component. Processes may use it for
   extraction/normalization; no separate model-hosting implementation is needed
   in this scaffold. Configure endpoint and model at deployment time.
 - Python for download/extraction batch processes; TypeScript for the frontend.
@@ -83,7 +84,7 @@ These are starting choices, not implemented dependencies:
 
 Specify concrete schemas, commands, container configuration, and fixture-based
 tests in the implementation PR that first produces each artifact. Coordinate
-contract changes with its consumers; do not build all six components at once.
+contract changes with its consumers; do not build all seven components at once.
 
 ## Comparison model informed by the sample report
 
@@ -179,7 +180,7 @@ Technical details within the agreed boundaries remain Copilot's responsibility.
 | Should reviewer preferences remain free text or support structured labels? | Open |
 | Which official admissions-calendar sources supplement school sites, and are reminders/calendar exports needed beyond displaying open days and deadlines? | Open |
 | Which Perspektywy editions/categories are needed, and is automated extraction/republication permitted or should an approved manual import be used? | Open |
-| Which map tile/geocoding provider and licensing/privacy trade-offs are acceptable? | Self-host tiles generated from the Geofabrik OSM snapshot. The owner previously requested a separate Photon geocoding component; geocoding is outside the first point-to-point milestone. Answered 13 Dec 2026: the owner accepts ODbL share-alike for OSM-derived tiles and data, so they may be redistributed with visible "© OpenStreetMap contributors" attribution and the ODbL notice. This does not cover GTFS provider terms (PKP PLK, ZTM/WTP). |
+| Which map tile/geocoding provider and licensing/privacy trade-offs are acceptable? | Self-host tiles generated from the Geofabrik OSM snapshot. Geocoding is the separate self-hosted Photon `geocoder` component (issue #24), outside the first point-to-point milestone; answered 13 Dec 2026: the owner confirmed Photon is self-hosted, so address queries stay on the local server. Answered 13 Dec 2026: the owner accepts ODbL share-alike for OSM-derived tiles and data, so they may be redistributed with visible "© OpenStreetMap contributors" attribution and the ODbL notice. This does not cover GTFS provider terms (PKP PLK, ZTM/WTP). |
 | Is a home point allowed to be sent to a hosted routing service, and should it be included in exported projects by default? | Open |
 | Is browser-local storage sufficient, or must the app also work offline? What project-size limits are expected? | Open |
 | Where will public catalogs, routing, refresh jobs, and graph builds be hosted, and with what resource budget? | First deploy locally using Docker Compose, with the frontend reachable from the local subnet. Future cloud hosting, public catalogs, and resource budget remain open. |

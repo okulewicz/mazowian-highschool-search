@@ -5,6 +5,11 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+### Added
+
+- Documented the self-hosted Photon `geocoder` component (issue #24) as the
+  seventh component, following the owner's decision.
+
 ### Changed
 
 - Recorded the owner's acceptance of ODbL share-alike for redistributing
