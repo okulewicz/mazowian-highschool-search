@@ -14,6 +14,11 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- Routing API fixture checks (issue #6): the pinned OTP is exercised for
+  bicycle routes, empty no-route results, and clear errors for unsupported modes
+  and out-of-range coordinates; the health command has a missing-graph test; the
+  candidate importer prints a warning (not a failure) for stale realtime feeds.
+
 - Address and place (POI) search for both point A and point B in the frontend
   (issue #24): each has its own debounced query to the local geocoder
   through a log-free same-origin `/geocode/` proxy,

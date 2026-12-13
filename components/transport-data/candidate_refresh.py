@@ -533,6 +533,17 @@ def refresh(output_dir: Path) -> Path:
         raise
 
 
+def realtime_warnings(snapshot: Path) -> list:
+    """Describe realtime sources that are stale or of unknown freshness; never fatal."""
+    manifest = json.loads((snapshot / "manifest.json").read_text(encoding="utf-8"))
+    return [
+        f"Warning: realtime source {record['id']} is {record['freshness_at_retrieval']} "
+        f"(stale after {record['stale_after_seconds']} s); the static schedule is unaffected"
+        for record in manifest["sources"]
+        if record.get("freshness_at_retrieval") in ("stale", "unknown")
+    ]
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="snapshot output directory")
@@ -542,6 +553,8 @@ def main(argv=None) -> int:
     except Exception as exc:
         print(f"Refresh failed; current snapshot was not changed: {exc}", file=sys.stderr)
         return 1
+    for warning in realtime_warnings(snapshot):
+        print(warning, file=sys.stderr)
     print(snapshot)
     return 0
 

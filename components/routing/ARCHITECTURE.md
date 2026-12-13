@@ -79,7 +79,8 @@ changing it and exits with a distinct code and JSON status:
 | `stale` | 3 | The graph is valid but older than the limit (measured from `built_at`). |
 | `invalid` | 4 | Dangling pointer, unreadable/incomplete manifest, naive timestamp or checksum mismatch. |
 
-The maximum acceptable staleness is an open owner question, so the limit is a
+The command prints one JSON object, so a missing graph is a clear status rather
+than a stack trace. The maximum acceptable staleness is an open owner question, so the limit is a
 required argument without a default. The check covers the routing graph only,
 not the transport snapshot, tiles or a running OTP process.
 
@@ -98,9 +99,12 @@ the service-day offset. Car modes are not used or verified.
 two-feed graph (offline):
 
 - a request with an unknown mode (`HOVERCRAFT`) is rejected with a GraphQL
-  validation error and no `data`;
-- a destination outside the graph yields `edges: []` (the frontend shows
-  no route);
+  validation error naming the mode and no `data`; coordinates outside the valid
+  range (latitude 95) yield an error naming the latitude, not a route;
+- a destination outside the graph yields `edges: []` without errors (the
+  frontend shows no route);
+- walking, bicycle (`direct: [BICYCLE]`), rail and bus itineraries are returned
+  for the fixture; car-only routing exists in OTP but is not used or claimed;
 - a daily 08:00 Europe/Warsaw trip is returned at `+01:00` in winter and
   `+02:00` in summer for UTC and offset inputs;
 - OTP's log contains no request coordinates (only a startup line naming the
@@ -112,8 +116,10 @@ two-feed graph (offline):
 
 Realtime is not consumed: OTP is built without realtime updaters, and the
 optional candidate importer (see transport-data) is separate from OTP, so stale
-or unmatched realtime data cannot invalidate the static schedule. Behavior of a
-realtime-enabled OTP is therefore not verified.
+or unmatched realtime data cannot invalidate the static schedule. The importer
+records freshness and prints a warning (not an error) for stale or unknown
+feeds; this is covered by its offline tests. Behavior of a realtime-enabled OTP
+is therefore not verified.
 
 ## OTP v2.10 graph-build reuse
 

@@ -178,6 +178,14 @@ class RefreshTests(unittest.TestCase):
         self.assertIn("trip_id values may not match", vehicle["limitations"][0])
         self.assertEqual(updates["freshness_at_retrieval"], "stale")
 
+    def test_stale_realtime_gives_a_warning_not_a_failure(self):
+        with self.mock_downloads():
+            snapshot = refresh_module.refresh(self.output)
+        warnings = refresh_module.realtime_warnings(snapshot)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("polish-updates-json is stale", warnings[0])
+        self.assertIn("static schedule is unaffected", warnings[0])
+
     def test_unavailable_realtime_does_not_prevent_static_snapshot(self):
         with self.mock_downloads(**{
             self.sources[1]["url"]: refresh_module.RefreshError("offline")

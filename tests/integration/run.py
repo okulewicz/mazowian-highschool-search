@@ -123,9 +123,19 @@ try:
     unsupported = plan(query.replace("direct: [WALK]", "direct: [HOVERCRAFT]"))
     if not unsupported.get("errors") or unsupported.get("data"):
         raise RuntimeError(f"Unsupported mode was not rejected: {unsupported}")
+    if "HOVERCRAFT" not in json.dumps(unsupported["errors"]):
+        raise RuntimeError(f"Unsupported mode error does not name the mode: {unsupported}")
     no_route = plan(query.replace("latitude: 52.23, longitude: 21.01", "latitude: 50.0, longitude: 19.0"))
-    if no_route.get("data", {}).get("planConnection", {}).get("edges"):
-        raise RuntimeError(f"Destination outside the graph unexpectedly routed: {no_route}")
+    if no_route.get("errors") or no_route["data"]["planConnection"]["edges"] != []:
+        raise RuntimeError(f"Destination outside the graph must be an empty result: {no_route}")
+    bike = plan(query.replace("direct: [WALK]", "direct: [BICYCLE]"))
+    bike_modes = [leg["mode"] for edge in bike.get("data", {}).get("planConnection", {}).get("edges", [])
+                  for leg in edge["node"]["legs"]]
+    if bike.get("errors") or "BICYCLE" not in bike_modes:
+        raise RuntimeError(f"Fixture bicycle route missing: {bike}")
+    invalid = plan(query.replace("latitude: 52.23, longitude: 21.0 }", "latitude: 95.0, longitude: 21.0 }", 1))
+    if not invalid.get("errors") or "latitude" not in json.dumps(invalid["errors"]):
+        raise RuntimeError(f"Out-of-range coordinates were not rejected clearly: {invalid}")
     # The fixture trip runs daily at 08:00 Europe/Warsaw: winter UTC+1, summer UTC+2.
     for departure, expected in (
         ("2026-12-15T07:55:00+01:00", "2026-12-15T08:00:00+01:00"),
