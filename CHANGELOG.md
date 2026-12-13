@@ -14,6 +14,9 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- Documented the self-hosted Photon `geocoder` component (issue #24) as the
+  seventh component, with a Mazovia-only index, following the owner's decision.
+
 - Documented the 13 Dec 2026 provider feed status (expired WKD calendar, PKP PLK
   notification requirement).
 - OSM school and stop markers (`poi` tile layer) with labels and a map legend;

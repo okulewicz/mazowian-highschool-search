@@ -52,6 +52,11 @@ No project backend, accounts, or server-side project storage.
   changes. Version directories must remain available to clients while in use.
   Nginx gzip-compresses JavaScript, CSS, JSON and HTML for clients that accept
   it; PMTiles range responses remain uncompressed.
+- Address search (planned, issue #24): the client queries the self-hosted
+  `geocoder` through a same-origin proxy only; never an external geocoder.
+  The chosen result sets the browser-local home point; manual coordinates
+  stay available. Handle empty and ambiguous results visibly and disclose
+  that the typed address goes to the local geocoder.
 - Project: `schema_version`, school/profile comparison entries, home point,
   comparison and travel preferences. Each entry references a `school_id` and
   profile/program identity (or unresolved raw profile text). Multiple profiles
