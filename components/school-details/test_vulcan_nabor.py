@@ -165,7 +165,7 @@ class NowodworskiTest(unittest.TestCase):
     def test_config_is_official_https_portal(self):
         area = vn.get_area("nowodworski")
         self.assertEqual(area["issue"], 60)
-        self.assertEqual(area["source_kind"], "organ_portal")
+        self.assertEqual(area["source_kind"], "official_public")
         self.assertEqual(vn.urlsplit(area["base_url"]).hostname, "mazowsze.edu.com.pl")
 
     def test_polish_header_and_unknown_seats_null(self):
@@ -174,7 +174,7 @@ class NowodworskiTest(unittest.TestCase):
         self.assertEqual([r["seats"] for r in records], [32, None])
         self.assertIsNone(records[1]["extended_subjects"])
         self.assertEqual(records[0]["area"], "nowodworski")
-        self.assertEqual(records[0]["source_kind"], "organ_portal")
+        self.assertEqual(records[0]["source_kind"], "official_public")
         self.assertEqual(meta["admission_cycle"], "2026/2027")
         self.assertTrue(all("threshold" not in k for k in records[0]))
 
