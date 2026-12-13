@@ -116,8 +116,8 @@ def parse_row(row):
     subjects_raw = None if row[SUBJECTS] in EMPTY else row[SUBJECTS]
     subjects = None
     if subjects_raw:
-        subjects = [s for s in (clean(p) for p in re.split(r"[,;/]", subjects_raw)) if s]
-        if len(subjects) > 3:
+        subjects = [s for s in (clean(p) for p in re.split(r"[,;/]", subjects_raw)) if s] or None
+        if subjects and len(subjects) > 3:
             return None, "more than three extended subjects"
     languages = None if row[LANGUAGES] in EMPTY else row[LANGUAGES]
     return {

@@ -115,6 +115,10 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(out["records"][0]["retrieved_at"], "2026-12-13T10:00:00Z")
         self.assertEqual(out["metadata"]["source_url"], "https://nabor.pcss.pl/plonsk")
 
+    def test_delimiter_only_subjects_are_unknown(self):
+        records, _, _ = pcss.parse_html(page(("Szkola", "1A", "LO", ",;/", "", "10")), "plonsk")
+        self.assertIsNone(records[0]["extended_subjects"])
+
     def test_sidecar(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "o.html")
