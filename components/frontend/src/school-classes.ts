@@ -99,7 +99,8 @@ function classView(record: Record<string, unknown>, type: SchoolType | null, ind
   const known = Array.isArray(record.extended_subjects) ? subjects : null;
   const bilingualLanguage = str(record.bilingual_language);
   const bilingual = str(record.class_type)?.startsWith("dwuj") === true || bilingualLanguage !== null;
-  const profile = type === "technikum"
+  const vocational = type === "technikum" || type === "branzowa";
+  const profile = vocational
     ? str(record.profession) ?? str(record.profession_raw)
     : str(record.profile_name) ?? (subjects.length ? subjects.join(", ") : null);
   const languages = str(record.language_track_raw) ?? (strings(record.languages).join(", ") || null) ?? bilingualLanguage;
@@ -108,7 +109,7 @@ function classView(record: Record<string, unknown>, type: SchoolType | null, ind
     label: str(record.class_label_raw) ?? str(record.class_code) ?? "oddział bez nazwy",
     code: str(record.class_code), schoolYear: str(record.school_year), classType: str(record.class_type),
     profile, languages, bilingual, bilingualLanguage,
-    profession: type === "technikum" || type === "branzowa" ? str(record.profession) ?? str(record.profession_raw) : null,
+    profession: vocational ? str(record.profession) ?? str(record.profession_raw) : null,
     subjects: known, tags: classTags(config, known, str(record.class_type)),
     groups: positive(record.groups_count), seats: positive(record.seats), threshold: threshold(record),
     sourceUrl: safeUrl(record.source_url), retrievedAt: str(record.retrieved_at),

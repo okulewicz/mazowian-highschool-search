@@ -31,7 +31,9 @@ export function compareTable(entries: CompareEntry[]): CompareTable {
     ["Dojazd", ({ school, travel }) => travelText(school, travel)],
     ["Nabór", ({ item }) => item.schoolYear ?? unknown],
   ];
-  const numeric = entries.filter(({ item }) => item.threshold.min !== null || item.threshold.median !== null || item.threshold.max !== null);
+  // Entries that carry any threshold information, also a kind without a usable number.
+  const numeric = entries.filter(({ item: { threshold } }) =>
+    threshold.min !== null || threshold.median !== null || threshold.max !== null || threshold.kind !== null);
   const kinds = new Set(numeric.map(({ item }) => item.threshold.kind ?? "nieznany"));
   const years = new Set(numeric.map(({ item }) => item.threshold.year ?? "nieznany"));
   const warnings = [

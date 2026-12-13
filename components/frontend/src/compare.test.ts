@@ -45,6 +45,7 @@ test("unknown values say so and a published 0 is never shown", () => {
   assert.equal(row(table, "Próg")[0], `Próg: ${NO_THRESHOLD_TEXT}.`);
   assert.equal(row(table, "Kategorie profilu")[0], "brak danych");
   assert.equal(row(table, "Profil / zawód")[0], "Technik programista");
+  assert.equal(row(compareTable([entry("ursynow-branzowa-testowa-3", "c-bs-2026")]), "Profil / zawód")[0], "Kucharz");
   assert.ok(!row(table, "Próg")[0].includes(" 0"));
 });
 
@@ -57,4 +58,6 @@ test("warns about mixed threshold kinds and years and unverified data", () => {
   assert.match(warnings, /różnych lat/);
   assert.match(warnings, /niezweryfikowana/);
   assert.deepEqual(compareTable([qualified]).warnings, []);
+  const mixedWithoutNumbers = compareTable([qualified, entry("mokotow-technikum-testowe-2", "c-tech-2026")]).warnings.join(" | ");
+  assert.match(mixedWithoutNumbers, /zakwalifikowanych i przyjętych/);
 });
