@@ -47,7 +47,73 @@ records. It must not create a separate school identity scheme or scrape rankings
 - The frontend classes view already reads this format (synthetic fixtures; no
   writer yet). For the Warsaw points table `points_kind` is `zakwalifikowani`.
 - Field list and technikum/liceum/dwujezyczny columns: see the
-  [data contract](../school-data-format/ARCHITECTURE.md). Not yet implemented.
+  [data contract](../school-data-format/ARCHITECTURE.md). Implemented for Warsaw in
+  `warsaw_artifacts.py` (issue #103), see the next section.
+
+## Warsaw artifacts writer and local publication (issue #103)
+
+- `warsaw_artifacts.py --plan plan.json --points points.json [--previous-dir DIR]
+  --out DIR` (standard library only) turns the parser outputs into `schools.json`,
+  `classes.json` and `report.json` (counts, `possible_rename`, `ambiguous_key`,
+  `plan_unparsed`, `points_unparsed`). Either input may be missing. Ids come from the
+  shared `school_id` function; `--previous-dir` loads the previous files so ids,
+  aliases, coordinates, `rspo_id` and class records of other school years or
+  sources are kept.
+- Two sources give two sets of class records (`source` tells which): the plan
+  (`warsaw-plan-<cycle>`: seats, groups, raw profession or bilingual language, no
+  points) and the points table (`warsaw-min-points-<cycle>`: label, extended
+  subjects, languages, points). They are **not joined**: the plan has no class code
+  and the points table has no seats, so no reliable key exists. The raw label of a
+  plan class is composed from its raw cells (`D - angielski`). Class ids come from
+  content, not row order: plan `<school_id>-<cycle>-plan-<type code>[-<profession or
+  language>]`, points `<school_id>-<cycle>-<class code>`; a repeated key gets `-2`,
+  `-3` in file order (identical rows are indistinguishable).
+- Points: `points_kind` is `zakwalifikowani`, `points_scale` 200, `points_year`
+  the start year of the cycle (exactly one cycle in the table footer is required).
+  A threshold of `0` or a missing one is `null`; `Laureat` and similar cells go to
+  `points_note` (`max: Laureat`); such a record is `parse_status: partial`.
+- `id_status` is `confirmed` only for plan classes of a school with street and type
+  and no flag; points classes and schools without an address are `provisional`.
+  A points-table school that matches a plan school by district and name is flagged
+  `ambiguous_key` (the table has no address), as the contract requires, so the UI
+  shows these as unverified until RSPO confirms them.
+- The class type `przygotowania wojskowego` (`PW`) is not in the contract enum, so
+  `class_type` is `null` and `class_type_code` keeps `PW` (owner decision needed to
+  extend the enum). Rows the parsers could not read have no school and stay in
+  `report.json` only.
+- `schema_check.py` validates both files against the JSON Schemas (no third-party
+  package); tests and the publisher use it. Records are checked in CI on synthetic
+  data.
+- **Local publication** (owner decision, 14 Dec 2026: local/LAN use is fine,
+  redistributable publication stays gated until the terms of the Warsaw files are
+  confirmed): `publish_school_data.py --input DIR --data-root ROOT [--photon URL]
+  --local-use-only` builds, optionally geocodes, validates and swaps
+  `ROOT/school-data/current` atomically (`versions/<id>`, `previous` kept, older
+  versions pruned, unchanged content is not republished). Without
+  `--local-use-only` it refuses; there is no public mode. The manifest says
+  `distribution: local-only`, so never deploy that data volume publicly.
+- Compose (service `school-data`, profile `jobs`, image from
+  `components/school-details/Dockerfile`): the parser outputs `plan.json` and
+  `points.json` go to `.data/school-input/` (git-ignored; override with
+  `SCHOOL_DATA_INPUT_DIR`), then, with the geocoder running (it needs the geocoder
+  index, see its brief):
+
+  ```powershell
+  docker compose --profile jobs build school-data
+  docker compose --profile jobs run --rm school-data
+  ```
+
+  `run` starts the geocoder and waits for its healthcheck (it needs the published
+  geocoder index, see its brief).
+
+  The frontend reads the files from the same volume (`/data/school-data/current/`,
+  no restart needed). Without a geocoder run
+  `docker compose --profile jobs run --rm --no-deps --entrypoint python school-data
+  /app/school-details/publish_school_data.py --input /input --data-root /data
+  --local-use-only`; schools then have no
+  coordinates. A re-run keeps ids and coordinates from the current version.
+  The parsers run manually first (`warsaw_plan.py`, `warsaw_thresholds.py` as above)
+  and write `plan.json` / `points.json`.
 
 ## Source adapter: Warsaw admission points (issue #34)
 

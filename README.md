@@ -246,7 +246,10 @@ Warsaw admission-points parser and run recipe are in the
 [school-details brief](components/school-details/ARCHITECTURE.md), and school
 identity rules are in the
 [school-discovery brief](components/school-discovery/ARCHITECTURE.md). Source
-files are not redistributed until their terms are confirmed.
+files are not redistributed until their terms are confirmed. For local use,
+`docker compose --profile jobs run --rm school-data` builds the Warsaw files from
+parser output and publishes them to the data volume (local only; see the
+school-details brief).
 
 ## Tests and cached snapshots
 

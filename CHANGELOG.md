@@ -16,6 +16,16 @@ All notable changes to this project are documented here, following
   mapping in `components/frontend/config/profile-tags.json`. Unknown values never
   exclude a class. No contract change; synthetic fixtures only.
 
+- Warsaw data side of issue #103: `warsaw_artifacts.py` writes `schools.json` and
+  `classes.json` from the plan and points-table parsers (contract envelope,
+  `points_kind` `zakwalifikowani`, missing/zero thresholds are `null`, `Laureat` as a
+  note, unreadable rows in `report.json`); the shared `school_id` function in
+  `school-discovery` (frozen ids, aliases, `possible_rename`/`ambiguous_key`); school
+  coordinates from the self-hosted Photon (`geocode_schools.py`, OSM/ODbL, only a
+  single clear school match, never guessed); `publish_school_data.py` and compose
+  service `school-data` publish atomically into `/data/school-data/current/` for local
+  use only (`--local-use-only`, manifest `distribution: local-only`); producer-side
+  schema check in CI. Synthetic tests only; no real data in the repository.
 - Shared Asseco Omikron adapter (issue #50, `school-details`): offer-table parser
   and a manual Playwright connector (one visit, no 403 bypass, needs
   `--terms-confirmed`), one config entry per area; `powiat-piaseczynski` first.

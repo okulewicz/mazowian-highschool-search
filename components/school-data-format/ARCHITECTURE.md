@@ -219,6 +219,4 @@ Consequences for the contract:
 
 ## Status of the implementation
 
-Done: the JSON Schemas for `schools.json`/`classes.json` and the first consumer (frontend classes view, fixtures only). Not started: producer-side schema validation in CI, the id function (`school-discovery`), the
-`schools.json` writer, the `classes.json` writer for the Warsaw parser (today it
-writes raw records with `metadata`), and the parser of the admission plan XLSX.
+Done: the JSON Schemas for `schemas/*.json`, the first consumer (frontend classes view), and for Warsaw (issue #103) the shared id function (`school-discovery/school_id.py`), the `schools.json`/`classes.json` writer (`school-details/warsaw_artifacts.py`), producer-side schema checks in CI (`schema_check.py`, synthetic data), coordinates through the self-hosted Photon, and local-only publication into `school-data/current` (`publish_school_data.py`, compose service `school-data`). Not done: RSPO ids and address confirmation, writers for the non-Warsaw adapters, public publication (gated on the terms), and a `PW` class type in the enum (written as `class_type: null` with `class_type_code` for now).

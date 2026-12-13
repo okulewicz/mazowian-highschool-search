@@ -71,6 +71,7 @@ jobs:
           python3 -m unittest discover -s components/routing -p 'test_*.py'
           python3 -m unittest discover -s components/geocoder -p 'test_*.py'
           python3 -m unittest discover -s components/school-details -p 'test_*.py'
+          python3 -m unittest discover -s components/school-discovery -p 'test_*.py'
           python3 -m unittest discover -s tests/integration -p 'test_*.py'
           cd components/frontend
           npm ci
