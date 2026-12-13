@@ -19,7 +19,7 @@ All notable changes to this project are documented here, following
   repository), configured per area; first entry powiat warszawski zachodni. Owner
   rule recorded: only official public sources (`source_kind`), no secondary or
   commercial ones. Synthetic offline tests only.
-- Area powiat minski (issue #59): config entry `minski` for the shared VULCAN Nabor adapter (official `organ_portal`), synthetic partial-offer tests; connector still needs `--terms-confirmed`.
+- Area powiat miński (issue #59): config entry `minski` for the shared VULCAN Nabor adapter (official `organ_portal`), synthetic partial-offer tests; connector still needs `--terms-confirmed`.
 - Parser for the Warsaw admission plan 2026/2027 XLSX (`school-details`): school
   type, street, class type, profession or bilingual language, number of classes
   and seats; unrecognised rows stay unparsed. Includes a manual Playwright

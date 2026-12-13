@@ -126,7 +126,7 @@ legend are skipped; any other non-empty row goes to `unparsed`.
 - One adapter for many areas (issues #53, #56, #58-#67, #72 and others that
   turn out to use the same portal). An area is one entry in `AREAS` in
   `vulcan_nabor.py` (`area_name`, `base_url`, `source_kind`, `issue`); adding an
-  area changes no code. Only `warszawski-zachodni` (#85) is configured now.
+  area changes no code. Configured areas: `warszawski-zachodni` (#85) and `minski` (#59).
 - **Source rule (owner decision, 13 Dec 2026): only official public sources are
   published**, that is websites of schools and of the organs running them (and
   admission portals they operate). Secondary or commercial sources (rankings,
@@ -153,7 +153,7 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   User-Agent; redirects off the host or off https stop it; 401/403/429 stop it
   (no bypass, no retry); output inside the repository is refused; writes
   `OUTPUT.html.meta.json`. Never run in CI.
-- Area powiat minski (#59): config `minski`, `https://minskmazowiecki.edu.com.pl/`, `organ_portal`. The 2026/27 offer there is reported as partial, so classes without seats or subjects stay `null` (never 0), with the raw text kept. No thresholds are parsed; if added, 'zakwalifikowani' and 'przyjeci' must be separate fields. Terms (BIP: source and time must be given) and the real layout are unverified. The area lies in the WTP catchment, but the repository has no school-level transport data, so which schools are served only by WTP/L lines cannot be checked offline.
+- Area powiat miński (#59): config `minski`, `https://minskmazowiecki.edu.com.pl/`, `organ_portal`. The 2026/27 offer there is reported as partial, so classes without seats or subjects stay `null` (never 0), with the raw text kept. No thresholds are parsed; if added, 'zakwalifikowani' and 'przyjeci' must be separate fields. Terms (BIP: source and time must be given) and the real layout are unverified. The area lies in the WTP catchment, but the repository has no school-level transport data, so which schools are served only by WTP/L lines cannot be checked offline.
 - Tests (`test_vulcan_nabor.py`) use a synthetic inline page only.
 
 ## Implementation round
