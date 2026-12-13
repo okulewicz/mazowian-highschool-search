@@ -69,6 +69,10 @@ threshold.
 
 ## Map-tile generation
 
+The tile schema (layers `place`, `transportation`, `waterway`, `water`,
+`landuse`, `building` and `poi`) is defined in `tiles/process.lua` and
+`tiles/config.json`; the frontend brief documents how `poi` is consumed.
+
 The tile generator uses a checksum-verified local OSM snapshot and a pinned
 Tilemaker image without network access. It produces PMTiles v3 with Mapbox
 Vector Tiles for zooms 5–14. The versioned manifest records source and input

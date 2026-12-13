@@ -7,6 +7,9 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- OSM school and stop markers (`poi` tile layer) with labels and a map legend;
+  existing tile archives must be regenerated to show them.
+
 - Initial architecture and implementation briefs for the six project
   components.
 - Local transport refresh container for Kuran static GTFS feeds and Geofabrik

@@ -65,6 +65,27 @@ test("uses a versioned archive and renders labels without remote glyphs", async 
   await expect(page.locator("#map-status")).toBeEmpty();
 });
 
+test("renders OSM school and stop labels from the synthetic tiles", async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = OffscreenCanvasRenderingContext2D.prototype.fillText;
+    OffscreenCanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      (window as unknown as { glyphs: string[] }).glyphs ??= [];
+      (window as unknown as { glyphs: string[] }).glyphs.push(text);
+      return original.call(this, text, ...args);
+    };
+  });
+  await page.goto("/");
+  const map = page.locator("#map canvas");
+  await expect(map).toBeVisible();
+  for (let zoom = 0; zoom < 7; zoom++) {
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await page.waitForTimeout(400);
+  }
+  const glyphs = () => page.evaluate(() => (window as unknown as { glyphs?: string[] }).glyphs ?? []);
+  await expect.poll(glyphs).toContain("ł");
+  await expect.poll(glyphs).toContain("P");
+});
+
 test("warns and uses the uncached current archive if the manifest is invalid", async ({ page }) => {
   await page.route("**/tiles/manifest.json", (route) => route.fulfill({ json: { version: "wrong" } }));
   const archive = page.waitForResponse((response) =>
