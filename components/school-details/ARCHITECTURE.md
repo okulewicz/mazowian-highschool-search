@@ -64,7 +64,10 @@ records. It must not create a separate school identity scheme or scrape rankings
   points) and the points table (`warsaw-min-points-<cycle>`: label, extended
   subjects, languages, points). They are **not joined**: the plan has no class code
   and the points table has no seats, so no reliable key exists. The raw label of a
-  plan class is composed from its raw cells (`D - angielski`).
+  plan class is composed from its raw cells (`D - angielski`). Class ids come from
+  content, not row order: plan `<school_id>-<cycle>-plan-<type code>[-<profession or
+  language>]`, points `<school_id>-<cycle>-<class code>`; a repeated key gets `-2`,
+  `-3` in file order (identical rows are indistinguishable).
 - Points: `points_kind` is `zakwalifikowani`, `points_scale` 200, `points_year`
   the start year of the cycle (exactly one cycle in the table footer is required).
   A threshold of `0` or a missing one is `null`; `Laureat` and similar cells go to
@@ -97,14 +100,17 @@ records. It must not create a separate school identity scheme or scrape rankings
 
   ```powershell
   docker compose --profile jobs build school-data
-  docker compose up -d --wait geocoder
   docker compose --profile jobs run --rm school-data
   ```
 
+  `run` starts the geocoder and waits for its healthcheck (it needs the published
+  geocoder index, see its brief).
+
   The frontend reads the files from the same volume (`/data/school-data/current/`,
-  no restart needed). Without a geocoder run the service with
-  `--entrypoint python school-data /app/school-details/publish_school_data.py
-  --input /input --data-root /data --local-use-only`; schools then have no
+  no restart needed). Without a geocoder run
+  `docker compose --profile jobs run --rm --no-deps --entrypoint python school-data
+  /app/school-details/publish_school_data.py --input /input --data-root /data
+  --local-use-only`; schools then have no
   coordinates. A re-run keeps ids and coordinates from the current version.
   The parsers run manually first (`warsaw_plan.py`, `warsaw_thresholds.py` as above)
   and write `plan.json` / `points.json`.

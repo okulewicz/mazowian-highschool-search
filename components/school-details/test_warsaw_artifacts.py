@@ -145,6 +145,13 @@ class BuildTest(unittest.TestCase):
         kucharz = next(c for c in self.classes if c["class_label_raw"] == "O - Kucharz")
         self.assertEqual(kucharz["id_status"], "provisional")
 
+    def test_plan_class_ids_do_not_depend_on_row_order(self):
+        reordered = PLAN_ROWS[:3] + PLAN_ROWS[3:][::-1]
+        records, unparsed, meta = wp.parse_rows(reordered)
+        _, classes, _ = wa.build({"metadata": meta, "records": records, "unparsed": unparsed}, parsed_points(), generated_at=NOW)
+        self.assertEqual({c["class_id"] for c in classes["records"]}, {c["class_id"] for c in self.classes})
+        self.assertIn("wola-testowe-liceum-nr-1-2026-2027-plan-d-angielski", {c["class_id"] for c in self.classes})
+
     def test_class_ids_are_unique_and_stable(self):
         ids = [c["class_id"] for c in self.classes]
         self.assertEqual(len(ids), len(set(ids)))

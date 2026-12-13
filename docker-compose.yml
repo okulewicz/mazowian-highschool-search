@@ -80,6 +80,9 @@ services:
       - transport-data:/data
       - ${SCHOOL_DATA_INPUT_DIR:-./.data/school-input}:/input:ro
     command: ["--input", "/input", "--data-root", "/data", "--photon", "http://geocoder:2322", "--local-use-only"]
+    depends_on:
+      geocoder:
+        condition: service_healthy
     profiles: ["jobs"]
 
   scheduler:

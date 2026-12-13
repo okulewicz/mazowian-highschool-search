@@ -55,13 +55,17 @@ def distance_m(a, b):
 
 
 def names_match(ours, theirs):
-    a, b = name_key(ours), name_key(theirs)
-    return bool(a and b) and (a == b or a in b or b in a)
+    """Equal names, or one is a whole-word run inside the other ("nr 1" never matches "nr 10")."""
+    a, b = name_key(ours).split(), name_key(theirs).split()
+    if not a or not b:
+        return False
+    short, long = sorted((a, b), key=len)
+    return any(long[i:i + len(short)] == short for i in range(len(long) - len(short) + 1))
 
 
 def streets_compatible(ours, theirs):
     a, b = street_key(ours), street_key(theirs)
-    return not a or not b or a == b or a in b or b in a
+    return not a or not b or names_match(a, b)
 
 
 def usable(feature, school):
@@ -91,14 +95,15 @@ def geocode_school(school, fetch):
         lat, lon, osm_id = places[0]
         return {"lat": lat, "lon": lon, "geocode_status": "matched", "geocode_precision": "poi",
                 "geocode_source": SOURCE, "geocode_osm_id": osm_id}
-    return {"lat": None, "lon": None, "geocode_status": "ambiguous" if places else "unknown"}
+    return {"lat": None, "lon": None, "geocode_status": "ambiguous" if places else "unknown",
+            "geocode_precision": None, "geocode_source": None, "geocode_osm_id": None}
 
 
 def geocode_all(schools, fetch, force=False):
     """Update records in place; returns counts per status plus ``skipped``."""
     counts = {"matched": 0, "ambiguous": 0, "unknown": 0, "skipped": 0}
     for school in schools:
-        if school.get("geocode_status") == "matched" and school.get("lat") is not None and not force:
+        if school.get("geocode_status") == "matched" and school.get("lat") is not None and school.get("lon") is not None and not force:
             counts["skipped"] += 1
             continue
         result = geocode_school(school, fetch)

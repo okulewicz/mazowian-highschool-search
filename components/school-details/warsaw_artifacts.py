@@ -21,7 +21,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "school-discovery"))
 
-from school_id import IdRegistry, ascii_fold, name_key  # noqa: E402
+from school_id import IdRegistry, ascii_fold, name_key, slugify  # noqa: E402
 
 CITY = "Warszawa"
 POINTS_SCALE = 200
@@ -118,10 +118,11 @@ def plan_class(builder, row, cycle, source, meta):
     detail = row.get("profession_or_language_raw")
     code = row.get("class_type_code")
     class_type = row["class_type"] if row["class_type"] in CLASS_TYPE_ENUM else None
-    number = builder.next_number(record["school_id"], cycle, "plan")
+    key = "plan-" + "-".join(filter(None, (slugify(code), slugify(detail))))
+    number = builder.next_number(record["school_id"], cycle, key)
     complete = row.get("seats") is not None and row.get("groups_count") is not None and class_type is not None
     return {
-        "class_id": "%s-%s-plan-%d" % (record["school_id"], cycle.replace("/", "-"), number),
+        "class_id": "%s-%s-%s%s" % (record["school_id"], cycle.replace("/", "-"), key, "" if number == 1 else "-%d" % number),
         "school_id": record["school_id"], "school_year": cycle,
         "id_status": "confirmed" if record.get("street") and record.get("school_type") and not resolution.flags else "provisional",
         "class_label_raw": "%s - %s" % (code, detail) if detail else code,

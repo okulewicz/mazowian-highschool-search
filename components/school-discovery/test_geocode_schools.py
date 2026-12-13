@@ -75,6 +75,22 @@ class GeocodeSchoolTest(unittest.TestCase):
 
 
 class GeocodeAllTest(unittest.TestCase):
+    def test_numbered_school_does_not_match_a_longer_number(self):
+        school = dict(SCHOOL, name="Liceum nr 1")
+        result = gs.geocode_school(school, fake([feature("Liceum nr 10", 20.95, 52.23)]))
+        self.assertEqual(result["geocode_status"], "unknown")
+
+    def test_lost_match_clears_stale_provenance(self):
+        old = dict(SCHOOL, lat=52.1, lon=21.0, geocode_status="matched", geocode_precision="poi",
+                   geocode_source=gs.SOURCE, geocode_osm_id="N1")
+        gs.geocode_all([old], fake([]), force=True)
+        self.assertEqual((old["geocode_status"], old["lat"], old["geocode_precision"], old["geocode_source"], old["geocode_osm_id"]),
+                         ("unknown", None, None, None, None))
+
+    def test_matched_with_only_one_coordinate_is_retried(self):
+        half = dict(SCHOOL, lat=52.1, lon=None, geocode_status="matched")
+        counts = gs.geocode_all([half], fake([feature("Liceum Testowe nr 1", 20.95, 52.23)]))
+        self.assertEqual((counts["matched"], half["lon"]), (1, 20.95))
     def test_matched_schools_are_skipped_unless_forced(self):
         done = dict(SCHOOL, school_id="done", lat=52.1, lon=21.0, geocode_status="matched")
         fetch = fake([feature("Liceum Testowe nr 1", 20.95, 52.23)])
