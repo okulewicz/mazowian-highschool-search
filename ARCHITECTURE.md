@@ -22,6 +22,7 @@ the open product/design questions below on the owner's behalf.
 | `geocoder` | Self-hosted Photon address search, so a home address is not sent to a third party | [Brief](components/geocoder/ARCHITECTURE.md) |
 | `school-discovery` | Extract high school websites and locations | [Brief](components/school-discovery/ARCHITECTURE.md) |
 | `school-details` | Parse class profiles, admission exam points, private-school fees, open days, and important deadlines | [Brief](components/school-details/ARCHITECTURE.md) |
+| `school-data-format` | Shared contract (no process) for the published school data: JSON files, fields, identifiers, source findings | [Brief](components/school-data-format/ARCHITECTURE.md) |
 | `school-rankings` | Import high school rankings from Perspektywy | [Brief](components/school-rankings/ARCHITECTURE.md) |
 | `frontend` | Local-only comparison projects, import/export, map, and fast route interaction | [Brief](components/frontend/ARCHITECTURE.md) |
 
@@ -175,6 +176,7 @@ Technical details within the agreed boundaries remain Copilot's responsibility.
 | What data refresh cadence and maximum acceptable staleness are needed? | Weekly refresh requested; maximum acceptable staleness remains open. |
 | Does “car” require car-only routes, park-and-ride, drop-off, or all of these? If OTP v2.10 cannot meet a requirement, what architecture change is acceptable? | Open |
 | Which mixed modes, departure/arrival times, accessibility needs, and acceptable routing latency should the comparison support? | Open |
+| Where do the school data contract and its field list live? | Answered 13 Dec 2026: in a new documentation-only component `school-data-format` (no process or container); producers and the frontend implement it. |
 | Which admission years, point types, class profiles, and fee periods should be compared? | Open |
 | In what form are the school tables published to the browser (issue #41)? | Answered 13 Dec 2026: (A) static JSON per table, `schools.json` and `classes.json`, served with the frontend. A table here means a JSON list of records, not a database table. No database server or catalog API. |
 | Does `classes.json` keep history or only the latest admission round? | Answered 13 Dec 2026: (A) history, one record per class per school year, so threshold trends and earlier rounds are kept. |

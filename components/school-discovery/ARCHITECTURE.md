@@ -21,6 +21,8 @@ parsing belongs to `school-details`, rankings to `school-rankings`.
 
 ## School identity (owner decisions, issue #41)
 
+The full file format is in the [data contract](../school-data-format/ARCHITECTURE.md).
+
 - `school_id` is ours and stable; `rspo_id` is a separate nullable column filled
   when RSPO data is available. Published as static `schools.json` (a JSON list;
   "table" does not mean a database table).

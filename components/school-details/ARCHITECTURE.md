@@ -43,8 +43,8 @@ records. It must not create a separate school identity scheme or scrape rankings
   from the shared id function of `school-discovery` (see its brief): derived
   from district and name once, then frozen in `schools.json`, with aliases for
   renames. The adapter does not implement its own id scheme.
-- Field list and technikum/liceum/dwujezyczny columns: see issue #41. Not yet
-  implemented.
+- Field list and technikum/liceum/dwujezyczny columns: see the
+  [data contract](../school-data-format/ARCHITECTURE.md). Not yet implemented.
 
 ## Source adapter: Warsaw admission points (issue #34)
 
