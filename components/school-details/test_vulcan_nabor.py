@@ -156,5 +156,32 @@ class FetchTest(unittest.TestCase):
         fetch.check_status(200)
 
 
+class MinskiAreaTest(unittest.TestCase):
+    """Synthetic partial offer (issue #59): some classes without seats or subjects."""
+
+    def test_area_is_official_portal_on_own_host(self):
+        area = vn.get_area("minski")
+        self.assertEqual(area["source_kind"], "organ_portal")
+        self.assertEqual(area["issue"], 59)
+        self.assertEqual(vn.urlsplit(area["base_url"]).hostname, "minskmazowiecki.edu.com.pl")
+
+    def test_partial_offer_keeps_unknowns_null(self):
+        records, unparsed, meta = vn.parse_offer_html(page(
+            ("I Liceum Testowe", "1A", "mat, fiz, ang", "32"),
+            ("I Liceum Testowe", "1B", "brak danych", "brak danych"),
+            ("Technikum Testowe", "1T", "", "0"),
+        ), "minski")
+        self.assertEqual(unparsed, [])
+        self.assertEqual([r["seats"] for r in records], [32, None, None])
+        self.assertIsNone(records[1]["extended_subjects"])
+        self.assertEqual(records[1]["seats_raw"], "brak danych")
+        self.assertEqual({r["area"] for r in records}, {"minski"})
+        self.assertEqual({r["source_kind"] for r in records}, {"organ_portal"})
+        self.assertEqual(meta["area_name"], "powiat miński")
+
+    def test_connector_accepts_area(self):
+        self.assertEqual(fetch.parse_args(["f", "--terms-confirmed", "minski", "o.html"]), ("minski", "o.html"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -159,6 +159,7 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   own portals (as in #85) needs one entry per source before it may be treated as
   the whole powiat. Output carries `schema_version` and, on every record,
   `source_url` and `retrieved_at` (nullable, from the sidecar).
+- Area powiat minski (#59): config `minski`, `https://minskmazowiecki.edu.com.pl/`, `organ_portal`. The 2026/27 offer there is reported as partial, so classes without seats or subjects stay `null` (never 0), with the raw text kept. No thresholds are parsed; if added, 'zakwalifikowani' and 'przyjeci' must be separate fields. Terms (BIP: source and time must be given) and the real layout are unverified. The area lies in the WTP catchment, but the repository has no school-level transport data, so which schools are served only by WTP/L lines cannot be checked offline.
 - Tests (`test_vulcan_nabor.py`) use a synthetic inline page only.
 
 ## Source adapter: Asseco Omikron (shared, issue #50 first)
