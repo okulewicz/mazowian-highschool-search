@@ -4,6 +4,7 @@ import { parseResponse, routeQuery, validPoint, type Mode, type Point } from "./
 import { scheduleSummary } from "./sources";
 import { MIN_QUERY_LENGTH, normalizeQuery, searchAddress, type Candidate } from "./geocode";
 import { mapStyle } from "./map-style";
+import { setupClassesView } from "./classes-view";
 import "./style.css";
 
 const byId = <T extends HTMLElement>(id: string): T => {
@@ -84,6 +85,7 @@ let currentRequest: AbortController | undefined;
 let requestVersion = 0;
 
 function invalidateRoute() {
+  queueMicrotask(() => document.dispatchEvent(new Event("route-inputs-changed")));
   requestVersion++;
   currentRequest?.abort();
   legs.replaceChildren();
@@ -265,4 +267,10 @@ byId<HTMLFormElement>("route-form").addEventListener("submit", async (event) => 
     if (version !== requestVersion || controller.signal.aborted) return;
     status.textContent = error instanceof Error ? error.message : "Nie udało się wyznaczyć trasy.";
   }
+});
+
+void setupClassesView({
+  origin: () => point("from"),
+  departure: () => departure.value,
+  mode: () => mode.value as Mode,
 });

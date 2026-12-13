@@ -1,0 +1,177 @@
+// Pure model of the school classes view: validates the published artifacts
+// (components/school-data-format), joins them by school_id and filters them.
+export const SCHEMA_VERSION = 1;
+export const NO_THRESHOLD_TEXT = "brak danych - oficjalnych progów nie ma";
+
+export type SchoolType = "liceum" | "technikum" | "branzowa";
+export type PointsKind = "zakwalifikowani" | "przyjeci";
+export type Envelope = { records: Record<string, unknown>[]; skipped: number; generatedAt: string | null; sources: string[] };
+
+export type Threshold = {
+  min: number | null; max: number | null; median: number | null; note: string | null;
+  kind: PointsKind | null; year: string | null; scale: number | null;
+};
+export type ClassView = {
+  id: string; label: string; code: string | null; schoolYear: string | null; classType: string | null;
+  profile: string | null; languages: string | null; bilingual: boolean; bilingualLanguage: string | null;
+  groups: number | null; seats: number | null; threshold: Threshold;
+  sourceUrl: string | null; retrievedAt: string | null;
+};
+export type SchoolView = {
+  id: string; name: string; knownSchool: boolean; district: string | null; street: string | null;
+  schoolType: SchoolType | null; lat: number | null; lon: number | null; provisional: boolean;
+  classes: ClassView[];
+};
+export type Travel = { minutes: number } | { status: "noroute" | "error" | "nocoords" };
+export type Filters = {
+  name: string; district: string; schoolType: "" | SchoolType; profile: string; language: string;
+  bilingualOnly: boolean; myPoints: number | null; hideNoThreshold: boolean; maxTravel: number | null;
+};
+export const NO_FILTERS: Filters = {
+  name: "", district: "", schoolType: "", profile: "", language: "", bilingualOnly: false,
+  myPoints: null, hideNoThreshold: false, maxTravel: null,
+};
+
+const str = (value: unknown): string | null =>
+  typeof value === "string" && value.trim() ? value.trim() : null;
+// Unknown is null, never 0: a published 0 is treated as missing data.
+const positive = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
+const strings = (value: unknown): string[] =>
+  Array.isArray(value) ? value.flatMap((item) => str(item) ?? []) : [];
+
+export function fold(text: string): string {
+  return text.toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+}
+
+export function parseEnvelope(value: unknown, name: string): Envelope {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${name}: nieprawidłowy plik.`);
+  const file = value as Record<string, unknown>;
+  if (file.schema_version !== SCHEMA_VERSION) throw new Error(`${name}: nieobsługiwana wersja schematu.`);
+  if (!Array.isArray(file.records)) throw new Error(`${name}: brak listy rekordów.`);
+  const records = file.records.filter((record): record is Record<string, unknown> =>
+    !!record && typeof record === "object" && !Array.isArray(record) && str((record as Record<string, unknown>).school_id) !== null);
+  return {
+    records, skipped: file.records.length - records.length,
+    generatedAt: str(file.generated_at), sources: strings(file.sources),
+  };
+}
+
+export function schoolTypeOf(value: unknown): SchoolType | null {
+  const text = typeof value === "string" ? fold(value) : "";
+  if (text === "lo" || text.startsWith("liceum")) return "liceum";
+  if (text.startsWith("technikum")) return "technikum";
+  if (text.startsWith("branzowa")) return "branzowa";
+  return null;
+}
+
+// Only http(s) links are rendered as links.
+export function safeUrl(value: unknown): string | null {
+  const text = str(value);
+  if (!text) return null;
+  try {
+    const url = new URL(text);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function threshold(record: Record<string, unknown>): Threshold {
+  const kind = record.points_kind === "zakwalifikowani" || record.points_kind === "przyjeci" ? record.points_kind : null;
+  const year = record.points_year;
+  return {
+    min: positive(record.min_points), max: positive(record.max_points), median: positive(record.median_points),
+    note: str(record.points_note), kind,
+    year: typeof year === "number" || typeof year === "string" ? String(year) : null,
+    scale: positive(record.points_scale),
+  };
+}
+
+function classView(record: Record<string, unknown>, type: SchoolType | null, index: number): ClassView {
+  const subjects = strings(record.extended_subjects);
+  const bilingualLanguage = str(record.bilingual_language);
+  const bilingual = str(record.class_type)?.startsWith("dwuj") === true || bilingualLanguage !== null;
+  const profile = type === "technikum"
+    ? str(record.profession) ?? str(record.profession_raw)
+    : str(record.profile_name) ?? (subjects.length ? subjects.join(", ") : null);
+  const languages = str(record.language_track_raw) ?? (strings(record.languages).join(", ") || null) ?? bilingualLanguage;
+  return {
+    id: str(record.class_id) ?? `${record.school_id}#${index}`,
+    label: str(record.class_label_raw) ?? str(record.class_code) ?? "oddział bez nazwy",
+    code: str(record.class_code), schoolYear: str(record.school_year), classType: str(record.class_type),
+    profile, languages, bilingual, bilingualLanguage,
+    groups: positive(record.groups_count), seats: positive(record.seats), threshold: threshold(record),
+    sourceUrl: safeUrl(record.source_url), retrievedAt: str(record.retrieved_at),
+  };
+}
+
+// One school per school_id; only its newest school year is listed.
+export function buildSchools(schools: Record<string, unknown>[], classes: Record<string, unknown>[]): SchoolView[] {
+  const byId = new Map(schools.map((school) => [String(school.school_id), school]));
+  const grouped = new Map<string, Record<string, unknown>[]>();
+  for (const record of classes) {
+    const id = String(record.school_id);
+    grouped.set(id, [...(grouped.get(id) ?? []), record]);
+  }
+  return [...grouped].map(([id, rows]) => {
+    const school = byId.get(id);
+    const type = schoolTypeOf(school?.school_type);
+    const newest = rows.map((row) => str(row.school_year) ?? "").sort().at(-1) ?? "";
+    const current = rows.filter((row) => (str(row.school_year) ?? "") === newest);
+    const flags = strings(school?.flags);
+    const lat = typeof school?.lat === "number" && Math.abs(school.lat) <= 90 ? school.lat : null;
+    const lon = typeof school?.lon === "number" && Math.abs(school.lon) <= 180 ? school.lon : null;
+    return {
+      id, name: str(school?.name) ?? id, knownSchool: !!school, district: str(school?.district), street: str(school?.street),
+      schoolType: type, lat: lat !== null && lon !== null ? lat : null, lon: lat !== null && lon !== null ? lon : null,
+      provisional: flags.includes("ambiguous_key") || current.some((row) => row.id_status !== "confirmed"),
+      classes: current.map((row, index) => classView(row, type, index)),
+    };
+  }).sort((a, b) => a.name.localeCompare(b.name, "pl"));
+}
+
+const pl = (value: number) => String(value).replace(".", ",");
+
+export function thresholdText(value: Threshold): string {
+  const parts = [
+    value.min !== null ? `min ${pl(value.min)}` : null,
+    value.median !== null ? `mediana ${pl(value.median)}` : null,
+    value.max !== null ? `max ${pl(value.max)}` : null,
+  ].filter((part) => part !== null);
+  if (!parts.length && !value.note) return `Próg: ${NO_THRESHOLD_TEXT}.`;
+  const kind = value.kind === "zakwalifikowani" ? "zakwalifikowanych"
+    : value.kind === "przyjeci" ? "przyjętych" : "(rodzaj progu nieznany)";
+  const year = value.year ? ` ${value.year}` : "";
+  const scale = value.scale !== null && parts.length ? ` (skala ${pl(value.scale)} pkt)` : "";
+  const note = value.note ? ` Uwaga ze źródła: ${value.note}.` : "";
+  return `Próg ${kind}${year}: ${parts.length ? parts.join(", ") : "brak liczbowego progu"}${scale}.${note}`;
+}
+
+export function travelMinutes(start: string, end: string): number | null {
+  const minutes = Math.round((Date.parse(end) - Date.parse(start)) / 60000);
+  return Number.isFinite(minutes) && minutes >= 0 ? minutes : null;
+}
+
+function matchesClass(item: ClassView, filters: Filters): boolean {
+  const profile = fold(filters.profile), language = fold(filters.language);
+  if (profile && !fold(`${item.profile ?? ""} ${item.label}`).includes(profile)) return false;
+  if (language && !fold(`${item.languages ?? ""} ${item.label}`).includes(language)) return false;
+  if (filters.bilingualOnly && !item.bilingual) return false;
+  if (item.threshold.min === null) return !filters.hideNoThreshold;
+  return filters.myPoints === null || item.threshold.min <= filters.myPoints;
+}
+
+// Unknown thresholds and unknown travel times never exclude a school by themselves.
+export function filterSchools(schools: SchoolView[], filters: Filters, travel: Map<string, Travel> = new Map()): SchoolView[] {
+  const name = fold(filters.name);
+  return schools.flatMap((school) => {
+    if (name && !fold(`${school.name} ${school.street ?? ""}`).includes(name)) return [];
+    if (filters.district && school.district !== filters.district) return [];
+    if (filters.schoolType && school.schoolType !== filters.schoolType) return [];
+    const time = travel.get(school.id);
+    if (filters.maxTravel !== null && time && "minutes" in time && time.minutes > filters.maxTravel) return [];
+    const classes = school.classes.filter((item) => matchesClass(item, filters));
+    return classes.length ? [{ ...school, classes }] : [];
+  });
+}

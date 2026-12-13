@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "classes.json (school-data-format, schema_version 1)",
+  "type": "object",
+  "required": ["schema_version", "records"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "generated_at": { "type": "string" },
+    "sources": { "type": "array", "items": { "type": "string" } },
+    "records": { "type": "array", "items": { "$ref": "#/$defs/class" } }
+  },
+  "$defs": {
+    "nullableNumber": { "type": ["number", "null"] },
+    "nullableString": { "type": ["string", "null"] },
+    "class": {
+      "type": "object",
+      "required": ["class_id", "school_id", "school_year", "id_status", "class_label_raw"],
+      "properties": {
+        "class_id": { "type": "string" },
+        "school_id": { "type": "string", "minLength": 1 },
+        "school_year": { "type": "string", "pattern": "^\\d{4}/\\d{4}$" },
+        "id_status": { "enum": ["provisional", "confirmed"] },
+        "class_label_raw": { "type": "string" },
+        "class_code": { "$ref": "#/$defs/nullableString" },
+        "class_type": { "enum": ["ogolnodostepny", "dwujezyczny", "integracyjny", "sportowy", "mistrzostwa sportowego", "wstepny", "mundurowy", "miedzynarodowy", null] },
+        "extended_subjects": { "type": ["array", "null"], "items": { "type": "string" }, "maxItems": 3 },
+        "language_track_raw": { "$ref": "#/$defs/nullableString" },
+        "languages": { "type": ["array", "null"], "items": { "type": "string" } },
+        "groups_count": { "$ref": "#/$defs/nullableNumber" },
+        "seats": { "$ref": "#/$defs/nullableNumber" },
+        "min_points": { "$ref": "#/$defs/nullableNumber" },
+        "max_points": { "$ref": "#/$defs/nullableNumber" },
+        "median_points": { "$ref": "#/$defs/nullableNumber" },
+        "points_kind": { "enum": ["zakwalifikowani", "przyjeci", null] },
+        "points_note": { "$ref": "#/$defs/nullableString" },
+        "points_year": { "type": ["integer", "string", "null"] },
+        "points_scale": { "$ref": "#/$defs/nullableNumber" },
+        "profession": { "$ref": "#/$defs/nullableString" },
+        "profession_raw": { "$ref": "#/$defs/nullableString" },
+        "profile_name": { "$ref": "#/$defs/nullableString" },
+        "scored_subjects": { "type": ["array", "null"], "items": { "type": "string" } },
+        "bilingual_language": { "$ref": "#/$defs/nullableString" },
+        "bilingual_note": { "$ref": "#/$defs/nullableString" },
+        "non_point_requirements_raw": { "$ref": "#/$defs/nullableString" },
+        "source_url": { "$ref": "#/$defs/nullableString" },
+        "retrieved_at": { "$ref": "#/$defs/nullableString" },
+        "parse_status": { "enum": ["parsed", "partial", "unparsed", null] }
+      },
+      "additionalProperties": true
+    }
+  }
+}
