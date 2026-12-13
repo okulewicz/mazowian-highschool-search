@@ -81,7 +81,8 @@ registry approval, writes under `candidate-feeds`, and is not invoked by the
 normal update or scheduler. It records realtime freshness and attribution but
 does not feed OTP or the frontend. Its freshness label is evaluated at
 retrieval; any later consumer must recompute freshness from the timestamp and
-threshold.
+threshold. The command prints a warning to stderr for stale or unknown-freshness
+feeds; it still publishes the snapshot and exits 0.
 
 ## Map-tile generation
 

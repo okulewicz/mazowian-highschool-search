@@ -1,4 +1,6 @@
+import contextlib
 import importlib.util
+import io
 import json
 import tempfile
 import unittest
@@ -177,6 +179,23 @@ class RefreshTests(unittest.TestCase):
         self.assertIn("http://api.um.warszawa.pl", vehicle["required_attribution"])
         self.assertIn("trip_id values may not match", vehicle["limitations"][0])
         self.assertEqual(updates["freshness_at_retrieval"], "stale")
+
+    def test_stale_realtime_gives_a_warning_not_a_failure(self):
+        with self.mock_downloads():
+            snapshot = refresh_module.refresh(self.output)
+        warnings = refresh_module.realtime_warnings(snapshot)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("polish-updates-json is stale", warnings[0])
+        self.assertIn("static schedule is unaffected", warnings[0])
+
+    def test_command_prints_stale_warning_to_stderr_and_succeeds(self):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with self.mock_downloads(), contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            status = refresh_module.main(["--output", str(self.output)])
+        self.assertEqual(status, 0)
+        self.assertIn("polish-updates-json is stale", stderr.getvalue())
+        self.assertNotIn("Warning", stdout.getvalue())
+        self.assertTrue(Path(stdout.getvalue().strip()).is_dir())
 
     def test_unavailable_realtime_does_not_prevent_static_snapshot(self):
         with self.mock_downloads(**{

@@ -1,11 +1,15 @@
+import contextlib
 import hashlib
+import io
 import json
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from health import check
+from unittest.mock import patch
+
+from health import check, main
 
 NOW = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
 MAX_AGE = timedelta(days=7)
@@ -59,6 +63,18 @@ class GraphHealthTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             (Path(temporary) / "active").symlink_to("graphs/gone")
             self.assertEqual(check(Path(temporary), NOW, MAX_AGE)[0], "invalid")
+
+    def test_command_reports_unavailable_graph_as_json_with_distinct_exit_code(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            arguments = ["health", "--routing-root", temporary, "--max-age-days", "7"]
+            output = io.StringIO()
+            with patch("sys.argv", arguments), contextlib.redirect_stdout(output):
+                with self.assertRaises(SystemExit) as raised:
+                    main()
+            self.assertEqual(raised.exception.code, 2)
+            result = json.loads(output.getvalue())
+            self.assertEqual(result["status"], "missing")
+            self.assertIn("No active graph", result["detail"])
 
 
 if __name__ == "__main__":

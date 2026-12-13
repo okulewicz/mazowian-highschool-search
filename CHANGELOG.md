@@ -14,6 +14,10 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- Routing API fixture checks (issue #6): the pinned OTP is exercised for
+  bicycle routes, empty no-route results, and clear errors for unsupported modes
+  and out-of-range coordinates; the health command has a missing-graph test; the
+  candidate importer prints a warning (not a failure) for stale realtime feeds.
 - Repeatable offline OTP 2.10 experiment (issue #4) showing reuse of
   `streetGraph.obj` for unchanged OSM, GTFS-only rebuilds, and invalidation
   after OSM or street-configuration changes, plus visibility-cache evidence;
