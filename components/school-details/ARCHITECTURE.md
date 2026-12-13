@@ -174,6 +174,9 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   login; a 403/CAPTCHA/error stops it, nothing is bypassed), refuses an output
   path inside the repository, and writes `OUTPUT.html.meta.json`. Without the flag
   it downloads nothing. Never part of CI.
+- Output: `{schema_version: 1, metadata, records, unparsed}`; each record carries
+  `source_url` and `retrieved_at` from the sidecar written by the downloader
+  (`null` when missing, or when the URL is not https on the area's host).
 - No `school_id`: assigned later by `school-discovery` (join by name and powiat).
 - Tests (`test_pcss_nabor.py`) use small synthetic HTML only.
 

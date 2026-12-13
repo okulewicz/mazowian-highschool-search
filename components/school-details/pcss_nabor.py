@@ -16,7 +16,9 @@ import json
 import re
 import sys
 from html.parser import HTMLParser
+from urllib.parse import urlsplit
 
+SCHEMA_VERSION = 1
 SOURCE_KIND = "official_public"
 AREAS = {
     "plonsk": {"powiat": "płoński", "url": "https://nabor.pcss.pl/plonsk", "source_kind": SOURCE_KIND},
@@ -93,7 +95,7 @@ def parse_seats(value):
     """Return (seats, ok): empty -> (None, True); positive whole number -> (n, True)."""
     if value is None or value in EMPTY:
         return None, True
-    if value.isdigit() and int(value) > 0:
+    if value.isascii() and value.isdecimal() and int(value) > 0:
         return int(value), True
     return None, False
 
@@ -166,8 +168,11 @@ def parse_html(html, area):
     }
 
 
-def read_sidecar(path):
-    """Return (source_url, retrieved_at) from ``<file>.meta.json``; None if absent or invalid."""
+def read_sidecar(path, area):
+    """Return (source_url, retrieved_at) from ``<file>.meta.json``.
+
+    Each is None if absent or invalid; the URL must be https on the host of the area's source.
+    """
     try:
         with open(path + ".meta.json", encoding="utf-8") as f:
             data = json.load(f)
@@ -180,7 +185,17 @@ def read_sidecar(path):
         datetime.datetime.fromisoformat(when.replace("Z", "+00:00"))
     except (AttributeError, ValueError):
         when = None
-    return url if isinstance(url, str) and url.startswith("https://") else None, when
+    parts = urlsplit(url) if isinstance(url, str) else None
+    if parts is None or parts.scheme != "https" or parts.hostname != urlsplit(AREAS[area]["url"]).hostname:
+        url = None
+    return url, when
+
+
+def build_output(records, unparsed, metadata, source_url, retrieved_at):
+    """Return the output object: schema version, metadata, records with provenance, unparsed."""
+    metadata = dict(metadata, source_url=source_url, retrieved_at=retrieved_at)
+    records = [dict(r, source_url=source_url, retrieved_at=retrieved_at) for r in records]
+    return {"schema_version": SCHEMA_VERSION, "metadata": metadata, "records": records, "unparsed": unparsed}
 
 
 def main(argv):
@@ -188,9 +203,9 @@ def main(argv):
         sys.exit("usage: pcss_nabor.py {%s} INPUT.html OUTPUT.json" % "|".join(AREAS))
     with open(argv[2], encoding="utf-8") as f:
         records, unparsed, metadata = parse_html(f.read(), argv[1])
-    metadata["source_url"], metadata["retrieved_at"] = read_sidecar(argv[2])
+    url, when = read_sidecar(argv[2], argv[1])
     with open(argv[3], "w", encoding="utf-8") as out:
-        json.dump({"metadata": metadata, "records": records, "unparsed": unparsed}, out, ensure_ascii=False, indent=1)
+        json.dump(build_output(records, unparsed, metadata, url, when), out, ensure_ascii=False, indent=1)
     print("parsed %d rows, %d unparsed" % (len(records), len(unparsed)))
 
 

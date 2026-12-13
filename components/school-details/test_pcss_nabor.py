@@ -95,16 +95,36 @@ class ParseTest(unittest.TestCase):
         finally:
             del pcss.AREAS["tmp"]
 
+    def test_non_ascii_digits_in_seats_do_not_abort(self):
+        records, unparsed, _ = pcss.parse_html(page(("Szkola", "1A", "LO", "mat", "", "²")), "plonsk")
+        self.assertEqual(records, [])
+        self.assertEqual(unparsed[0]["reason"], "invalid number of seats")
+
+    def test_sidecar_url_must_be_on_area_host(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "o.html")
+            with open(path + ".meta.json", "w", encoding="utf-8") as f:
+                json.dump({"source_url": "https://commercial.example/x", "retrieved_at": "2026-12-13T10:00:00Z"}, f)
+            self.assertEqual(pcss.read_sidecar(path, "plonsk"), (None, "2026-12-13T10:00:00Z"))
+
+    def test_output_has_schema_version_and_per_record_provenance(self):
+        records, unparsed, meta = pcss.parse_html(page(("Szkola", "1A", "LO", "mat", "", "10")), "plonsk")
+        out = pcss.build_output(records, unparsed, meta, "https://nabor.pcss.pl/plonsk", "2026-12-13T10:00:00Z")
+        self.assertEqual(out["schema_version"], 1)
+        self.assertEqual(out["records"][0]["source_url"], "https://nabor.pcss.pl/plonsk")
+        self.assertEqual(out["records"][0]["retrieved_at"], "2026-12-13T10:00:00Z")
+        self.assertEqual(out["metadata"]["source_url"], "https://nabor.pcss.pl/plonsk")
+
     def test_sidecar(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "o.html")
             with open(path + ".meta.json", "w", encoding="utf-8") as f:
                 json.dump({"source_url": "https://nabor.pcss.pl/plonsk", "retrieved_at": "2026-12-13T10:00:00Z"}, f)
-            self.assertEqual(pcss.read_sidecar(path), ("https://nabor.pcss.pl/plonsk", "2026-12-13T10:00:00Z"))
+            self.assertEqual(pcss.read_sidecar(path, "plonsk"), ("https://nabor.pcss.pl/plonsk", "2026-12-13T10:00:00Z"))
             with open(path + ".meta.json", "w", encoding="utf-8") as f:
                 json.dump({"source_url": "http://x", "retrieved_at": "yesterday"}, f)
-            self.assertEqual(pcss.read_sidecar(path), (None, None))
-            self.assertEqual(pcss.read_sidecar(os.path.join(d, "none.html")), (None, None))
+            self.assertEqual(pcss.read_sidecar(path, "plonsk"), (None, None))
+            self.assertEqual(pcss.read_sidecar(os.path.join(d, "none.html"), "plonsk"), (None, None))
 
 
 class FetchGuardTest(unittest.TestCase):
