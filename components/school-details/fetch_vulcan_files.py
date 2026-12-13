@@ -66,8 +66,8 @@ def repo_root():
 
 def check_output_outside_repo(output):
     root = repo_root()
-    path = os.path.abspath(output)
-    if root is not None and os.path.commonpath([root, path]) == root:
+    path = os.path.realpath(output)
+    if root is not None and os.path.commonpath([os.path.realpath(root), path]) == os.path.realpath(root):
         sys.exit("output must be outside the repository: %s" % path)
 
 

@@ -39,6 +39,7 @@ EXPECTED_HEADER = ("szkola", "oddzial", "przedmioty rozszerzone", "liczba miejsc
 CYCLE = re.compile(r"\b(\d{4}/\d{4})\b")
 EMPTY_MARKS = ("", "-", "--", "brak", "brak danych", "b.d.")
 MAX_SUBJECTS = 3
+SCHEMA_VERSION = 1
 
 
 def validate_area(key, area):
@@ -197,6 +198,7 @@ def parse_offer_html(html, area_key):
         "area": area_key,
         "area_name": area["area_name"],
         "source_kind": area["source_kind"],
+        "coverage": "single_page",
     }
 
 
@@ -230,8 +232,10 @@ def main(argv):
         records, unparsed, metadata = parse_offer_html(f.read(), argv[1])
     metadata["source_file"] = os.path.basename(argv[2])
     metadata["source_url"], metadata["retrieved_at"] = read_sidecar(argv[2], urlsplit(area["base_url"]).hostname)
+    for record in records:
+        record["source_url"], record["retrieved_at"] = metadata["source_url"], metadata["retrieved_at"]
     with open(argv[3], "w", encoding="utf-8") as out:
-        json.dump({"metadata": metadata, "records": records, "unparsed": unparsed}, out, ensure_ascii=False, indent=1)
+        json.dump({"schema_version": SCHEMA_VERSION, "metadata": metadata, "records": records, "unparsed": unparsed}, out, ensure_ascii=False, indent=1)
     print("parsed %d rows, %d unparsed" % (len(records), len(unparsed)))
 
 

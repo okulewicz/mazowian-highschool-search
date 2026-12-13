@@ -78,6 +78,24 @@ class ParseOfferTest(unittest.TestCase):
             vn.parse_offer_html(page(), "nie-ma-takiego")
 
 
+class MainTest(unittest.TestCase):
+    def test_output_has_schema_version_coverage_and_record_provenance(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, out = os.path.join(d, "o.html"), os.path.join(d, "o.json")
+            with open(src, "w", encoding="utf-8") as f:
+                f.write(page(("Szkola A", "1A", "mat", "20")))
+            host = vn.AREAS["warszawski-zachodni"]["base_url"]
+            with open(src + ".meta.json", "w", encoding="utf-8") as f:
+                json.dump({"source_url": host, "retrieved_at": "2026-12-13T10:00:00Z"}, f)
+            vn.main(["v", "warszawski-zachodni", src, out])
+            with open(out, encoding="utf-8") as f:
+                data = json.load(f)
+        self.assertEqual(data["schema_version"], 1)
+        self.assertEqual(data["metadata"]["coverage"], "single_page")
+        self.assertEqual(data["records"][0]["source_url"], host)
+        self.assertEqual(data["records"][0]["retrieved_at"], "2026-12-13T10:00:00Z")
+
+
 class AreaConfigTest(unittest.TestCase):
     def test_every_area_is_official_https(self):
         self.assertIn("warszawski-zachodni", vn.AREAS)

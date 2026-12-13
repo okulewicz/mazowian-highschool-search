@@ -153,6 +153,11 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   User-Agent; redirects off the host or off https stop it; 401/403/429 stop it
   (no bypass, no retry); output inside the repository is refused; writes
   `OUTPUT.html.meta.json`. Never run in CI.
+- Coverage: one run reads exactly one page, so the output is `coverage:
+  "single_page"` and is **not** a complete area. An area made of several schools'
+  own portals (as in #85) needs one entry per source before it may be treated as
+  the whole powiat. Output carries `schema_version` and, on every record,
+  `source_url` and `retrieved_at` (nullable, from the sidecar).
 - Tests (`test_vulcan_nabor.py`) use a synthetic inline page only.
 
 ## Implementation round
