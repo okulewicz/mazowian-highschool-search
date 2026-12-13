@@ -7,6 +7,9 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- Area `wolominski` (issue #89) in the shared VULCAN Nabor adapter: an "unresolved"
+  config entry (no official source found yet, so no URL and no `source_kind`); it
+  parses synthetic fixtures and the connector refuses to fetch it. Synthetic tests only.
 - Data contract `components/school-data-format` (documentation only, issue #41):
   published school data as static JSON files (`schools.json`, `classes.json`, later
   `school_results.json`) with a shared envelope (`schema_version`, `records`),

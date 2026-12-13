@@ -51,6 +51,8 @@ def parse_args(argv):
         vulcan_nabor.get_area(args[0])
     except ValueError as error:
         sys.exit(str(error))
+    if not vulcan_nabor.AREAS[args[0]]["base_url"]:
+        sys.exit("area %s has no resolved official source yet: nothing to fetch" % args[0])
     return args[0], args[1]
 
 

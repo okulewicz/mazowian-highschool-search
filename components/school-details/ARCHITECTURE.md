@@ -154,6 +154,19 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   (no bypass, no retry); output inside the repository is refused; writes
   `OUTPUT.html.meta.json`. Never run in CI.
 - Tests (`test_vulcan_nabor.py`) use a synthetic inline page only.
+- Area `wolominski` (#89, powiat wolominski): recognition found no official source
+  (system and organ unknown; search engines gave 403/CAPTCHA, not bypassed), so the
+  entry is `source_status: "unresolved"` with `base_url` and `source_kind` both
+  `null` (`validate_area` allows this only when both are null). It parses offline
+  fixtures, records carry `source_kind: null`, and `fetch_vulcan_files.py` refuses
+  it. To activate: an operator identifies the official source (school or organ
+  site/portal), confirms terms, and replaces the entry with a normal one. Known
+  schools to look for (Wikipedia, incomplete): I LO and III LO Wolomin, LO
+  Radzymin, ZST-Z Radzymin, Szkola Branzowa Radzymin. Thresholds, if any, keep
+  "zakwalifikowanych" and "przyjetych" as separate fields; missing is `null`.
+  WTP/local-line (L) coverage of this powiat cannot be checked offline: the
+  repository transport docs name no stops or lines for it, so no school is marked
+  as WTP-only.
 
 ## Implementation round
 
