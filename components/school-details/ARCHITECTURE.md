@@ -126,7 +126,7 @@ legend are skipped; any other non-empty row goes to `unparsed`.
 - One adapter for many areas (issues #53, #56, #58-#67, #72 and others that
   turn out to use the same portal). An area is one entry in `AREAS` in
   `vulcan_nabor.py` (`area_name`, `base_url`, `source_kind`, `issue`); adding an
-  area changes no code. Only `warszawski-zachodni` (#85) is configured now.
+  area changes no code. Configured: `warszawski-zachodni` (#85) and `grodziski` (#52).
 - **Source rule (owner decision, 13 Dec 2026): only official public sources are
   published**, that is websites of schools and of the organs running them (and
   admission portals they operate). Secondary or commercial sources (rankings,
