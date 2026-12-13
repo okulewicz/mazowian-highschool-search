@@ -1,15 +1,23 @@
+import json
+import os
+import tempfile
 import unittest
 
+import fetch_warsaw_files as fetch
 import warsaw_plan as wp
 
 TITLE = ("Plan naboru do klas pierwszych szkol ponadpodstawowych na rok szkolny 2026/2027",) + (None,) * 7
-HEADER = ("Dzielnica", "Typ      szkoły", "Nazwa szkoły", "Ulica", "Typ     oddziału", "Zawód lub język", "Plan naboru", None)
+HEADER = (
+    "Dzielnica", "Typ      szkoły", "Nazwa szkoły", "Ulica", "Typ     oddziału",
+    "Zawód lub język w oddziałach dwujęzycznych", "Plan naboru   na rok szkolny 2026/2027", None,
+)
 HEADER2 = (None, "typ", None, None, None, None, "Liczba oddziałów", "liczba miejsc")
 LEGEND = (None, None, "Typy oddziałów:", None, None, None, None, None)
+LEGEND2 = (None, None, "O -  oddz. ogólnodostępny", "S - oddz. sportowy", None, None, None, None)
 
 
 def sheet(*data):
-    return [TITLE, HEADER, HEADER2] + list(data) + [(None,) * 8, LEGEND]
+    return [TITLE, HEADER, HEADER2] + list(data) + [(None,) * 8, LEGEND, LEGEND2]
 
 
 class ParseRowsTest(unittest.TestCase):
@@ -29,7 +37,7 @@ class ParseRowsTest(unittest.TestCase):
         self.assertIsNone(r["language_track_raw"])
         self.assertEqual(r["school_year"], "2026/2027")
         self.assertEqual(r["source_row"], 4)
-        self.assertEqual(meta["note_rows_skipped"], 1)
+        self.assertEqual(meta["legend_rows_skipped"], 2)
 
     def test_technikum_keeps_raw_profession(self):
         records, unparsed, _ = wp.parse_rows(sheet(
@@ -81,6 +89,55 @@ class ParseRowsTest(unittest.TestCase):
             wp.parse_rows([TITLE, ("Inne", "kolumny")])
         with self.assertRaises(ValueError):
             wp.parse_rows([TITLE, ("Dzielnica", "Nazwa", "Typ", "Ulica", "Typ oddziału")])
+
+    def test_every_header_column_is_validated(self):
+        for column in range(8):
+            if column == 0:
+                continue
+            bad = list(HEADER)
+            bad[column] = "Inna kolumna" if bad[column] is None else bad[column] + " x"
+            with self.assertRaises(ValueError, msg="first header column %d" % column):
+                wp.parse_rows([TITLE, tuple(bad), HEADER2])
+        for column in range(1, 8):
+            bad = list(HEADER2)
+            bad[column] = "x" if bad[column] is None else bad[column] + " x"
+            with self.assertRaises(ValueError, msg="second header column %d" % column):
+                wp.parse_rows([TITLE, HEADER, tuple(bad)])
+        with self.assertRaises(ValueError):
+            wp.parse_rows([TITLE, HEADER])
+
+    def test_only_blank_and_legend_rows_are_skipped(self):
+        stray = (None, None, "Dopisek redakcji", None, None, None, None, None)
+        half = (None, None, None, None, None, "zawod", None, None)
+        records, unparsed, meta = wp.parse_rows(sheet(
+            ("Wola", "LO", "Szkola", "Ulica", "O", None, 1, 30), stray, half,
+        ))
+        self.assertEqual(len(records), 1)
+        self.assertEqual([u["row"] for u in unparsed], [5, 6])
+        self.assertEqual(meta["legend_rows_skipped"], 2)
+
+    def test_sidecar_gives_source_url_and_retrieval_time(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "plan.xlsx")
+            self.assertEqual(wp.read_sidecar(path), (None, None))
+            with open(path + ".meta.json", "w", encoding="utf-8") as f:
+                json.dump({"source_url": "https://example.test/plan", "retrieved_at": "2026-12-13T10:00:00Z"}, f)
+            self.assertEqual(wp.read_sidecar(path), ("https://example.test/plan", "2026-12-13T10:00:00Z"))
+            with open(path + ".meta.json", "w", encoding="utf-8") as f:
+                f.write("[1]")
+            self.assertEqual(wp.read_sidecar(path), (None, None))
+
+
+class FetchGuardTest(unittest.TestCase):
+    def test_refuses_without_terms_flag(self):
+        with self.assertRaises(SystemExit) as raised:
+            fetch.parse_args(["fetch", "out.xlsx"])
+        self.assertIn("not confirmed", str(raised.exception))
+        with self.assertRaises(SystemExit):
+            fetch.parse_args(["fetch", "--terms-confirmed"])
+
+    def test_accepts_flag_with_output_path(self):
+        self.assertEqual(fetch.parse_args(["fetch", "--terms-confirmed", "out.xlsx"]), "out.xlsx")
 
 
 if __name__ == "__main__":

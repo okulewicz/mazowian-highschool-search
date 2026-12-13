@@ -87,9 +87,13 @@ records. It must not create a separate school identity scheme or scrape rankings
   The district cell sometimes has a trailing space.
 - `warsaw_plan.py INPUT.xlsx OUTPUT.json` (needs the pinned `openpyxl` from
   `requirements.txt`; the row functions do not) writes `metadata`
-  (`admission_cycle`, `title`, `note_rows_skipped`, `source_file`), `records`
-  and `unparsed` (spreadsheet row number, reason, cleaned raw cells). A changed
-  header layout raises an error instead of being guessed.
+(`admission_cycle`, `title`, `legend_rows_skipped`, `source_file`, and
+`source_url` and `retrieved_at` read from the sidecar `INPUT.xlsx.meta.json`
+written by the downloader, `null` when it is missing or invalid), `records`
+and `unparsed` (spreadsheet row number, reason, cleaned raw cells). Both header
+rows and all eight columns are validated first; a changed layout raises an
+error instead of being guessed. Only blank rows and the recognised class type
+legend are skipped; any other non-empty row goes to `unparsed`.
 - Record fields (names follow the data contract): `district`, `school_type`
   (`LO` / `technikum` / `branzowa I stopnia`), `school_type_raw`, `name`,
   `street`, `class_type` and `class_type_code`, `groups_count`, `seats`,
@@ -105,12 +109,16 @@ records. It must not create a separate school identity scheme or scrape rankings
 
   ```powershell
   $d = "$env:TEMP\plan-naboru"; New-Item -ItemType Directory -Force $d
-  docker run --rm -v "${PWD}:/r:ro" -v "${d}:/out" -w /r mcr.microsoft.com/playwright/python:v1.49.0-noble bash -c "pip install -q -r components/school-details/requirements-fetch.txt && python components/school-details/fetch_warsaw_files.py /out/plan.xlsx"
+  docker run --rm -v "${PWD}:/r:ro" -v "${d}:/out" -w /r mcr.microsoft.com/playwright/python:v1.49.0-noble bash -c "pip install -q -r components/school-details/requirements-fetch.txt && python components/school-details/fetch_warsaw_files.py --terms-confirmed /out/plan.xlsx"
   docker run --rm -v "${PWD}:/r:ro" -v "${d}:/out" -w /r python:3.12-slim bash -c "pip install -q openpyxl==3.1.5 && python components/school-details/warsaw_plan.py /out/plan.xlsx /out/plan.json"
   ```
 
-  `fetch_warsaw_files.py` makes one visit to the page and downloads exactly one
-  XLSX with an ordinary Chromium, and stops if the page does not offer exactly one.
+  `fetch_warsaw_files.py` is disabled by default: without `--terms-confirmed` it
+  exits with an error and downloads nothing (the terms of reuse are not
+  confirmed; pass the flag only after confirming them). With the flag it makes
+  one visit to the page, downloads exactly one
+  XLSX with an ordinary Chromium, stops if the page does not offer exactly one,
+  and writes the sidecar `plan.xlsx.meta.json` (`source_url`, `retrieved_at`).
 - On the 2026/2027 file it parsed 325 rows and 0 unparsed.
 
 ## Implementation round

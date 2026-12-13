@@ -12,7 +12,12 @@ import os
 import re
 import sys
 
-EXPECTED_HEADER = ("dzielnica", "typ szkoły", "nazwa szkoły", "ulica", "typ oddziału")
+EXPECTED_HEADER = (
+    "dzielnica", "typ szkoły", "nazwa szkoły", "ulica", "typ oddziału",
+    "zawód lub język w oddziałach dwujęzycznych",
+)
+PLAN_HEADER = re.compile(r"plan naboru na rok szkolny \d{4}/\d{4}")
+LEGEND_CELL = re.compile(r"(?:Typy oddziałów:|(?:O|I|D|S|MS|MM|KW|OM|PW)\s*-\s*\S.*)")
 SCHOOL_TYPES = {"LO": "LO", "T": "technikum", "BS I st.": "branzowa I stopnia"}
 CLASS_TYPES = {
     "O": "ogolnodostepny",
@@ -52,11 +57,18 @@ def extract_cycle(title):
     return found[0] if len(set(found)) == 1 else None
 
 
-def check_header(row):
-    """Raise ValueError unless the header row has the expected leading columns."""
-    cells = tuple((clean(c) or "").lower() for c in tuple(row)[:5])
-    if cells != EXPECTED_HEADER:
-        raise ValueError("unexpected header layout")
+def check_header(first, second):
+    """Raise ValueError unless both header rows match the expected 8 columns."""
+    first = tuple(first) + (None,) * (8 - len(first))
+    second = tuple(second) + (None,) * (8 - len(second))
+    names = tuple((clean(c) or "").lower() for c in first[:6])
+    plan = (clean(first[GROUPS]) or "").lower()
+    if names != EXPECTED_HEADER or not PLAN_HEADER.fullmatch(plan) or first[SEATS] is not None:
+        raise ValueError("unexpected first header row")
+    sub = [(clean(c) or "").lower() or None for c in second[:8]]
+    if sub[:1] != [None] or sub[2:6] != [None] * 4 or sub[1] not in (None, "typ") \
+            or sub[GROUPS:] != ["liczba oddziałów", "liczba miejsc"]:
+        raise ValueError("unexpected second header row")
 
 
 def parse_row(row):
@@ -91,10 +103,17 @@ def parse_row(row):
     }, None
 
 
-def is_note_row(row):
-    """Rows without district, types and numbers (blank lines, the class type legend)."""
+def is_blank_row(row):
+    return all(clean(c) is None for c in row)
+
+
+def is_legend_row(row):
+    """The class type legend: only the two text columns after the data are filled."""
     cells = tuple(row) + (None,) * (8 - len(row))
-    return all(cells[i] is None for i in (DISTRICT, SCHOOL_TYPE, CLASS_TYPE, GROUPS, SEATS))
+    if any(clean(cells[i]) is not None for i in (0, 1, 4, 5, 6, 7)):
+        return False
+    texts = [t for t in (clean(cells[NAME]), clean(cells[STREET])) if t]
+    return bool(texts) and all(LEGEND_CELL.fullmatch(t) for t in texts)
 
 
 def parse_rows(rows):
@@ -108,16 +127,17 @@ def parse_rows(rows):
     header = next((i for i, r in enumerate(rows) if r and clean(r[0]) == "Dzielnica"), None)
     if header is None:
         raise ValueError("header row not found")
-    check_header(rows[header])
+    if header + 1 >= len(rows):
+        raise ValueError("unexpected second header row")
+    check_header(rows[header], rows[header + 1])
     title = next((clean(r[0]) for r in rows[:header] if clean(r[0])), None)
-    start = header + 1
-    if start < len(rows) and is_second_header(rows[start]):
-        start += 1
     records, unparsed, notes = [], [], 0
-    for index in range(start, len(rows)):
+    for index in range(header + 2, len(rows)):
         row = rows[index]
-        if is_note_row(row):
-            notes += any(c is not None for c in row)
+        if is_blank_row(row):
+            continue
+        if is_legend_row(row):
+            notes += 1
             continue
         record, reason = parse_row(row)
         if record is None:
@@ -128,13 +148,21 @@ def parse_rows(rows):
     cycle = extract_cycle(title)
     for record in records:
         record["school_year"] = cycle
-    return records, unparsed, {"admission_cycle": cycle, "title": title, "note_rows_skipped": notes}
+    return records, unparsed, {"admission_cycle": cycle, "title": title, "legend_rows_skipped": notes}
 
 
-def is_second_header(row):
-    """The second header line has no district and only text above the number columns."""
-    cells = tuple(row) + (None,) * (8 - len(row))
-    return cells[DISTRICT] is None and isinstance(cells[GROUPS], str) and isinstance(cells[SEATS], str)
+def read_sidecar(path):
+    """Return (source_url, retrieved_at) from ``<file>.meta.json``; None if absent or invalid."""
+    try:
+        with open(path + ".meta.json", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None, None
+    if not isinstance(data, dict):
+        return None, None
+    url, when = data.get("source_url"), data.get("retrieved_at")
+    return (url if isinstance(url, str) and url.startswith("https://") else None,
+            when if isinstance(when, str) and when else None)
 
 
 def main(argv):
@@ -145,6 +173,7 @@ def main(argv):
     workbook = load_workbook(argv[1], read_only=True, data_only=True)
     records, unparsed, metadata = parse_rows(workbook.active.iter_rows(values_only=True))
     metadata["source_file"] = os.path.basename(argv[1])
+    metadata["source_url"], metadata["retrieved_at"] = read_sidecar(argv[1])
     with open(argv[2], "w", encoding="utf-8") as out:
         json.dump({"metadata": metadata, "records": records, "unparsed": unparsed}, out, ensure_ascii=False, indent=1)
     print("parsed %d rows, %d unparsed" % (len(records), len(unparsed)))

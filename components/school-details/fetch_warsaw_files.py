@@ -5,8 +5,15 @@ One visit to the admission plan page and one file download, with a regular
 or in a loop. The terms of reuse of the file are not confirmed; keep the file
 outside the repository.
 
-Usage: fetch_warsaw_files.py OUTPUT.xlsx
+Disabled by default: the terms of reuse are not confirmed, so the script refuses
+to run without the explicit flag `--terms-confirmed`, which means the operator
+has confirmed the terms. It also writes `OUTPUT.xlsx.meta.json` (`source_url`,
+`retrieved_at`) that `warsaw_plan.py` reads.
+
+Usage: fetch_warsaw_files.py --terms-confirmed OUTPUT.xlsx
 """
+import datetime
+import json
 import sys
 
 PAGE_URL = "https://edukacja.um.warszawa.pl/plan-naboru"
@@ -26,9 +33,20 @@ def pick_xlsx_links(hrefs):
     return found
 
 
+def parse_args(argv):
+    """Return the output path; exit with a message unless --terms-confirmed is given."""
+    args = [a for a in argv[1:] if a != "--terms-confirmed"]
+    if len(args) != 1 or len(argv) - 1 == len(args):
+        sys.exit(
+            "usage: fetch_warsaw_files.py --terms-confirmed OUTPUT.xlsx\n"
+            "Refusing to download: the terms of reuse of the Warsaw files are not "
+            "confirmed. Pass --terms-confirmed only after confirming them."
+        )
+    return args[0]
+
+
 def main(argv):
-    if len(argv) != 2:
-        sys.exit("usage: fetch_warsaw_files.py OUTPUT.xlsx")
+    output = parse_args(argv)
     print(NOTICE)
     from playwright.sync_api import sync_playwright  # see requirements-fetch.txt
 
@@ -44,9 +62,14 @@ def main(argv):
         selector = 'a[href="%s"]' % links[0].replace('"', '%22')
         with page.expect_download() as info:
             page.eval_on_selector(selector, "e => e.click()")
-        info.value.save_as(argv[1])
+        info.value.save_as(output)
         browser.close()
-    print("saved", argv[1])
+    with open(output + ".meta.json", "w", encoding="utf-8") as meta:
+        json.dump({
+            "source_url": PAGE_URL,
+            "retrieved_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }, meta)
+    print("saved", output)
 
 
 if __name__ == "__main__":
