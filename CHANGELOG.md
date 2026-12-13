@@ -7,6 +7,8 @@ All notable changes to this project are documented here, following
 
 ### Changed
 
+- Recorded the owner's acceptance of ODbL share-alike for redistributing
+  OSM-derived tiles and data.
 - An expired GTFS feed no longer fails the data update: the latest available
   feed is kept with a warning and the UI shows its validity dates.
 
