@@ -2,8 +2,9 @@
 
 Status: a local point-to-point map and routing interface exists. A regional
 map and walking route have been exercised locally; access from another LAN
-device has not been verified. School comparison and project persistence remain
-unimplemented.
+device has not been verified. A school classes view with filters, profile tags,
+class comparison and "set as point B" exists on synthetic data; comparison
+projects and persistence remain unimplemented.
 Read [the main architecture](../../ARCHITECTURE.md) first.
 
 The first milestone is a LAN-accessible map using self-hosted OSM tiles and
@@ -99,8 +100,9 @@ No project backend, accounts, or server-side project storage.
 - Scope: the school details/classes list for Warsaw data in the side panel
   ("Szkoły i klasy (Warszawa)"); `src/school-classes.ts` is the pure model
   (validation, join, filters, threshold text), `src/classes-view.ts` the DOM.
-  Not yet: side-by-side comparison, selecting a school as point B, EWD, a map
-  layer of catalog schools.
+  Also: side-by-side comparison, selecting a school as point B and the profile
+  filters (see below). Not yet: EWD, a map layer of catalog schools, saving a
+  comparison in a project.
 - Input: `/data/schools.json` and `/data/classes.json` (envelope and fields in
   the [data contract](../school-data-format/ARCHITECTURE.md); nginx serves them
   from `/data/school-data/current/` of the data volume with `no-cache`). The
@@ -126,8 +128,44 @@ No project backend, accounts, or server-side project storage.
   and raw label), bilingual only, district, name/street, "my points" (shows
   classes with a threshold up to that value; classes without a threshold stay
   unless "hide classes without an official threshold" is ticked) and maximum
-  travel time. The profile filter is plain text; the category-tag model of
-  issue #45 is undecided and not implemented.
+  travel time. The profile/profession filter stays a plain text search; the
+  tag filters below are separate controls.
+- Profile tags (issue #45; the model follows the recommendations in the issue,
+  the owner has not yet confirmed them - see the open-questions table in the
+  main architecture). A flat filter by extended subjects plus category tags
+  (`humanistyczne`, `ścisłe`, `przyrodnicze`, `językowe`, `sportowe`,
+  `artystyczne`, `inne`); a class can have several tags. The mapping subject ->
+  tags and class type -> tags is configuration, not code:
+  `config/profile-tags.json` (bundled by Vite; keys are `extended_subjects`
+  codes compared without case and diacritics; maintained in the repository by
+  the owner, changes are reviewed like data). An extended subject missing from the
+  mapping gets the tag `inne`. `src/profile-tags.ts` is the pure model and
+  `src/profile-tags.test.ts` validates the shipped file. Several selected tags or
+  subjects combine with "any" (LUB, default) or "all" (I). A class whose
+  `extended_subjects` is `null` is never excluded by the tag/subject filters
+  (null is not a mismatch) and shows "brak danych". Sport classes come from
+  `class_type` (`sportowy`, `mistrzostwa sportowego`) through the same mapping;
+  a separate "Typ oddziału" filter selects any `class_type` (a `null` type is
+  not excluded; bilingual stays its own checkbox). Technika have a separate
+  "Zawód" filter over `profession`/`profession_raw` (technikum and branżowa
+  classes; liceum classes are skipped when it is set). The data contract is
+  unchanged: no new fields were needed. Real profile counts are not stored in
+  the repository.
+- Comparison: each class has a "Porównaj" checkbox (up to 4 classes, also from
+  different schools; the selection survives filtering). `src/compare.ts` builds
+  the table (rows: school, district, class, type, profile/profession, profile
+  categories, language, bilingual, groups, seats, threshold, commute, school
+  year). The threshold row reuses the labelled threshold text, so
+  "zakwalifikowanych" and "przyjętych" stay separate, a missing threshold reads
+  "brak danych - oficjalnych progów nie ma" and unknown values read
+  "brak danych", never 0. The table warns when the compared thresholds are of
+  different kinds (or unknown kind) or years, and when data is unverified.
+  The commute row shows the OTP estimate if computed (see travel time).
+- Point B: a school with coordinates has "Ustaw jako punkt B"; it fills the
+  existing point B fields of the route form, sets the marker and flies the map
+  there (same code path as picking a search result), after which "Wyznacz trasę"
+  uses the existing routing query and UI. Schools without coordinates have no
+  button (the travel line already says so).
 - Travel time (issue #39, first slice): the button sends one existing
   `planConnection` request (`route.ts`, same mode/departure as the route form)
   from point A to each visible school that has coordinates, one at a time

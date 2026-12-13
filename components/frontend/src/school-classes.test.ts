@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { parseTagConfig } from "./profile-tags.ts";
 import {
   NO_FILTERS, NO_THRESHOLD_TEXT, buildSchools, filterSchools, parseEnvelope, safeUrl, thresholdText, travelMinutes,
 } from "./school-classes.ts";
@@ -8,10 +9,11 @@ import {
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const schoolsFile = read("../tests/fixtures/schools.synthetic.json");
 const classesFile = read("../tests/fixtures/classes.synthetic.json");
+const tagConfig = parseTagConfig(read("../config/profile-tags.json"));
 const schemaDir = "../../school-data-format/schemas/";
 
 function schools() {
-  return buildSchools(parseEnvelope(schoolsFile, "schools").records, parseEnvelope(classesFile, "classes").records);
+  return buildSchools(parseEnvelope(schoolsFile, "schools").records, parseEnvelope(classesFile, "classes").records, tagConfig);
 }
 const ids = (list: { id: string }[]) => list.map((item) => item.id).sort();
 
@@ -37,7 +39,7 @@ test("rejects unsupported schema versions and counts invalid records", () => {
   assert.throws(() => parseEnvelope([], "classes"), /nieprawidłowy/);
   const envelope = parseEnvelope(classesFile, "classes");
   assert.equal(envelope.skipped, 1);
-  assert.equal(envelope.records.length, 7);
+  assert.equal(envelope.records.length, 8);
 });
 
 test("joins classes to schools, keeps only the newest school year and flags unverified ids", () => {
@@ -103,4 +105,29 @@ test("accepts only http(s) source links and computes travel minutes", () => {
   assert.equal(safeUrl("https://example.invalid/x"), "https://example.invalid/x");
   assert.equal(travelMinutes("2026-12-14T07:55:00+01:00", "2026-12-14T08:35:00+01:00"), 40);
   assert.equal(travelMinutes("x", "y"), null);
+});
+
+test("filters by category tags, subjects, class type and technikum profession (issue #45)", () => {
+  const list = schools();
+  const run = (patch: Partial<typeof NO_FILTERS>) => ids(filterSchools(list, { ...NO_FILTERS, ...patch }).flatMap((school) => school.classes));
+  assert.deepEqual(run({ tags: ["humanistyczne"] }), ["c-bs-2026", "c-orphan-1b-2026", "c-orphan-2026", "c-tech-2026"]);
+  assert.ok(run({ tags: ["sportowe"] }).includes("c-1c-2026"));
+  assert.ok(!run({ tags: ["sportowe"] }).includes("c-1a-2026"));
+  assert.ok(run({ tags: ["przyrodnicze", "sportowe"] }).includes("c-1a-2026"));
+  assert.ok(!run({ tags: ["przyrodnicze", "sportowe"], matchAll: true }).includes("c-1a-2026"));
+  assert.ok(run({ tags: ["ścisłe", "sportowe"], matchAll: true }).includes("c-1c-2026"));
+  assert.ok(run({ tags: ["inne"] }).includes("c-orphan-1b-2026"));
+  assert.deepEqual(run({ subjects: ["mat", "fiz"], matchAll: true }).filter((id) => id.endsWith("2026") && id !== "c-bs-2026" && id !== "c-tech-2026"), ["c-1c-2026"]);
+  assert.ok(run({ subjects: ["mat", "fiz"] }).includes("c-1a-2026"));
+  assert.deepEqual(run({ classType: "sportowy" }).filter((id) => id !== "c-bs-2026"), ["c-1c-2026"]);
+  assert.deepEqual(run({ profession: "programista" }), ["c-tech-2026"]);
+  assert.deepEqual(run({ profession: "KUCHARZ" }), ["c-bs-2026"]);
+});
+
+test("unknown subjects and class types never exclude a class (null is not a mismatch)", () => {
+  const all = filterSchools(schools(), { ...NO_FILTERS, tags: ["artystyczne"], subjects: ["plast"], matchAll: true }).flatMap((school) => school.classes);
+  assert.deepEqual(ids(all), ["c-bs-2026", "c-tech-2026"]);
+  assert.ok(all.every((item) => item.subjects === null));
+  const typed = filterSchools(schools(), { ...NO_FILTERS, classType: "dwujezyczny" }).flatMap((school) => school.classes);
+  assert.ok(typed.some((item) => item.classType === null));
 });

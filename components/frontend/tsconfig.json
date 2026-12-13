@@ -6,7 +6,9 @@
     "strict": true,
     "noEmit": true,
     "lib": ["ES2022", "DOM"],
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true
   },
   "include": ["src/main.ts", "src/route.ts"]
 }

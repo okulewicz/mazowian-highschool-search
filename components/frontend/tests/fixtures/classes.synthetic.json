@@ -37,6 +37,9 @@
     { "class_id": "c-orphan-2026", "school_id": "unknown-school-9", "school_year": "2026/2027", "id_status": "provisional",
       "class_label_raw": "1A - (O) - pol, hist", "class_code": "1A", "class_type": "ogolnodostepny",
       "extended_subjects": ["pol", "hist"], "groups_count": 1, "seats": 30, "min_points": 140, "points_kind": "zakwalifikowani", "points_year": 2026 },
+    { "class_id": "c-orphan-1b-2026", "school_id": "unknown-school-9", "school_year": "2026/2027", "id_status": "provisional",
+      "class_label_raw": "1B - (O) - xyz, pol", "class_code": "1B", "class_type": "ogolnodostepny",
+      "extended_subjects": ["xyz", "pol"], "groups_count": 1, "seats": 30, "min_points": null, "points_kind": null },
     { "class_id": "c-bad", "school_id": "" }
   ]
 }

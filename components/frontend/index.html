@@ -69,6 +69,35 @@
               </select>
             </label>
             <label>Profil lub zawód (np. mat, programista) <input id="f-profile" type="search" maxlength="100"></label>
+            <label>Typ oddziału (nieznany typ nie wyklucza oddziału)
+              <select id="f-class-type">
+                <option value="">wszystkie</option>
+                <option value="ogolnodostepny">ogólnodostępny</option>
+                <option value="dwujezyczny">dwujęzyczny</option>
+                <option value="integracyjny">integracyjny</option>
+                <option value="sportowy">sportowy</option>
+                <option value="mistrzostwa sportowego">mistrzostwa sportowego</option>
+                <option value="wstepny">wstępny</option>
+                <option value="mundurowy">mundurowy</option>
+                <option value="miedzynarodowy">międzynarodowy</option>
+              </select>
+            </label>
+            <label>Zawód (technikum, szkoła branżowa; liceum jest pomijane) <input id="f-profession" type="search" maxlength="100"></label>
+            <fieldset>
+              <legend>Kategorie profilu (przedmioty rozszerzone)</legend>
+              <div id="f-tags"></div>
+            </fieldset>
+            <details>
+              <summary>Przedmioty rozszerzone</summary>
+              <div id="f-subjects"></div>
+            </details>
+            <label>Wiele kategorii lub przedmiotów
+              <select id="f-match">
+                <option value="any">dowolna z wybranych (LUB)</option>
+                <option value="all">wszystkie wybrane (I)</option>
+              </select>
+            </label>
+            <p class="privacy">Oddział bez znanych przedmiotów rozszerzonych nie jest wykluczany przez filtr kategorii i przedmiotów.</p>
             <label>Język (np. niem, hiszp) <input id="f-language" type="search" maxlength="100"></label>
             <label class="inline"><input id="f-bilingual" type="checkbox"> Tylko klasy dwujęzyczne</label>
             <label>Moje punkty (pokaż klasy z progiem do tej wartości) <input id="f-points" type="number" min="0" max="200" step="0.5"></label>
@@ -78,6 +107,17 @@
           </form>
           <p id="travel-status" aria-live="polite"></p>
           <p class="privacy">Progi z poprzedniego naboru to kontekst, nie prognoza przyjęcia. Progi zakwalifikowanych i przyjętych to różne wielkości i są opisane osobno. Obliczenie dojazdu wysyła współrzędne punktu A i szkół do lokalnego serwera tras.</p>
+          <section id="compare" aria-labelledby="compare-title" hidden>
+            <h3 id="compare-title">Porównanie oddziałów</h3>
+            <p id="compare-status" aria-live="polite"></p>
+            <ul id="compare-warnings"></ul>
+            <div class="compare-scroll">
+              <table id="compare-table">
+                <thead id="compare-head"></thead>
+                <tbody id="compare-body"></tbody>
+              </table>
+            </div>
+          </section>
           <ul id="schools-list"></ul>
         </section>        <p id="schedule-validity" class="warning" aria-live="polite">Sprawdzam ważność rozkładów…</p>
         <p class="privacy">Współrzędne są wysyłane do lokalnego serwera wyznaczania tras.</p>
