@@ -103,7 +103,7 @@ Common fields:
 | `extended_subjects` | list, up to three, for example `["mat","geo","ang"]` |
 | `language_track_raw`, `languages` | for example `ang - niem`; parsed form optional |
 | `groups_count`, `seats` | from the admission plan |
-| `min_points`, `max_points`, `median_points` | previous round; a missing official threshold is `null`, never `0` (the UI says "brak danych - oficjalnych progów nie ma"); `points_note` keeps text such as `Laureat`; `points_year`, `points_scale` (200 for the 8th-grade recruitment) |
+| `min_points`, `max_points`, `median_points` | previous round; a missing official threshold is `null`, never `0` (the UI says "Oficjalnych progów nie ma - nie znaleziono źródła oficjalnych progów. Znasz je? Zgłoś w issue", linking to issue #121); `points_note` keeps text such as `Laureat`; `points_year`, `points_scale` (200 for the 8th-grade recruitment) |
 | `points_kind` | which threshold `min_points`/`max_points`/`median_points` are: `zakwalifikowani` (qualified; the Warsaw table is "zakwalifikowani do przyjecia") or `przyjeci` (admitted), `null` when unknown. Never mix kinds in one record (owner decision, issue #38) |
 | `source_url`, `retrieved_at`, `parse_status` | parsed / partial / unparsed |
 | `source_kind` | `official_public` (owner rule of 13 Dec 2026: only official public sources, i.e. school websites and the organ prowadzacy's portals; secondary or commercial sources are not ingested); adapters set it per source |

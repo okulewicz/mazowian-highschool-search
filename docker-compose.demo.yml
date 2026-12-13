@@ -1,0 +1,67 @@
+# Local UI demo: the frontend with school data, without OTP, tiles or geocoder.
+# A separate project and volume, so it never touches the real stack (docker-compose.yml).
+#
+#   docker compose -f docker-compose.demo.yml up -d --build frontend     # start (http://127.0.0.1:8090)
+#   docker compose -f docker-compose.demo.yml down                       # stop (the data volume stays)
+#
+# The data comes from one of two one-off jobs (run them before or after `up`; they swap school-data/current atomically):
+#   school-data-demo  synthetic fixtures (no real data), the UI says "Dane demonstracyjne (syntetyczne)"
+#   school-data-real  parser output from SCHOOL_DATA_INPUT_DIR (plan.json, points.json), local use only
+name: mazowian-demo
+
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: components/frontend/Dockerfile
+    ports:
+      - "${DEMO_BIND_ADDRESS:-127.0.0.1}:${DEMO_PORT:-8090}:8080"
+    volumes:
+      - demo-data:/data:ro
+    networks:
+      default:
+        aliases:
+          - frontend.test
+    depends_on:
+      - otp
+    restart: unless-stopped
+
+  # Stands in for OTP (nginx resolves the upstream at start): routing answers 503 and the UI reports it.
+  otp:
+    image: nginx:1.28.0-alpine
+    configs:
+      - source: otp-stub
+        target: /etc/nginx/conf.d/default.conf
+    restart: unless-stopped
+
+  school-data-demo:
+    build:
+      context: .
+      dockerfile: components/school-details/Dockerfile
+    volumes:
+      - demo-data:/data
+      - ./components/school-details/demo:/demo:ro
+    command: ["--artifacts", "/demo", "--demo", "--data-root", "/data", "--local-use-only"]
+    profiles: ["jobs"]
+
+  school-data-real:
+    build:
+      context: .
+      dockerfile: components/school-details/Dockerfile
+    volumes:
+      - demo-data:/data
+      - ${SCHOOL_DATA_INPUT_DIR:-./.data/school-input}:/input:ro
+    command: ["--input", "/input", "--data-root", "/data", "--local-use-only"]
+    profiles: ["jobs"]
+
+configs:
+  otp-stub:
+    content: |
+      server {
+        listen 8080;
+        location / { default_type application/json; return 503 '{"errors":[{"message":"routing is not running in the demo stack"}]}'; }
+      }
+
+volumes:
+  demo-data:
+    name: mazowian-demo-data

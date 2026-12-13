@@ -42,6 +42,8 @@
         "bilingual_language": { "$ref": "#/$defs/nullableString" },
         "bilingual_note": { "$ref": "#/$defs/nullableString" },
         "non_point_requirements_raw": { "$ref": "#/$defs/nullableString" },
+        "source": { "$ref": "#/$defs/nullableString" },
+        "source_kind": { "$ref": "#/$defs/nullableString" },
         "source_url": { "$ref": "#/$defs/nullableString" },
         "retrieved_at": { "$ref": "#/$defs/nullableString" },
         "parse_status": { "enum": ["parsed", "partial", "unparsed", null] }

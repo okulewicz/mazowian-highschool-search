@@ -1,0 +1,55 @@
+{
+ "schema_version": 1,
+ "generated_at": "2026-12-13T12:00:00Z",
+ "sources": [
+  "synthetic-fixture"
+ ],
+ "records": [
+  {
+   "school_id": "wola-liceum-testowe-1",
+   "rspo_id": null,
+   "name": "Liceum Testowe nr 1",
+   "aliases": [
+    "Liceum Przykładowe nr 1"
+   ],
+   "school_type": "LO",
+   "district": "Wola",
+   "street": "ul. Przykładowa",
+   "lat": 52.24,
+   "lon": 20.98,
+   "geocode_status": "matched",
+   "flags": [],
+   "source_year": "2026/2027"
+  },
+  {
+   "school_id": "mokotow-technikum-testowe-2",
+   "rspo_id": null,
+   "name": "Technikum Testowe nr 2",
+   "aliases": [],
+   "school_type": "technikum",
+   "district": "Mokotów",
+   "street": null,
+   "lat": null,
+   "lon": null,
+   "geocode_status": "unknown",
+   "flags": [
+    "ambiguous_key"
+   ],
+   "source_year": "2026/2027"
+  },
+  {
+   "school_id": "ursynow-branzowa-testowa-3",
+   "rspo_id": null,
+   "name": "Branżowa Szkoła I Stopnia Testowa nr 3",
+   "aliases": [],
+   "school_type": "branzowa I stopnia",
+   "district": "Ursynów",
+   "street": "ul. Wymyślona",
+   "lat": 52.15,
+   "lon": 21.05,
+   "geocode_status": "matched",
+   "flags": [],
+   "source_year": "2026/2027"
+  }
+ ]
+}

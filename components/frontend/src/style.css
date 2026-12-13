@@ -3,6 +3,13 @@
 :root { font-family: system-ui, sans-serif; color: #172033; background: #e7eef1; }
 * { box-sizing: border-box; }
 body { margin: 0; }
+.prototype-banner, .data-label { margin: 0; padding: .5rem 1rem; text-align: center; }
+.prototype-banner { background: #dbeafe; color: #14305a; }
+.data-label { background: #ffe08a; color: #4a3500; font-weight: 600; }
+.data-label[hidden] { display: none; }
+.site-footer { padding: .5rem 1rem; text-align: center; background: white; }
+#data-sources dl { display: grid; grid-template-columns: max-content 1fr; gap: .15rem .75rem; }
+#data-sources dd { margin: 0; overflow-wrap: anywhere; }
 main { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; min-height: 100vh; }
 .panel { padding: 1.25rem; overflow: auto; background: white; }
 h1 { margin-top: 0; }

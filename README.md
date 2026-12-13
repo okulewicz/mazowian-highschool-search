@@ -251,6 +251,24 @@ files are not redistributed until their terms are confirmed. For local use,
 parser output and publishes them to the data volume (local only; see the
 school-details brief).
 
+### Local UI demo (no OTP, tiles or geocoder)
+
+Shows the new UI with school data at <http://127.0.0.1:8090> (separate compose
+project `mazowian-demo`, its own data volume; it does not touch the main stack).
+Routing answers 503 there and the UI says so.
+
+```powershell
+docker compose -f docker-compose.demo.yml up -d --build frontend
+docker compose -f docker-compose.demo.yml --profile jobs run --rm --build school-data-demo   # synthetic data
+docker compose -f docker-compose.demo.yml down                                               # stop (data volume stays)
+```
+
+For real Warsaw data (local use only, never committed; the terms of reuse are not
+confirmed), put the parser output (`plan.json`, `points.json`) in a directory and run
+`SCHOOL_DATA_INPUT_DIR=<dir>` with `school-data-real` in place of `school-data-demo`.
+The page labels the data as synthetic or local-only, lists sources in "Źródła danych"
+and shows the source and retrieval date per class.
+
 ## Tests and cached snapshots
 
 Geocoder unit tests (synthetic fixtures, no regional data):

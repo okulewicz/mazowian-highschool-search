@@ -3,7 +3,10 @@
 import { EMPTY_TAG_CONFIG, classTags, matchesSubjects, matchesTags, type TagConfig } from "./profile-tags.ts";
 
 export const SCHEMA_VERSION = 1;
-export const NO_THRESHOLD_TEXT = "brak danych - oficjalnych progów nie ma";
+export const NO_THRESHOLD_TEXT = "Oficjalnych progów nie ma - nie znaleziono źródła oficjalnych progów.";
+export const REPORT_PROMPT = "Znasz je?";
+export const REPORT_LINK_TEXT = "Zgłoś w issue";
+export const REPORT_URL = "https://github.com/okulewicz/mazowian-highschool-search/issues/121";
 
 export type SchoolType = "liceum" | "technikum" | "branzowa";
 export type PointsKind = "zakwalifikowani" | "przyjeci";
@@ -18,7 +21,7 @@ export type ClassView = {
   profile: string | null; profession: string | null; languages: string | null; bilingual: boolean; bilingualLanguage: string | null;
   subjects: string[] | null; tags: string[];
   groups: number | null; seats: number | null; threshold: Threshold;
-  sourceUrl: string | null; retrievedAt: string | null;
+  sourceUrl: string | null; retrievedAt: string | null; source: string | null; sourceKind: string | null;
 };
 export type SchoolView = {
   id: string; name: string; knownSchool: boolean; district: string | null; street: string | null;
@@ -113,6 +116,7 @@ function classView(record: Record<string, unknown>, type: SchoolType | null, ind
     subjects: known, tags: classTags(config, known, str(record.class_type)),
     groups: positive(record.groups_count), seats: positive(record.seats), threshold: threshold(record),
     sourceUrl: safeUrl(record.source_url), retrievedAt: str(record.retrieved_at),
+    source: str(record.source), sourceKind: str(record.source_kind),
   };
 }
 
@@ -145,13 +149,17 @@ export function buildSchools(
 
 const pl = (value: number) => String(value).replace(".", ",");
 
+// True when there is nothing to show but the "no official threshold" notice (a published 0 counts as missing).
+export const isMissingThreshold = (value: Threshold): boolean =>
+  value.min === null && value.median === null && value.max === null && !value.note;
+
 export function thresholdText(value: Threshold): string {
   const parts = [
     value.min !== null ? `min ${pl(value.min)}` : null,
     value.median !== null ? `mediana ${pl(value.median)}` : null,
     value.max !== null ? `max ${pl(value.max)}` : null,
   ].filter((part) => part !== null);
-  if (!parts.length && !value.note) return `Próg: ${NO_THRESHOLD_TEXT}.`;
+  if (!parts.length && !value.note) return `${NO_THRESHOLD_TEXT} ${REPORT_PROMPT} ${REPORT_LINK_TEXT}`;
   const kind = value.kind === "zakwalifikowani" ? "zakwalifikowanych"
     : value.kind === "przyjeci" ? "przyjętych" : "(rodzaj progu nieznany)";
   const year = value.year ? ` ${value.year}` : "";

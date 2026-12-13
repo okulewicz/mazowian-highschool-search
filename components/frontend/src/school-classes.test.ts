@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { parseTagConfig } from "./profile-tags.ts";
 import {
-  NO_FILTERS, NO_THRESHOLD_TEXT, buildSchools, filterSchools, parseEnvelope, safeUrl, thresholdText, travelMinutes,
+  NO_FILTERS, REPORT_URL, buildSchools, filterSchools, isMissingThreshold, parseEnvelope, safeUrl, thresholdText, travelMinutes,
 } from "./school-classes.ts";
 
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
@@ -71,8 +71,14 @@ test("thresholds are labelled by kind and missing ones never show as zero", () =
   const all = schools().flatMap((school) => school.classes);
   const get = (id: string) => thresholdText(all.find((item) => item.id === id)!.threshold);
   assert.equal(get("c-1a-2026"), "Próg zakwalifikowanych 2026: min 150,5, mediana 171,25, max 190 (skala 200 pkt).");
-  assert.equal(get("c-1b-2026"), `Próg: ${NO_THRESHOLD_TEXT}.`);
-  assert.equal(get("c-tech-2026"), `Próg: ${NO_THRESHOLD_TEXT}.`);
+  const missing = "Oficjalnych progów nie ma - nie znaleziono źródła oficjalnych progów. Znasz je? Zgłoś w issue";
+  assert.equal(get("c-1b-2026"), missing);
+  assert.equal(get("c-tech-2026"), missing);
+  assert.equal(REPORT_URL, "https://github.com/okulewicz/mazowian-highschool-search/issues/121");
+  const none = { min: null, max: null, median: null, note: null, kind: null, year: null, scale: null };
+  assert.equal(isMissingThreshold(none), true);
+  assert.equal(isMissingThreshold({ ...none, note: "max: Laureat" }), false);
+  assert.equal(isMissingThreshold({ ...none, min: 100 }), false);
   assert.match(get("c-1c-2026"), /^Próg zakwalifikowanych 2026: brak liczbowego progu\. Uwaga ze źródła: Laureat\./);
   const przyjeci = { min: 100, max: null, median: null, note: null, kind: "przyjeci" as const, year: "2025", scale: null };
   assert.equal(thresholdText(przyjeci), "Próg przyjętych 2025: min 100.");
