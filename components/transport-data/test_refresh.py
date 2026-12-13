@@ -113,7 +113,9 @@ class RefreshTests(unittest.TestCase):
                 return {"source_url": url, "final_url": url, "retrieved_at": "2026-01-01T00:00:00+00:00",
                         "size_bytes": len(content), "sha256": hashlib.sha256(content).hexdigest()}
 
-            manifest = refresh(config, root / "published", downloader)
+            with patch("sys.stderr", new_callable=io.StringIO) as stderr:
+                manifest = refresh(config, root / "published", downloader)
+            self.assertIn("old expired on 2020-01-02", stderr.getvalue())
             feed = next(item for item in manifest["sources"] if item["id"] == "old")
             self.assertEqual(feed["service_valid_to"], "2020-01-02")
 
