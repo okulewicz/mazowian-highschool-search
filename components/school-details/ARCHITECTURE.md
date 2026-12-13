@@ -1,6 +1,7 @@
 # School profiles, admissions, fees, open days, and deadlines process
 
-Status: placeholder; no website parsers or details artifacts exist yet.
+Status: placeholder for website parsers. One source adapter exists: the Warsaw
+admission-points table (see below). No details artifacts are published yet.
 Read [the main architecture](../../ARCHITECTURE.md) first.
 
 ## Responsibility and boundary
@@ -33,6 +34,25 @@ records. It must not create a separate school identity scheme or scrape rankings
 - Preserve approximate dates and unparsed notices. Track changed/cancelled
   events when stated; distinguish past cycles from upcoming ones. Conflicting
   sources require visible uncertainty, not silent selection of a guessed date.
+
+## Source adapter: Warsaw admission points (issue #34)
+
+- Source: the city's "Minimalna liczba punktow" PDF (per class: district, school,
+  class label, class type, min/max/median points of the last round), published
+  on edukacja.um.warszawa.pl. The file needs a normal browser download (plain
+  HTTP clients get 403 from the CDN); fetching it is a manual or
+  Playwright step, never part of CI. Terms of reuse are not yet confirmed.
+- `warsaw_thresholds.py INPUT.pdf OUTPUT.json` (needs `pypdf`) writes
+  `records` and `unparsed` rows. Class labels such as
+  `1B - (O) - mat, geo, ang (ang - niem)` give code, kind, extended subjects and
+  language track. Labels that embed a profession name (technika) keep only the
+  raw label and class type; `Laureat` in a points cell is kept in `special`,
+  not turned into a number.
+- On the 2026 file it parsed 839 rows and 0 unparsed (source numbering has gaps,
+  verified by counting row starts). Records are keyed by district, school name
+  and class label only: there is no `school_id` or RSPO id yet, so joining to
+  `school-discovery` still needs name matching and review.
+- Run tests: `python3 -m unittest discover -s components/school-details -p 'test_*.py'`.
 
 ## Implementation round
 
