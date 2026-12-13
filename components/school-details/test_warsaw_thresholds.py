@@ -58,7 +58,16 @@ class ParseTextTest(unittest.TestCase):
         vocational = self.records[4]
         self.assertEqual(vocational["class_label"], "1T - (T) - technik programista ogólnodostępny")
         self.assertIsNone(vocational["extended_subjects"])
-        self.assertIsNone(vocational["class_type"])
+        self.assertEqual(vocational["class_type"], "ogólnodostępny")
+
+    def test_unknown_trailing_word_without_brackets_is_not_a_class_type(self):
+        self.assertEqual(wt.split_label("1T - (T) - technik programista"), (None, None, None))
+
+    def test_metadata_keeps_admission_cycle_and_report_date(self):
+        self.assertEqual(
+            wt.extract_metadata(SAMPLE),
+            {"admission_cycles": ["2026/2027"], "report_dates": ["2026-07-20"]},
+        )
 
     def test_vocational_label_with_profession_is_not_split_into_subjects(self):
         technikum = self.records[5]

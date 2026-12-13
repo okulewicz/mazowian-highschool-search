@@ -42,8 +42,11 @@ records. It must not create a separate school identity scheme or scrape rankings
   on edukacja.um.warszawa.pl. The file needs a normal browser download (plain
   HTTP clients get 403 from the CDN); fetching it is a manual or
   Playwright step, never part of CI. Terms of reuse are not yet confirmed.
-- `warsaw_thresholds.py INPUT.pdf OUTPUT.json` (needs `pypdf`) writes
-  `records` and `unparsed` rows. Class labels such as
+- `warsaw_thresholds.py INPUT.pdf OUTPUT.json` (install the pinned `pypdf` with
+  `pip install -r components/school-details/requirements.txt`) writes `metadata`
+  (`admission_cycles`, `report_dates` from the page footers, `source_file`),
+  `records` and `unparsed` rows. Without a bracket the class type is taken only
+  from a known trailing type word, otherwise it stays `None` (raw label kept). Class labels such as
   `1B - (O) - mat, geo, ang (ang - niem)` give code, kind, extended subjects and
   language track. Labels that embed a profession name (technika) keep only the
   raw label and class type; `Laureat` in a points cell is kept in `special`,
