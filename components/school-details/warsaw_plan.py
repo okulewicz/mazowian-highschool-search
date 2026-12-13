@@ -76,6 +76,8 @@ def check_header(first, second):
 
 def parse_row(row):
     """Return (record, None) or (None, reason) for one data row."""
+    if any(clean(c) is not None for c in tuple(row)[8:]):
+        return None, "data beyond column eight"
     cells = tuple(row) + (None,) * (8 - len(row))
     district, name = clean(cells[DISTRICT]), clean(cells[NAME])
     type_raw, class_code = clean(cells[SCHOOL_TYPE]), clean(cells[CLASS_TYPE])
@@ -100,7 +102,7 @@ def parse_row(row):
         "street": clean(cells[STREET]),
         "class_type": CLASS_TYPES[class_code],
         "class_type_code": class_code,
-        "profession_raw": detail if school_type != "LO" else None,
+        "profession_raw": detail if school_type != "LO" and class_code != "D" else None,
         "language_track_raw": detail if class_code == "D" else None,
         "profession_or_language_raw": detail,
         "groups_count": parse_count(groups),
@@ -115,6 +117,8 @@ def is_blank_row(row):
 def is_legend_row(row):
     """The class type legend: only the two text columns after the data are filled."""
     cells = tuple(row) + (None,) * (8 - len(row))
+    if any(clean(c) is not None for c in cells[8:]):
+        return False
     if any(clean(cells[i]) is not None for i in (0, 1, 4, 5, 6, 7)):
         return False
     texts = [t for t in (clean(cells[NAME]), clean(cells[STREET])) if t]

@@ -51,12 +51,22 @@ class ParseRowsTest(unittest.TestCase):
     def test_bilingual_keeps_raw_language(self):
         records, _, _ = wp.parse_rows(sheet(
             ("Ochota", "LO", "Liceum Dwujezyczne", None, "D", "ang. - niem.", 2, 56),
+            ("Ochota", "T", "Technikum Dwujezyczne", None, "D", "ang.", 1, 28),
         ))
         r = records[0]
         self.assertEqual(r["class_type"], "dwujezyczny")
         self.assertEqual(r["language_track_raw"], "ang. - niem.")
         self.assertIsNone(r["profession_raw"])
         self.assertIsNone(r["street"])
+        self.assertEqual(records[1]["language_track_raw"], "ang.")
+        self.assertIsNone(records[1]["profession_raw"])
+
+    def test_data_beyond_column_eight_goes_to_unparsed(self):
+        records, unparsed, _ = wp.parse_rows(sheet(
+            ("Wola", "LO", "Szkola", "Ulica", "O", None, 1, 30, "nowa kolumna"),
+        ))
+        self.assertEqual(records, [])
+        self.assertEqual(unparsed[0]["reason"], "data beyond column eight")
 
     def test_missing_numbers_are_null_not_zero(self):
         records, _, _ = wp.parse_rows(sheet(
@@ -157,6 +167,11 @@ class FetchGuardTest(unittest.TestCase):
             host + "/doc.pdf", None,
         ])
         self.assertEqual(links, [host + "/a/plan.xlsx?x=1"])
+
+    def test_redirect_targets_must_be_https_on_page_host(self):
+        self.assertTrue(fetch.is_allowed_url("https://edukacja.um.warszawa.pl/x"))
+        for url in ("https://evil.test/x", "http://edukacja.um.warszawa.pl/x", "https://127.0.0.1/x", None):
+            self.assertFalse(fetch.is_allowed_url(url))
 
     def test_refuses_without_terms_flag(self):
         with self.assertRaises(SystemExit) as raised:

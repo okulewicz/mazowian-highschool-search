@@ -25,16 +25,19 @@ NOTICE = (
 )
 
 
+def is_allowed_url(url):
+    """True only for https URLs on the page host (used for links and redirects)."""
+    parts = urlsplit(url or "")
+    return parts.scheme == "https" and parts.hostname == urlsplit(PAGE_URL).hostname
+
+
 def pick_xlsx_links(hrefs):
     """Return the distinct absolute https XLSX URLs on the page host, in page order."""
-    host = urlsplit(PAGE_URL).hostname
     found = []
     for href in hrefs:
         if not href:
             continue
-        parts = urlsplit(href)
-        if (parts.scheme == "https" and parts.hostname == host
-                and parts.path.lower().endswith(".xlsx") and href not in found):
+        if is_allowed_url(href) and urlsplit(href).path.lower().endswith(".xlsx") and href not in found:
             found.append(href)
     return found
 
@@ -58,7 +61,15 @@ def main(argv):
 
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        page = browser.new_context(accept_downloads=True).new_page()
+        context = browser.new_context(accept_downloads=True)
+        # Navigations (including redirects and the download itself) off the page host are blocked.
+        context.route(
+            "**/*",
+            lambda route: route.continue_()
+            if not route.request.is_navigation_request() or is_allowed_url(route.request.url)
+            else route.abort(),
+        )
+        page = context.new_page()
         page.goto(PAGE_URL, wait_until="load")
         hrefs = page.eval_on_selector_all("a[href]", "els => els.map(e => e.href)")
         links = pick_xlsx_links(hrefs)
@@ -70,6 +81,9 @@ def main(argv):
                 "url => [...document.querySelectorAll('a[href]')].find(e => e.href === url).click()",
                 links[0],
             )
+        if not is_allowed_url(info.value.url):
+            browser.close()
+            sys.exit("download URL is not an https URL on the page host: refusing to save")
         info.value.save_as(output)
         browser.close()
     with open(output + ".meta.json", "w", encoding="utf-8") as meta:

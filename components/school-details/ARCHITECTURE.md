@@ -98,7 +98,7 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   (`LO` / `technikum` / `branzowa I stopnia`), `school_type_raw`, `name`,
   `street`, `class_type` and `class_type_code`, `groups_count`, `seats`,
   `school_year`, `source_row`, plus raw text: `profession_raw` (technikum and
-  branzowa), `language_track_raw` (bilingual classes only) and
+    branzowa, not bilingual classes), `language_track_raw` (bilingual classes only) and
   `profession_or_language_raw` (the source cell as is, since its meaning for
   other class types is not stated). Unknown values are `null`, never `0`.
 - Limits: no street number, no extended subjects, no RSPO id, and no `school_id`
