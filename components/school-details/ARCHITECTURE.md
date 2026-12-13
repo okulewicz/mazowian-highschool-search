@@ -151,6 +151,32 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   site was not fetched because terms are unconfirmed). Historical XLS points
   returned 403 and are out of scope.
 
+## Source adapter: Nabor PCSS (issues #54, #55)
+
+- One adapter for the powiat admission portals on `nabor.pcss.pl`: `plonsk`
+  (powiat plonski) and `zyrardow` (powiat zyrardowski). Areas are config entries
+  in `AREAS` of `pcss_nabor.py` (powiat, https URL, `source_kind`).
+- **Owner rule (13 Dec 2026): only official public sources** (school websites and
+  the organ prowadzacy's own portals); secondary and commercial sources are not
+  ingested. Every area carries `source_kind: "official_public"`, copied to the
+  metadata and to each record; the parser raises for any other value.
+- `pcss_nabor.py AREA INPUT.html OUTPUT.json` is pure (standard library only, no
+  network). It expects one table with the header `Szkola, Oddzial, Typ szkoly,
+  Przedmioty rozszerzone, Jezyki, Liczba miejsc`. **That layout is an assumption:
+  the live portal was not fetched (terms of reuse unconfirmed), so it must be
+  checked on the first manual run.** A different layout, nested tables or a
+  script-rendered shell without the table raise `ValueError`; non-conforming rows
+  (unknown school type, non-numeric or zero seats, more than three extended
+  subjects, wrong cell count) go to `unparsed` with a reason. Empty cells are
+  `null`, never `0`; `parse_status` is `partial` when seats are missing.
+- `fetch_pcss_offer.py --terms-confirmed AREA OUTPUT.html` makes one plain GET
+  (https, same host also after redirects, size and time limits, no retries, no
+  login; a 403/CAPTCHA/error stops it, nothing is bypassed), refuses an output
+  path inside the repository, and writes `OUTPUT.html.meta.json`. Without the flag
+  it downloads nothing. Never part of CI.
+- No `school_id`: assigned later by `school-discovery` (join by name and powiat).
+- Tests (`test_pcss_nabor.py`) use small synthetic HTML only.
+
 ## Implementation round
 
 1. Agree on years, point interpretation, and fee comparison rules with owner.

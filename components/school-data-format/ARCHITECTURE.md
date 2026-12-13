@@ -105,6 +105,7 @@ Common fields:
 | `groups_count`, `seats` | from the admission plan |
 | `min_points`, `max_points`, `median_points` | previous round; `points_note` keeps text such as `Laureat`; `points_year`, `points_scale` (200 for the 8th-grade recruitment) |
 | `source_url`, `retrieved_at`, `parse_status` | parsed / partial / unparsed |
+| `source_kind` | `official_public` (owner rule of 13 Dec 2026: only official public sources, i.e. school websites and the organ prowadzacy's portals; secondary or commercial sources are not ingested); adapters set it per source |
 
 Extra fields by school type or class type (flat, `null` when not applicable):
 
@@ -138,6 +139,7 @@ Details and links are in issue #34. A source marked "opened" was read in full;
 | Warsaw "Plan naboru 2026/2027" (XLSX, about 340 rows) | district, school type, name, street, class type, profession or language, number of classes, seats | extended subjects, street number, RSPO id | Opened and parsed (`school-details/warsaw_plan.py`; one sheet, 325 class rows); terms of reuse not confirmed (downloader disabled without `--terms-confirmed`) |
 | RSPO (CSV export, API after approval) | school identity, type, address, operator, professions | thresholds, matura, EWD, class profiles (not confirmed) | Registry and API terms opened; the dane.gov.pl dataset 839 not checked; class profiles not confirmed |
 | Powiat piaseczynski | recruitment only for its own secondary schools; thresholds per school (for example Technikum Nr 1); offer in the Asseco system | one county-wide table; licence not verified | Partly: research snippets and a few pages; Asseco offer, XLS columns and licence not verified |
+| Nabor PCSS (`nabor.pcss.pl/plonsk`, `/zyrardow`; powiaty plonski and zyrardowski, issues #54, #55) | school, class label, school type, extended subjects, languages, seats (assumed layout) | thresholds, address, RSPO id | Adapter `school-details/pcss_nabor.py` on synthetic fixtures only; live layout not checked, terms unconfirmed (downloader needs `--terms-confirmed`) |
 | gmina Piaseczno | primary schools only | nothing for secondary schools | Snippets only |
 | CKE (matura, EWD) | per-school EWD (publisher to be verified), result reports as PDF/HTML | per-school machine-readable format not confirmed | Snippets only; publisher, format and terms not verified |
 | Asseco Omikron areas (offer tables rendered by JS; powiat piaseczynski first, issue #50) | school name, class label, profession or profile, seats | street, thresholds (XLS of qualified points returned 403, not bypassed), RSPO id | Adapter `school-details/omikron_offer.py` on synthetic fixtures only; real layout and reuse terms not verified; `source_kind` `official_public` |
