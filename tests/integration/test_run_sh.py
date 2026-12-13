@@ -38,7 +38,7 @@ class LinuxWrapperTests(unittest.TestCase):
             "mazowian-highschool-local-frontend:latest",
             "mazowian-highschool-local-e2e:latest",
             "mazowian-highschool-local-update:latest",
-            ["/tests/fixture.py", "/tests/run.py"],
+            ["/tests/fixture.py", "/tests/run.py", "/tests/otp_reuse.py"],
         )
 
     def test_custom_images_for_synthetic_and_cached_fixture(self):
@@ -48,7 +48,7 @@ class LinuxWrapperTests(unittest.TestCase):
             "UPDATE_IMAGE": "test-update:unique",
         }
         for snapshot, scripts in (
-            (None, ["/tests/fixture.py", "/tests/run.py"]),
+            (None, ["/tests/fixture.py", "/tests/run.py", "/tests/otp_reuse.py"]),
             ("a" * 32, ["/tests/cached.py"]),
         ):
             with self.subTest(snapshot=snapshot):
