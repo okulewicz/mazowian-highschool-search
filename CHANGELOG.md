@@ -70,6 +70,8 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- Serialized geocoder index builds and made the serving work copy writable;
+  added geocoder tests to CI and commit-versioned deployment image instructions.
 - Linux integration runner now forwards custom fixture image names to the
   test container, matching the Windows runner.
 - Synthetic graph builds use a CPU limit supported by GitHub-hosted CI runners.

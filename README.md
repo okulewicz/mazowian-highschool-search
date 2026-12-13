@@ -158,14 +158,10 @@ index built from the snapshot already downloaded by the update job
 build job. Details and measured resource use:
 [geocoder brief](components/geocoder/ARCHITECTURE.md).
 
-```sh
-docker compose --profile jobs build geocoder geocoder-index
-docker compose --profile jobs run --rm geocoder-index
-docker compose up -d geocoder
-```
-
-Rebuild after each update job with the same `run` command, then
-`docker compose restart geocoder` to serve the new index.
+Follow the [versioned deployment commands](components/geocoder/ARCHITECTURE.md)
+to build commit-tagged images and start the job and service. The default
+`:local` images are for development only. Refresh after each update job with
+the same versioned index-job command, then `docker compose restart geocoder`.
 
 ## Tests and cached snapshots
 

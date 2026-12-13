@@ -1,8 +1,10 @@
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -180,6 +182,58 @@ class BuildIndexTest(unittest.TestCase):
         with self.assertRaisesRegex(bi.BuildError, "checksum mismatch"):
             self.build()
 
+    def test_builds_serialize_verification_publication_and_pruning(self):
+        first, _ = self.build()
+        second_snapshot = write_snapshot(
+            self.root, pbf=b"second", sha=bi.hashlib.sha256(b"second").hexdigest(),
+            snapshot_id="b" * 32)
+        third_snapshot = write_snapshot(
+            self.root, pbf=b"third", sha=bi.hashlib.sha256(b"third").hexdigest(),
+            snapshot_id="c" * 32)
+        fake = FakeDocker(self.root)
+        with mock.patch.object(bi.subprocess, "run", fake):
+            bi.run_build(second_snapshot, self.root, "geocoder:test")
+
+        verifying = threading.Event()
+        resume = threading.Event()
+        second_started = threading.Event()
+        importing = threading.Event()
+        verify = bi.verify_version
+
+        def wait_in_verify(*args):
+            verifying.set()
+            if not resume.wait(5):
+                raise TimeoutError("test did not release verification")
+            return verify(*args)
+
+        def build_third():
+            second_started.set()
+            return bi.run_build(third_snapshot, self.root, "geocoder:test")
+
+        def docker_call(command, **kwargs):
+            if command[1:3] == ["network", "create"]:
+                importing.set()
+            return fake(command, **kwargs)
+
+        with mock.patch.object(bi, "verify_version", side_effect=wait_in_verify), \
+             mock.patch.object(bi.subprocess, "run", side_effect=docker_call), \
+             ThreadPoolExecutor(max_workers=2) as pool:
+            try:
+                reuse = pool.submit(bi.run_build, self.snapshot, self.root, "geocoder:test")
+                self.assertTrue(verifying.wait(5))
+                new = pool.submit(build_third)
+                self.assertTrue(second_started.wait(5))
+                self.assertFalse(importing.wait(0.2))
+            finally:
+                resume.set()
+            self.assertEqual(reuse.result(timeout=5)["version"], first["version"])
+            third = new.result(timeout=5)
+
+        self.assertEqual(self.current().resolve().name, third["version"])
+        self.assertEqual((self.root / "geocoder" / "previous").resolve().name, first["version"])
+        bi.verify_version(self.current(), third["source"]["sha256"])
+        bi.verify_version(self.root / "geocoder" / "previous", PBF_SHA)
+
     def test_main_reports_failure_visibly(self):
         write_snapshot(self.root / "bad", sha="0" * 64)
         code = bi.main(["--data-root", str(self.root),
@@ -191,6 +245,39 @@ class BuildIndexTest(unittest.TestCase):
 
 
 class ServeScriptTest(unittest.TestCase):
+    def test_copied_and_existing_work_trees_are_writable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            index = root / "index"
+            work = root / "work"
+            data = index / "photon_data" / "nodes"
+            data.mkdir(parents=True)
+            work.mkdir()
+            (data / "file").write_text("data")
+            (data / "file").chmod(0o444)
+            data.chmod(0o555)
+            data.parent.chmod(0o555)
+            manifest = {"version": "v1", "index_sha256": bi.tree_digest(data.parent)[0]}
+            (index / "manifest.json").write_text(json.dumps(manifest, indent=2))
+            java = root / "java"
+            java.write_text("#!/bin/sh\nexit 0\n")
+            java.chmod(0o755)
+            env = {**os.environ, "GEOCODER_INDEX_DIR": str(index),
+                   "GEOCODER_WORK_DIR": str(work), "PATH": f"{root}:{os.environ['PATH']}"}
+
+            for attempt in range(2):
+                result = subprocess.run(["sh", str(HERE / "serve.sh")],
+                                        capture_output=True, text=True, env=env)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                copied = work / "photon_data" / "nodes"
+                self.assertTrue(copied.stat().st_mode & 0o200)
+                self.assertTrue((copied / "file").stat().st_mode & 0o200)
+                if attempt == 0:
+                    copied.chmod(0o555)
+                    (copied / "file").chmod(0o444)
+
+            self.assertFalse((data / "file").stat().st_mode & 0o200)
+
     def test_refuses_to_start_without_published_index(self):
         with tempfile.TemporaryDirectory() as tmp:
             result = subprocess.run(

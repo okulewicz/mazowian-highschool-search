@@ -59,7 +59,7 @@ index stores `pl` and `en` names; the default language is `pl`.
 Files: `Dockerfile` (targets `serve`, the default, and `index-job`),
 `serve.sh`, `query.sh`, `build_index.py`, `test_build_index.py`.
 
-- **Service**: compose service `geocoder` (`mazowian-highschool-geocoder:local`)
+- **Service**: compose service `geocoder` (`mazowian-highschool-geocoder:${GEOCODER_VERSION}`)
   with `expose: 2322` only (no published port), a healthcheck
   on Photon's `/status`, a 3 GB memory limit and `-Xmx2g`. Photon 1.3.0
   does not log request paths or query text at its default level (checked
@@ -85,7 +85,8 @@ Files: `Dockerfile` (targets `serve`, the default, and `index-job`),
   prints an error, exits non-zero, removes the containers, network and staging
   directory and leaves `current` untouched. A version id is a hash of the
   snapshot checksum, pinned images and import settings, so rebuilding the same
-  inputs only re-verifies and re-publishes the existing index.
+  inputs only re-verifies and re-publishes the existing index. Builds serialize
+  on a lock in the shared geocoder volume through verification and pruning.
 - **Manifest** (`geocoder/versions/<id>/manifest.json`): snapshot ID,
   source URL, final URL, retrieval time, SHA-256, size, Geofabrik edition
   (`261211`, from the file name, `unknown` if absent), coverage, licence
@@ -96,12 +97,42 @@ Files: `Dockerfile` (targets `serve`, the default, and `index-job`),
   `geocoder` to serve the new `current`. It is not yet wired into
   `update.py` or the scheduler.
 
-Commands:
+For a versioned local deployment, first run the tests below and ensure the
+working tree is clean. The following creates a new Git tag and builds both
+images from that commit with the same tag and OCI revision label. Do not
+recreate an existing tag or overwrite existing images; use them without
+rebuilding for subsequent refreshes. Publishing the Git tag requires authorization.
 
 ```sh
+set -eu
+test -z "$(git status --porcelain)"
+export GEOCODER_REVISION="$(git rev-parse HEAD)"
+export GEOCODER_VERSION="geocoder-$GEOCODER_REVISION"
+for image in mazowian-highschool-geocoder mazowian-highschool-geocoder-index; do
+  if docker image inspect "$image:$GEOCODER_VERSION" >/dev/null 2>&1; then
+    echo "Image already exists: $image:$GEOCODER_VERSION" >&2; exit 1
+  fi
+done
+git tag "$GEOCODER_VERSION" "$GEOCODER_REVISION"
 docker compose --profile jobs build geocoder geocoder-index
-docker compose --profile jobs run --rm geocoder-index
-docker compose up -d geocoder
+for image in mazowian-highschool-geocoder mazowian-highschool-geocoder-index; do
+  test "$(docker image inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image:$GEOCODER_VERSION")" = "$GEOCODER_REVISION"
+done
+test "$(git rev-parse "$GEOCODER_VERSION^{commit}")" = "$GEOCODER_REVISION"
+docker compose --profile jobs run --rm --no-build geocoder-index
+docker compose up -d --no-build --wait geocoder
+test "$(docker inspect -f '{{.Config.Image}}' "$(docker compose ps -q geocoder)")" = "mazowian-highschool-geocoder:$GEOCODER_VERSION"
+docker compose exec geocoder /opt/photon/query.sh /status | grep ' 200 '
+```
+
+Keep the two exported variables when refreshing or restarting this deployment.
+Without them Compose uses `:local` and revision `unknown` for development only.
+For a refresh, run the same `run --rm --no-build geocoder-index` command, then
+restart the service. Git and image tags identify the code, not the data volume.
+
+Offline tests:
+
+```sh
 python3 -m unittest discover -s components/geocoder -p 'test_*.py'
 ```
 

@@ -27,6 +27,7 @@ if [ "$(cat "$work/.version" 2>/dev/null || true)" != "$version" ]; then
     cp -a "$index/photon_data" "$work/photon_data"
     echo "$version" > "$work/.version"
 fi
+chmod -R u+rwX "$work/photon_data"
 # shellcheck disable=SC2086
 exec java ${JAVA_OPTS:-} -jar /opt/photon/photon.jar serve \
     -data-dir "$work" -listen-ip 0.0.0.0 -listen-port 2322 \

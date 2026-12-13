@@ -7,6 +7,7 @@ the index as a versioned directory. Nominatim is a build-time tool only.
 """
 
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -267,6 +268,15 @@ def run_build(snapshot_dir, data_root, image, volume=None, query="Warszawa",
     version = build_id(snapshot["source"]["sha256"])
     version_dir = versions / version
 
+    with (geocoder_root / ".build.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return build_locked(snapshot, docker, geocoder_root, version_dir, image,
+                            query, threads, timeout)
+
+
+def build_locked(snapshot, docker, geocoder_root, version_dir, image, query, threads, timeout):
+    versions = version_dir.parent
+    version = version_dir.name
     if version_dir.exists():
         manifest = verify_version(version_dir, snapshot["source"]["sha256"])
         publish(geocoder_root, version_dir)
