@@ -13,7 +13,39 @@ All notable changes to this project are documented here, following
   Mazowieckie OSM, plus pinned OTP v2.10 graph building, smoke testing, and
   atomic activation.
 - Offline transport and routing fixture tests and local Compose instructions.
+- Local point-to-point map, PMTiles generation, Compose update job and
+  Playwright fixture tests. Regional deployment is not yet verified.
+- Isolated local test scripts with an option to select a cached snapshot.
+- WKD-only local deployment configuration while the other feed terms are
+  reviewed.
+- Separate, disabled candidate registry/importer for static and realtime
+  sources, their attribution and freshness metadata.
+- A synthetic two-feed regression covering rail, city buses and frontend
+  routing without downloading regional GTFS data.
+- Optional local WKD+WTP configuration requiring the complete feed attribution.
+- Optional Polish Trains configuration including Koleje Mazowieckie, requiring
+  the feed's complete attribution.
+- Agent skills for task triage, branch-per-concern, parallel subagents, and
+  renewing GitHub access in Remote sessions.
+- Skills for Copilot Lite review follow-up and matching Git/Docker release tags.
 
 ### Changed
 
+- Improve map contrast and locally rendered place and street labels; separate
+  the style from tile generation and cache immutable versioned archives and
+  content-hashed frontend assets without rebuilding existing PMTiles.
+- Compress frontend text assets for compatible browsers.
 - CI whitespace checks compare full pull-request and push event ranges.
+- Transit searches prefer transit itineraries and disclose walking-only
+  fallbacks; source coverage and schedule validity are shown in the UI.
+- OTP no longer infers in-seat transfers from GTFS block IDs.
+- Document delegated review follow-up and safe branch and issue cleanup.
+- Transit selection uses a provisional transfer penalty and five-minute buffer,
+  considering pre-departure waiting among the alternatives returned by OTP.
+
+### Fixed
+
+- Linux integration runner now forwards custom fixture image names to the
+  test container, matching the Windows runner.
+- Synthetic graph builds use a CPU limit supported by GitHub-hosted CI runners.
+- Uncomputed OTP transit costs no longer win itinerary ranking.

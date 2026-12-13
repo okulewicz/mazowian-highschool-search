@@ -224,3 +224,5 @@ __marimo__/
 
 # Local transport snapshots and generated OTP graphs
 .data/
+node_modules/
+components/transport-data/tiles/output/

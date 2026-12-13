@@ -3,6 +3,7 @@
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -19,6 +20,7 @@ OTP_IMAGE = (
     "opentripplanner/opentripplanner:2.10.0"
     "@sha256:8d54e5c589186707ee365417f2202dc878c451fa3001b8edff07019531100933"
 )
+JAVA_MAIN = ["-cp", "@/app/jib-classpath-file", "@/app/jib-main-class-file"]
 
 
 def sha256_file(path):
@@ -29,19 +31,37 @@ def sha256_file(path):
     return digest.hexdigest()
 
 
+def container_mount(path):
+    volume = os.environ.get("DATA_VOLUME")
+    path = Path(path).resolve()
+    if volume:
+        if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", volume):
+            raise ValueError("Invalid Docker data volume name")
+        if not path.is_relative_to(Path("/data")):
+            raise ValueError("Graph path must be inside /data")
+        return ["--mount", f"type=volume,source={volume},target=/data"], str(path)
+    return ["--mount", f"type=bind,source={path},target=/var/opentripplanner"], "/var/opentripplanner"
+
+
 def smoke_test(graph_path):
     name = "otp-smoke-" + uuid.uuid4().hex[:12]
+    mounts, graph_dir = container_mount(graph_path)
+    network = os.environ.get("OTP_SMOKE_NETWORK")
+    network_args = ["--network", network] if network else ["-p", "127.0.0.1::8080"]
     subprocess.run(
-        ["docker", "run", "-d", "--rm", "--name", name, "-p", "127.0.0.1::8080",
-         "-v", f"{Path(graph_path).resolve()}:/var/opentripplanner:ro",
-         OTP_IMAGE, "--load", "/var/opentripplanner"],
+        ["docker", "run", "-d", "--rm", "--name", name, "--memory", "8g",
+         "--cpus", "4", *network_args, *mounts, "--entrypoint", "java",
+         OTP_IMAGE, "-Xmx6g", *JAVA_MAIN, "--load", graph_dir],
         check=True, capture_output=True, text=True,
     )
     try:
-        port_result = subprocess.run(
-            ["docker", "port", name, "8080/tcp"], check=True, capture_output=True, text=True
-        ).stdout.strip().split(":")[-1]
-        endpoint = f"http://127.0.0.1:{port_result}/otp/gtfs/v1"
+        if network:
+            endpoint = f"http://{name}:8080/otp/gtfs/v1"
+        else:
+            port_result = subprocess.run(
+                ["docker", "port", name, "8080/tcp"], check=True, capture_output=True, text=True
+            ).stdout.strip().split(":")[-1]
+            endpoint = f"http://127.0.0.1:{port_result}/otp/gtfs/v1"
         body = json.dumps({"query": "{ routes { gtfsId } }"}).encode()
         request = urllib.request.Request(endpoint, data=body, headers={"Content-Type": "application/json"})
         for _ in range(60):
@@ -58,10 +78,12 @@ def smoke_test(graph_path):
         subprocess.run(["docker", "stop", name], check=False, capture_output=True)
 
 
-def build(snapshot_root, routing_root):
+def build(snapshot_root, routing_root, snapshot_path=None, *, build_cpus=6):
     snapshot_root = Path(snapshot_root).resolve()
     routing_root = Path(routing_root).resolve()
-    current = snapshot_root / "current"
+    current = Path(snapshot_path) if snapshot_path else snapshot_root / "current"
+    if snapshot_path and not current.resolve().is_relative_to(snapshot_root / "snapshots"):
+        raise ValueError("Transport snapshot must be inside the snapshots directory")
     if not current.is_dir():
         raise ValueError(f"Missing validated transport snapshot: {current}")
     current = current.resolve(strict=True)
@@ -92,11 +114,15 @@ def build(snapshot_root, routing_root):
         for source in snapshot_manifest["sources"]:
             filename = "mazowieckie.osm.pbf" if source["kind"] == "osm" else f"{source['id']}.gtfs.zip"
             shutil.copyfile(current / filename, staging / filename)
+        otp_config = {"gtfsDefaults": {"blockBasedInterlining": False}}
+        (staging / "build-config.json").write_text(json.dumps(otp_config, indent=2) + "\n")
         build_config = {"otp_image": OTP_IMAGE, "command": ["--build", "--save"], "otp_version": "2.10.0"}
         (staging / "pipeline-build-config.json").write_text(json.dumps(build_config, indent=2) + "\n")
+        mounts, graph_dir = container_mount(staging)
         subprocess.run(
-            ["docker", "run", "--rm", "-v", f"{staging}:/var/opentripplanner",
-             OTP_IMAGE, "--build", "--save", "/var/opentripplanner"],
+            ["docker", "run", "--rm", "--network", "none", "--memory", "12g",
+             "--cpus", str(build_cpus), *mounts, "--entrypoint", "java",
+             OTP_IMAGE, "-Xmx9g", *JAVA_MAIN, "--build", "--save", graph_dir],
             check=True,
         )
         graph_file = staging / "graph.obj"
@@ -109,6 +135,7 @@ def build(snapshot_root, routing_root):
             "otp_version": "2.10.0",
             "otp_image": OTP_IMAGE,
             "build_configuration_sha256": sha256_file(staging / "pipeline-build-config.json"),
+            "otp_build_configuration_sha256": sha256_file(staging / "build-config.json"),
             "transport_snapshot_id": snapshot_manifest["snapshot_id"],
             "inputs": [
                 {"id": source["id"], "sha256": source["sha256"]}

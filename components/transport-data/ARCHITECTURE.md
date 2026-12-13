@@ -1,8 +1,19 @@
 # Transport data refresh process
 
-Status: local refresh container implemented; production scheduling and source
-approval for redistribution remain unresolved.
+Status: local refresh, tile generation and scheduling implemented; regional
+operation, rollback and source approval for redistribution remain unverified.
 Read [the main architecture](../../ARCHITECTURE.md) first.
+
+The owner approved local use of WTP Warsaw, WKD, and Polish Trains GTFS from
+mkuran.pl, and requested weekly map-data updates. External redistribution is
+not approved by that decision. Self-hosted map tiles are generated from the
+Geofabrik snapshot for the frontend.
+The default and `docker-compose.wkd.yml` configurations use only OSM and CC0
+WKD data. The separate `docker-compose.wtp.yml` adds WTP for local use at the
+owner's direction; the detailed ZTM terms were unavailable (HTTP 403). The
+separate `docker-compose.trains.yml` also adds Polish Trains at the owner's
+request. Provider terms include additional requirements beyond attribution;
+the prototype does not establish compliance or notify PKP PLK of processing.
 
 ## Responsibility and boundary
 
@@ -18,26 +29,52 @@ routing engine. It does not scrape school websites or build the OTP graph.
   and a versioned manifest consumed by `routing`.
 - Manifest: source and final URLs, retrieval timestamps, checksums, file sizes,
   GTFS service-date bounds, license, attribution, and validation status. The
-  manifest schema does not yet include Geofabrik's upstream data timestamp or
-  explicit coverage metadata. The input list covers static schedules only;
-  realtime endpoints are separate and are not downloaded.
+  manifest schema does not yet include Geofabrik's upstream data timestamp.
+  The normal input list covers static
+  schedules only; realtime endpoints are not downloaded.
 - The process checks HTTPS redirect hosts, applies timeouts and limited retry,
   bounds download and archive expansion sizes, validates ZIP contents and the
   PBF header, and publishes a `current` symlink only after all sources validate.
   A failed or partial refresh retains the previous snapshot.
 
-Run locally with:
+The intended local update command is:
 
 ```sh
-docker compose --profile jobs build transport-data
-docker compose --profile jobs run --rm transport-data
+docker compose -f docker-compose.yml -f docker-compose.wkd.yml --profile jobs build update
+docker compose -f docker-compose.yml -f docker-compose.wkd.yml --profile jobs run --rm update
 ```
 
-Snapshots are written to ignored `.data/transport/`. The command does not build
-or activate an OTP graph. Source terms and attribution are recorded in
-`sources.json`; review the upstream terms before redistributing snapshots.
-There is no configured staleness threshold because refresh cadence is still an
-owner decision. Feed service-date bounds are recorded to expose expired feeds.
+Snapshots are written to the `mazowian-highschool-data` Docker volume. The
+update command also generates tiles and builds and activates a graph. Source
+terms and attribution are recorded in the selected configuration; review the upstream
+terms before use or redistribution. Feed service-date bounds are recorded;
+the scheduler attempts weekly updates. A specific cached snapshot can be
+selected for isolated local tests as described in the README.
+
+The candidate registry retains separate static and realtime feeds, licenses,
+source links and attribution requirements. WTP requires displaying all
+entries in its `attributions.txt`; `refresh.py` can validate configured
+required credits and preserves the complete file in the manifest. Polish
+Trains identifies PKP PLK and Koleje Mazowieckie as separate rights sources;
+the original index and GTFS compilation credit Mikołaj Kuranowski. Their
+terms include further requirements beyond listing attribution and must be
+reviewed before use or redistribution.
+
+`candidate_refresh.py` is an isolated optional importer: it requires explicit
+registry approval, writes under `candidate-feeds`, and is not invoked by the
+normal update or scheduler. It records realtime freshness and attribution but
+does not feed OTP or the frontend. Its freshness label is evaluated at
+retrieval; any later consumer must recompute freshness from the timestamp and
+threshold.
+
+## Map-tile generation
+
+The tile generator uses a checksum-verified local OSM snapshot and a pinned
+Tilemaker image without network access. It produces PMTiles v3 with Mapbox
+Vector Tiles for zooms 5–14. The versioned manifest records source and input
+checksums, renderer and configuration identity, attribution and output
+checksum. A matching existing version is checked before reuse; generation
+failure leaves the previous current pointer intact.
 
 ## Approved OSM source
 
@@ -78,5 +115,5 @@ out of version control.
 
 Use tiny synthetic/local fixtures for successful refresh, unchanged sources,
 timeouts, corrupt archives, unsafe paths/URLs, expired feeds, and partial
-failure. Verify atomic publication and last-known-good retention. A refresh
-must not automatically interrupt the running routing engine.
+failure. Verify atomic publication and last-known-good retention. The
+orchestrator must build and smoke-test the new graph before restarting OTP.

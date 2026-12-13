@@ -1,26 +1,41 @@
 # OpenTripPlanner routing process
 
 Status: local OTP 2.10 graph build, smoke-test, activation, and serving process
-implemented. Mode-specific routing verification and production deployment are
-still outstanding.
+implemented. Walking and a WKD trip have been exercised on a local
+Mazowieckie/WKD graph; other regional modes remain unverified.
 Read [the main architecture](../../ARCHITECTURE.md) first.
+
+The first local deployment must support the frontend's point-to-point map,
+including trips using the approved Warsaw, WKD, and Polish Trains schedules.
+Expose OTP only to the frontend within Docker; the frontend is the LAN entry
+point. School destinations are a later milestone.
 
 ## Responsibility and boundary
 
 Run OpenTripPlanner **v2.10** using the downloader's GTFS and OSM snapshots.
+For Kuranowski feeds, graph builds disable `gtfsDefaults.blockBasedInterlining`:
+these feeds' block IDs must not be used to infer stay-seated transfers.
 Graph construction and serving are separate invocations of this component.
 The frontend uses this component for travel estimates; it does not store user
 projects. Do not introduce a second engine without owner approval.
 
+The frontend requests five minutes of transfer slack and 120 additional
+generalized-cost seconds per ordinary transfer. With OTP defaults the
+separate walking board cost is 600 per boarding; configured or constrained
+transfer behavior may differ. The client reranks only returned itineraries and
+adds the interval before itinerary start, not all wait before first boarding.
+See the README for synthetic-model and early-boarding limitations.
+
 ## Inputs and outputs
 
-- Build inputs: `.data/transport/current` with a valid snapshot manifest and
-  checksummed GTFS/OSM files. The host command runs the build inside the pinned
-  OTP container.
+- Build inputs: a transport snapshot in the named Docker volume with a valid
+  manifest and checksummed GTFS/OSM files. The updater runs the build inside
+  the pinned OTP container. The synthetic integration fixture limits graph
+  building to two CPUs; the regional update keeps its six-CPU default.
 - Build output: a versioned graph associated with the exact input checksums,
   OTP image digest, and recorded invocation/configuration checksum. The graph
   is smoke-tested against the v2.10 GTFS GraphQL endpoint before atomically
-  updating `.data/routing/active`.
+  updating the volume's `routing/active` pointer.
 - Retained OTP build caches are performance aids, not graph artifacts. Keep them
   separate from published graphs and associate them with the exact OTP version,
   build-configuration checksum, and input checksums from the manifest. Cache
@@ -37,19 +52,18 @@ projects. Do not introduce a second engine without owner approval.
 2. Prove walking, bike, transit, and mixed-mode support with a small graph.
    Explicitly verify car-only versus car/transit support. Escalate unsupported
    product requirements to the owner rather than treating them as implemented.
-3. `python3 components/routing/build_graph.py .data` verifies source checksums,
-   builds in a temporary directory, smoke-tests, and activates only on success.
-   `docker compose up otp` serves the active graph separately on port 8080.
+3. The Compose update job verifies source checksums, builds in a temporary
+   directory, smoke-tests, and activates only on success. OTP serves the
+   active graph on the internal Docker network.
 4. The GTFS GraphQL endpoint is `/otp/gtfs/v1`. The build smoke query only
-   proves endpoint readiness; it does not yet prove route modes or the
-   frontend query contract.
+   proves endpoint readiness; a separate fixture exercises a walking route.
 
 The pinned image is
 `opentripplanner/opentripplanner:2.10.0@sha256:8d54e5c589186707ee365417f2202dc878c451fa3001b8edff07019531100933`.
 The smoke check is not a claim that car-only, park-and-ride, or other mixed
-modes are verified. No custom routing proxy or coordinate-redacting access-log
-layer exists yet; do not enable request-body/debug logging or expose the
-development endpoint publicly. Query bounds, Europe/Warsaw edge cases, no-route
+modes are verified. The frontend proxies routing and disables Nginx access
+logs; do not enable request-body/debug logging or expose the OTP endpoint
+publicly. Query bounds, Europe/Warsaw edge cases, no-route
 semantics, stale realtime, and unavailable-graph responses still need focused
 fixture verification.
 

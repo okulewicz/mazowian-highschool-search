@@ -4,6 +4,7 @@
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -16,6 +17,8 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
+from candidate_refresh import RefreshError, _validate_gtfs as validate_feed_tables
+
 MAX_GTFS_BYTES = 500 * 1024 * 1024
 MAX_GTFS_UNCOMPRESSED_BYTES = 2 * 1024 * 1024 * 1024
 MAX_OSM_BYTES = 2 * 1024 * 1024 * 1024
@@ -25,27 +28,28 @@ ALLOWED_HOSTS = {"mkuran.pl", "download.geofabrik.de"}
 REQUIRED_GTFS_FILES = {"agency.txt", "stops.txt", "routes.txt", "trips.txt", "stop_times.txt"}
 
 
+def _validate_url(url):
+    parsed = urllib.parse.urlparse(url)
+    if (parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS
+            or parsed.username or parsed.password or parsed.port not in (None, 443)):
+        raise ValueError(f"Refusing unapproved source URL: {url}")
+
+
 class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, request, response, code, message, headers, new_url):
-        parsed = urllib.parse.urlparse(new_url)
-        if parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS:
-            raise ValueError(f"Refusing redirect to unapproved URL: {new_url}")
+        _validate_url(new_url)
         return super().redirect_request(request, response, code, message, headers, new_url)
 
 
 def _download(url, destination, maximum):
-    parsed = urllib.parse.urlparse(url)
-    if parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS:
-        raise ValueError(f"Refusing unapproved source URL: {url}")
+    _validate_url(url)
     opener = urllib.request.build_opener(SafeRedirectHandler)
     request = urllib.request.Request(url, headers={"User-Agent": "mazowian-highschool-search/transport-data"})
     digest = hashlib.sha256()
     size = 0
     with opener.open(request, timeout=TIMEOUT_SECONDS) as response, destination.open("wb") as output:
         final_url = response.geturl()
-        final = urllib.parse.urlparse(final_url)
-        if final.scheme != "https" or final.hostname not in ALLOWED_HOSTS:
-            raise ValueError(f"Refusing unapproved final URL: {final_url}")
+        _validate_url(final_url)
         while chunk := response.read(1024 * 1024):
             size += len(chunk)
             if size > maximum:
@@ -71,7 +75,7 @@ def _download_with_retry(url, destination, maximum):
             time.sleep(2**attempt)
 
 
-def _validate_gtfs(path):
+def _validate_gtfs(path, source=None):
     with zipfile.ZipFile(path) as archive:
         names = set()
         uncompressed_size = 0
@@ -81,13 +85,13 @@ def _validate_gtfs(path):
                 raise ValueError(f"Unsafe GTFS archive member: {info.filename}")
             if info.is_dir():
                 continue
-            if len(member.parts) != 1:
-                continue
             if info.file_size < 0:
                 raise ValueError(f"Invalid GTFS archive member size: {info.filename}")
             uncompressed_size += info.file_size
             if uncompressed_size > MAX_GTFS_UNCOMPRESSED_BYTES:
                 raise ValueError("GTFS archive expands beyond the validation size limit")
+            if len(member.parts) != 1:
+                continue
             if member.name in names:
                 raise ValueError(f"Duplicate GTFS file: {member.name}")
             names.add(member.name)
@@ -101,18 +105,28 @@ def _validate_gtfs(path):
                 with archive.open(info) as member:
                     while member.read(1024 * 1024):
                         pass
-    return {"validation": "valid-gtfs-zip"}
+        attributions = None
+        if "attributions.txt" in names:
+            info = archive.getinfo("attributions.txt")
+            if info.file_size > 2 * 1024 * 1024:
+                raise ValueError("GTFS attributions.txt is too large")
+            attributions = archive.read(info).decode("utf-8-sig")
+    try:
+        _, _, validated_attributions = validate_feed_tables(path, source or {"id": path.name})
+    except RefreshError as error:
+        raise ValueError(str(error)) from error
+    return {"validation": "valid-gtfs-zip", "feed_attributions": validated_attributions or attributions}
 
 
 def _validate_sources_config(config):
     if config.get("schema_version") != 1 or not config.get("gtfs"):
         raise ValueError("Source config must contain schema_version 1 and at least one GTFS feed")
     for source in [config["osm"], *config["gtfs"]]:
-        parsed = urllib.parse.urlparse(source["url"])
-        if parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS:
-            raise ValueError(f"Source URL is not approved: {source['url']}")
+        _validate_url(source["url"])
         if not all(source.get(key) for key in ("id", "license", "attribution")):
             raise ValueError("Each source requires id, license, and attribution")
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", source["id"]):
+            raise ValueError(f"Invalid source ID: {source['id']}")
 
 
 def _record_validity(path):
@@ -147,7 +161,21 @@ def _validate_pbf(path):
     return {"validation": "valid-osm-pbf-header"}
 
 
-def refresh(source_config, snapshot_root, downloader=_download_with_retry):
+def publish_snapshot(snapshot_root, snapshot_id):
+    snapshot_root = Path(snapshot_root)
+    if not re.fullmatch(r"[a-f0-9]{32}", snapshot_id):
+        raise ValueError("Invalid snapshot ID")
+    if not (snapshot_root / "snapshots" / snapshot_id / "manifest.json").is_file():
+        raise ValueError("Snapshot manifest is missing")
+    current_tmp = snapshot_root / f".current-{uuid.uuid4().hex}"
+    try:
+        current_tmp.symlink_to(Path("snapshots") / snapshot_id)
+        current_tmp.replace(snapshot_root / "current")
+    finally:
+        current_tmp.unlink(missing_ok=True)
+
+
+def refresh(source_config, snapshot_root, downloader=_download_with_retry, publish=True):
     snapshot_root = Path(snapshot_root)
     snapshots = snapshot_root / "snapshots"
     snapshots.mkdir(parents=True, exist_ok=True)
@@ -160,6 +188,7 @@ def refresh(source_config, snapshot_root, downloader=_download_with_retry):
         osm_path = staging / "mazowieckie.osm.pbf"
         osm_metadata = downloader(osm["url"], osm_path, MAX_OSM_BYTES)
         osm_metadata.update({"id": osm["id"], "kind": "osm", "license": osm["license"], "attribution": osm["attribution"]})
+        osm_metadata.update({"source_page": osm["source_page"], "coverage": "Mazowieckie"})
         osm_metadata.update(_validate_pbf(osm_path))
         sources_manifest.append(osm_metadata)
 
@@ -167,8 +196,10 @@ def refresh(source_config, snapshot_root, downloader=_download_with_retry):
             gtfs_path = staging / f"{feed['id']}.gtfs.zip"
             metadata = downloader(feed["url"], gtfs_path, MAX_GTFS_BYTES)
             metadata.update({"id": feed["id"], "kind": "static-gtfs", "license": feed["license"], "attribution": feed["attribution"]})
-            metadata.update(_validate_gtfs(gtfs_path))
+            metadata.update(_validate_gtfs(gtfs_path, feed))
             metadata.update(_record_validity(gtfs_path))
+            if metadata["service_valid_to"] and metadata["service_valid_to"] < datetime.now(timezone.utc).date().isoformat():
+                raise ValueError(f"GTFS feed has expired: {feed['id']}")
             sources_manifest.append(metadata)
 
         manifest = {
@@ -179,11 +210,13 @@ def refresh(source_config, snapshot_root, downloader=_download_with_retry):
         }
         manifest_path = staging / "manifest.json"
         manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        for path in staging.iterdir():
+            path.chmod(0o444)
+        staging.chmod(0o755)
         snapshot = snapshots / manifest["snapshot_id"]
         staging.rename(snapshot)
-        current_tmp = snapshot_root / f".current-{uuid.uuid4().hex}"
-        current_tmp.symlink_to(Path("snapshots") / manifest["snapshot_id"])
-        current_tmp.replace(snapshot_root / "current")
+        if publish:
+            publish_snapshot(snapshot_root, manifest["snapshot_id"])
         return manifest
     except Exception:
         shutil.rmtree(staging, ignore_errors=True)

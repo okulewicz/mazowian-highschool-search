@@ -34,6 +34,27 @@ by the task. These briefs are the handoff documents for successive rounds.
   notable changes under `Unreleased` and organizing them by the standard
   change categories.
 
+## Task planning, branches, and parallel work
+
+Branches are boundaries of work, not just places to push. Before starting a
+multi-part request, use the `task-triage` skill. Then follow `branch-per-concern`
+(one topic per branch and PR, base chosen by dependency) and `parallel-subagents`
+(independent tasks go to separate subagents in separate worktrees). Use the
+built-in `pr-stack` skill whenever work builds on an open, unmerged PR.
+
+In Remote sessions, follow `remote-session-auth`: check and renew GitHub access
+before pushes and on any authentication error instead of stopping.
+
+For delegated PRs, request Copilot code review at Lite effort and follow
+`pr-review-followup`: the author addresses each substantive comment with a
+fix or an evidence-based explanation. Do not silently substitute another
+review level.
+
+For versioned Docker deployments, follow `versioned-local-deploy`: use the
+same version tag for the Git commit and images built from that exact commit.
+When asked to clean up, preserve active work and follow the branch and issue
+cleanup checks in `branch-per-concern`.
+
 ## Coding behavior (Karpathy guidelines)
 
 Adapted from [karpathy-guidelines](https://github.com/multica-ai/andrej-karpathy-skills/blob/main/skills/karpathy-guidelines/SKILL.md)
