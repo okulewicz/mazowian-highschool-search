@@ -33,6 +33,12 @@ AREAS = {
         "source_kind": "school_site",
         "issue": 85,
     },
+    "nowodworski": {
+        "area_name": "powiat nowodworski",
+        "base_url": "https://mazowsze.edu.com.pl/",
+        "source_kind": "organ_portal",
+        "issue": 60,
+    },
 }
 
 EXPECTED_HEADER = ("szkola", "oddzial", "przedmioty rozszerzone", "liczba miejsc")

@@ -106,6 +106,39 @@ class SidecarTest(unittest.TestCase):
             self.assertEqual(vn.read_sidecar(os.path.join(d, "none.html"), "x.example.pl"), (None, None))
 
 
+class NowodworskiTest(unittest.TestCase):
+    PAGE = """<html><body><h2>Nabór do szkół ponadpodstawowych 2026/2027</h2>
+<table>
+<tr><th>Szkoła</th><th>Oddział</th><th>Przedmioty rozszerzone</th><th>Liczba miejsc</th></tr>
+<tr><td>Testowe Liceum Ogólnokształcące w Nowym Dworze</td><td>1A [LO]</td><td>mat; fiz; ang</td><td>32</td></tr>
+<tr><td>Testowy Technikum</td><td>1T programista</td><td></td><td>brak danych</td></tr>
+</table></body></html>"""
+
+    def test_config_is_official_https_portal(self):
+        area = vn.get_area("nowodworski")
+        self.assertEqual(area["issue"], 60)
+        self.assertEqual(area["source_kind"], "organ_portal")
+        self.assertEqual(vn.urlsplit(area["base_url"]).hostname, "mazowsze.edu.com.pl")
+
+    def test_polish_header_and_unknown_seats_null(self):
+        records, unparsed, meta = vn.parse_offer_html(self.PAGE, "nowodworski")
+        self.assertEqual(unparsed, [])
+        self.assertEqual([r["seats"] for r in records], [32, None])
+        self.assertIsNone(records[1]["extended_subjects"])
+        self.assertEqual(records[0]["area"], "nowodworski")
+        self.assertEqual(records[0]["source_kind"], "organ_portal")
+        self.assertEqual(meta["admission_cycle"], "2026/2027")
+        self.assertTrue(all("threshold" not in k for k in records[0]))
+
+    def test_connector_accepts_area_with_flag(self):
+        self.assertEqual(
+            fetch.parse_args(["f", "--terms-confirmed", "nowodworski", "o.html"]),
+            ("nowodworski", "o.html"),
+        )
+        with self.assertRaises(SystemExit):
+            fetch.parse_args(["f", "nowodworski", "o.html"])
+
+
 class FetchTest(unittest.TestCase):
     def test_allowed_url_is_https_same_host_only(self):
         base = "https://x.example.pl/kandydat"

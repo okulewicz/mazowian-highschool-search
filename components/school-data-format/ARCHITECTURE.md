@@ -141,6 +141,7 @@ Details and links are in issue #34. A source marked "opened" was read in full;
 | Powiat piaseczynski | recruitment only for its own secondary schools; thresholds per school (for example Technikum Nr 1); offer in the Asseco system | one county-wide table; licence not verified | Partly: research snippets and a few pages; Asseco offer, XLS columns and licence not verified |
 | gmina Piaseczno | primary schools only | nothing for secondary schools | Snippets only |
 | VULCAN Nabor style area pages (shared adapter; first config: powiat warszawski zachodni, #85) | school name, class label, extended subjects, seats, admission cycle (assumed table layout) | thresholds, street, RSPO id | Adapter and synthetic tests only (`school-details/vulcan_nabor.py`); layout not yet checked on a real page; #85 names own school portals, not VULCAN; terms of reuse not confirmed (connector disabled without `--terms-confirmed`) |
+| VULCAN Nabor Mazowsze (powiat nowodworski, #60; shared adapter config `nowodworski`) | school name, class label, extended subjects, seats, admission cycle (assumed table layout) | thresholds (LO 2025/26 range not parsed), street, RSPO id | Config and synthetic tests only; layout of mazowsze.edu.com.pl not checked; terms of reuse not confirmed (connector disabled without `--terms-confirmed`) |
 | CKE (matura, EWD) | per-school EWD (publisher to be verified), result reports as PDF/HTML | per-school machine-readable format not confirmed | Snippets only; publisher, format and terms not verified |
 
 Consequences for the contract:
