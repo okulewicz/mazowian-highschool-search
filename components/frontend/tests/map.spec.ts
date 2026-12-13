@@ -225,3 +225,49 @@ test("reports an unavailable routing service", async ({ page }) => {
   await page.getByRole("button", { name: "Wyznacz trasę" }).click();
   await expect(page.getByRole("status")).toContainText("niedostępny");
 });
+
+const photon = (features: unknown[]) => ({ type: "FeatureCollection", features });
+const place = (name: string, lon: number, lat: number) => ({
+  type: "Feature", geometry: { type: "Point", coordinates: [lon, lat] }, properties: { name, city: "Warszawa" },
+});
+
+test("address search sets the home point from a chosen mocked result", async ({ page }) => {
+  const queries: string[] = [];
+  await page.route("**/geocode/**", (route) => {
+    queries.push(new URL(route.request().url()).searchParams.get("q") ?? "");
+    return route.fulfill({ json: photon([
+      place("<img src=x onerror=window.pwned=1>", 21.0, 52.2),
+      place("Drugi wynik", 21.1, 52.3),
+    ]) });
+  });
+  await page.goto("/");
+  await expect(page.getByText("wysyłany do lokalnego geokodera")).toBeVisible();
+  await page.locator("#address-query").fill("Prosta 1");
+  await expect(page.locator("#address-results button")).toHaveCount(2);
+  expect(queries).toEqual(["Prosta 1"]);
+  await expect(page.locator("#address-status")).toContainText("2 wyników");
+  expect(await page.evaluate(() => (window as unknown as { pwned?: number }).pwned)).toBeUndefined();
+  await expect(page.locator("#address-results img")).toHaveCount(0);
+  await page.locator("#address-results button").nth(1).click();
+  await expect(page.locator("#from-lat")).toHaveValue("52.300000");
+  await expect(page.locator("#from-lon")).toHaveValue("21.100000");
+  await expect(page.locator("#address-status")).toContainText("Drugi wynik");
+  await page.locator("#from-lat").fill("52.23");
+  await expect(page.locator("#from-lat")).toHaveValue("52.23");
+});
+
+test("address search reports empty, error and unavailable results", async ({ page }) => {
+  let reply: { status: number; json?: unknown } = { status: 200, json: photon([]) };
+  await page.route("**/geocode/**", (route) => route.fulfill(reply));
+  await page.goto("/");
+  const query = page.locator("#address-query");
+  await query.fill("nic");
+  await expect(page.locator("#address-status")).toContainText("Nie znaleziono");
+  reply = { status: 400 };
+  await query.fill("zły");
+  await expect(page.locator("#address-status")).toContainText("Nie udało się");
+  reply = { status: 502 };
+  await query.fill("brak usługi");
+  await expect(page.locator("#address-status")).toContainText("niedostępne");
+  await expect(page.locator("#address-results button")).toHaveCount(0);
+});

@@ -52,11 +52,23 @@ No project backend, accounts, or server-side project storage.
   changes. Version directories must remain available to clients while in use.
   Nginx gzip-compresses JavaScript, CSS, JSON and HTML for clients that accept
   it; PMTiles range responses remain uncompressed.
-- Address search (planned, issue #24): the client queries the self-hosted
-  `geocoder` through a same-origin proxy only; never an external geocoder.
-  The chosen result sets the browser-local home point; manual coordinates
-  stay available. Handle empty and ambiguous results visibly and disclose
-  that the typed address goes to the local geocoder.
+- Address search (issue #24, implemented): the client queries the self-hosted
+  `geocoder` through the same-origin `/geocode/` proxy only (nginx rewrites it
+  to `http://geocoder:2322/api`, GET only, rate limited, 10 s timeout, access
+  and error logging disabled for it because the request line carries the typed
+  text; the upstream is resolved per request so nginx starts without the
+  geocoder container). Never an external geocoder. `src/geocode.ts` sends
+  `q`, `limit=5`, `lang=default` and a Mazovia `lat`/`lon` bias, and parses
+  Photon GeoJSON `[lon, lat]` points, dropping invalid features. The UI
+  debounces typing (500 ms, at least 3 characters, 200 maximum), cancels
+  obsolete requests and lists up to five results as buttons; the user picks
+  one (also when there is a single result) and it sets point A, the
+  browser-local home point. Empty, error and unavailable (network, 404, 502-504)
+  outcomes show a message pointing to manual coordinates, which stay fully
+  usable. Result text is set with `textContent` only. The page discloses that
+  the typed address goes to the local geocoder; queries are not stored.
+  Reverse geocoding is not used. The e2e tests mock `/geocode/`, so CI needs
+  no index.
 - Project: `schema_version`, school/profile comparison entries, home point,
   comparison and travel preferences. Each entry references a `school_id` and
   profile/program identity (or unresolved raw profile text). Multiple profiles
