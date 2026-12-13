@@ -121,6 +121,40 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   and writes the sidecar `plan.xlsx.meta.json` (`source_url`, `retrieved_at`).
 - On the 2026/2027 file it parsed 325 rows and 0 unparsed.
 
+## Source adapter: VULCAN Nabor style offer pages (shared, issue #85)
+
+- One adapter for many areas (issues #53, #56, #58-#67, #72 and others that
+  turn out to use the same portal). An area is one entry in `AREAS` in
+  `vulcan_nabor.py` (`area_name`, `base_url`, `source_kind`, `issue`); adding an
+  area changes no code. Only `warszawski-zachodni` (#85) is configured now.
+- **Source rule (owner decision, 13 Dec 2026): only official public sources are
+  published**, that is websites of schools and of the organs running them (and
+  admission portals they operate). Secondary or commercial sources (rankings,
+  aggregators, paid portals) are not ingested. `source_kind` is one of
+  `school_site`, `organ_site`, `organ_portal`; `validate_area` rejects any other
+  value and the kind is copied to every record and to `metadata`.
+- Finding for #85: its recognition note names the schools' own portals (for
+  example `rekrutacja.zs1-blonie.pl`), not a VULCAN portal. The entry reuses the
+  shared offer-table layout; whether those pages match it is **unverified**
+  until an operator with confirmed terms reads one page. A different layout
+  raises an error (header check), it is never guessed.
+- Parser `vulcan_nabor.py AREA INPUT.html OUTPUT.json` (stdlib only, pure, no
+  network). Assumed layout (to confirm on the first real page): a table with
+  header `Szkola | Oddzial | Przedmioty rozszerzone | Liczba miejsc`, the
+  admission cycle in an `h1`/`h2`. Records: `school_name`, `class_label_raw`,
+  `extended_subjects` (up to three) and `_raw`, `seats` and `seats_raw`,
+  `school_year`, `area`, `source_kind`, `source_row`, `parse_status`, and
+  `school_id: null` (assigned by `school-discovery`; the adapter has no id
+  scheme). Empty cells, `-` and a `0` seat count are `null` with the raw text
+  kept; unparsable rows go to `unparsed` with a reason. Metadata `source_url`
+  is read from the sidecar only if https and on the area host.
+- Connector `fetch_vulcan_files.py --terms-confirmed AREA OUTPUT.html`: refuses
+  without the flag; one plain HTTPS GET of the area `base_url` with an honest
+  User-Agent; redirects off the host or off https stop it; 401/403/429 stop it
+  (no bypass, no retry); output inside the repository is refused; writes
+  `OUTPUT.html.meta.json`. Never run in CI.
+- Tests (`test_vulcan_nabor.py`) use a synthetic inline page only.
+
 ## Implementation round
 
 1. Agree on years, point interpretation, and fee comparison rules with owner.

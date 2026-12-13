@@ -13,6 +13,12 @@ All notable changes to this project are documented here, following
   one class record per school year, and frozen `school_id` identifiers with
   aliases and address matching. Producers and the frontend implement it; no
   code yet.
+- Shared adapter for VULCAN Nabor style offer pages (issue #85, `school-details`):
+  an offline parser plus a manual single-page connector (disabled without
+  `--terms-confirmed`, https and same host only, no 403 bypass, output outside the
+  repository), configured per area; first entry powiat warszawski zachodni. Owner
+  rule recorded: only official public sources (`source_kind`), no secondary or
+  commercial ones. Synthetic offline tests only.
 - Parser for the Warsaw admission plan 2026/2027 XLSX (`school-details`): school
   type, street, class type, profession or bilingual language, number of classes
   and seats; unrecognised rows stay unparsed. Includes a manual Playwright

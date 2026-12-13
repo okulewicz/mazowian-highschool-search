@@ -105,6 +105,7 @@ Common fields:
 | `groups_count`, `seats` | from the admission plan |
 | `min_points`, `max_points`, `median_points` | previous round; `points_note` keeps text such as `Laureat`; `points_year`, `points_scale` (200 for the 8th-grade recruitment) |
 | `source_url`, `retrieved_at`, `parse_status` | parsed / partial / unparsed |
+| `source_kind` | school_site, organ_site or organ_portal; only official public sources are published |
 
 Extra fields by school type or class type (flat, `null` when not applicable):
 
@@ -139,11 +140,18 @@ Details and links are in issue #34. A source marked "opened" was read in full;
 | RSPO (CSV export, API after approval) | school identity, type, address, operator, professions | thresholds, matura, EWD, class profiles (not confirmed) | Registry and API terms opened; the dane.gov.pl dataset 839 not checked; class profiles not confirmed |
 | Powiat piaseczynski | recruitment only for its own secondary schools; thresholds per school (for example Technikum Nr 1); offer in the Asseco system | one county-wide table; licence not verified | Partly: research snippets and a few pages; Asseco offer, XLS columns and licence not verified |
 | gmina Piaseczno | primary schools only | nothing for secondary schools | Snippets only |
+| VULCAN Nabor style area pages (shared adapter; first config: powiat warszawski zachodni, #85) | school name, class label, extended subjects, seats, admission cycle (assumed table layout) | thresholds, street, RSPO id | Adapter and synthetic tests only (`school-details/vulcan_nabor.py`); layout not yet checked on a real page; #85 names own school portals, not VULCAN; terms of reuse not confirmed (connector disabled without `--terms-confirmed`) |
 | CKE (matura, EWD) | per-school EWD (publisher to be verified), result reports as PDF/HTML | per-school machine-readable format not confirmed | Snippets only; publisher, format and terms not verified |
 
 Consequences for the contract:
 
-- Outside Warsaw every source needs its own adapter. All adapters fill the same
+- **Official sources only (owner, 13 Dec 2026):** published data comes only from
+  official public sources, namely school websites and websites of the organs
+  running the schools (and their admission portals). Secondary or commercial
+  sources are not ingested. Adapters record this as `source_kind`
+  (`school_site`, `organ_site`, `organ_portal`) on the record and in metadata.
+- Outside Warsaw every source needs its own adapter, except systems shared by
+  several areas (VULCAN Nabor style pages), which use one adapter configured per area. All adapters fill the same
   fields and mark what they could not fill as `null` with `parse_status`.
 - The Warsaw files do not share a key with RSPO, so the first join is name and
   district, with address from the plan file once that file is parsed.
