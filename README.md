@@ -12,6 +12,68 @@ build have exercised graph building, walking and WKD routes, PMTiles and Playwri
 Connectivity from another LAN device has not been verified. This is not a
 production-ready release.
 
+## Getting started
+
+Start the application from a clean checkout. The steps use the default
+configuration (Mazowieckie OSM plus CC0 WKD schedules) and local-only data;
+read the data-terms notes in the next section before adding other feeds or
+exposing the service beyond your machine.
+
+1. **Prerequisites.** Git, Docker Desktop or Docker Engine with Compose v2,
+   roughly 20 GB of free disk space and several GB of memory for the first
+   refresh. No local Python or Node.js is needed; everything runs in
+   containers. On Windows use PowerShell; the commands below are the same.
+2. **Clone.**
+
+   ```sh
+   git clone https://github.com/okulewicz/mazowian-highschool-search.git
+   cd mazowian-highschool-search
+   ```
+
+3. **Build the images.**
+
+   ```sh
+   docker compose -f docker-compose.yml -f docker-compose.wkd.yml --profile jobs build update frontend
+   ```
+
+4. **Fetch data and build artifacts (first run takes a long time).** The
+   update job downloads Geofabrik Mazowieckie and the WKD GTFS feed into the
+   `mazowian-highschool-data` volume, then generates PMTiles and the OTP
+   graph. A failed refresh keeps the previous usable artifacts.
+
+   ```sh
+   docker compose -f docker-compose.yml -f docker-compose.wkd.yml --profile jobs run --rm update
+   ```
+
+5. **Start the services and open the map.**
+
+   ```sh
+   docker compose -f docker-compose.yml -f docker-compose.wkd.yml up -d otp frontend
+   ```
+
+   Open <http://127.0.0.1:8088>. Pick points A and B on the map, or type an
+   address or place name once the geocoder (step 7) is running, and choose a
+   departure time. OTP needs a short while to load the graph after start.
+6. **Check the graph** (`ok`, `missing`, `stale` or `invalid`):
+
+   ```sh
+   docker compose -f docker-compose.yml -f docker-compose.wkd.yml --profile jobs run --rm --entrypoint python update -m routing.health --max-age-days 7
+   ```
+
+7. **Optional: address and place search.** Build the Photon index from the
+   downloaded snapshot and start the `geocoder` service as described in
+   [Self-hosted address search](#self-hosted-address-search-geocoder). Without
+   it the map and routing work, and the search boxes report that search is
+   unavailable.
+8. **Optional: weekly refresh, LAN access, extra feeds.** See the sections
+   below: the `scheduled` profile, `FRONTEND_BIND_ADDRESS`, and
+   `docker-compose.wtp.yml` / `docker-compose.trains.yml`.
+
+To stop everything, run `docker compose -f docker-compose.yml -f docker-compose.wkd.yml down`
+(data stay in the volume). To verify a checkout without downloading regional
+data, run the synthetic integration tests described in
+[Tests and cached snapshots](#tests-and-cached-snapshots).
+
 ## Local Docker deployment
 
 Docker Desktop / Docker Compose v2 are required. The update job downloads
@@ -134,7 +196,7 @@ and check the selected departure time. The previously deployed graph contained
 only WKD; the frontend also used to display the first OTP result even when a
 later result contained transit. The synthetic regression covers separate rail
 and city-bus feeds and a no-connection response.
-Map labels and school data are not implemented. Realtime feeds are not
+School data are not implemented. Realtime feeds are not
 connected to OTP; an isolated candidate-feed importer exists but is disabled
 and never runs from the scheduler.
 

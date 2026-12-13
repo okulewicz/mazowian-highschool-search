@@ -5,15 +5,9 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
-### Changed
-
-- Recorded the owner's acceptance of ODbL share-alike for redistributing
-  OSM-derived tiles and data.
-- An expired GTFS feed no longer fails the data update: the latest available
-  feed is kept with a warning and the UI shows its validity dates.
-
 ### Added
 
+- Getting started chapter in the README: start the application from scratch.
 - Routing API fixture checks (issue #6): the pinned OTP is exercised for
   bicycle routes, empty no-route results, and clear errors for unsupported modes
   and out-of-range coordinates; the health command has a missing-graph test; the
@@ -22,7 +16,6 @@ All notable changes to this project are documented here, following
   `streetGraph.obj` for unchanged OSM, GTFS-only rebuilds, and invalidation
   after OSM or street-configuration changes, plus visibility-cache evidence;
   documented in the routing brief. The production build does not use it yet.
-
 - Address and place (POI) search for both point A and point B in the frontend
   (issue #24): each has its own debounced query to the local geocoder
   through a log-free same-origin `/geocode/` proxy,
@@ -35,14 +28,11 @@ All notable changes to this project are documented here, following
   logging) and an index build job that imports the tiles' Geofabrik snapshot
   through a build-time Nominatim 5.3.3 into a versioned, checksummed,
   manifest-described index with atomic swap and last-known-good retention;
-  offline unit tests (issue #24, part 1; proxy route and frontend
-  search still pending).
-
+  offline unit tests (issue #24).
 - Documented the 13 Dec 2026 provider feed status (expired WKD calendar, PKP PLK
   notification requirement).
 - OSM school and stop markers (`poi` tile layer) with labels and a map legend;
   existing tile archives must be regenerated to show them.
-
 - Initial architecture and implementation briefs for the six project
   components.
 - Local transport refresh container for Kuran static GTFS feeds and Geofabrik
@@ -71,6 +61,10 @@ All notable changes to this project are documented here, following
 
 ### Changed
 
+- Recorded the owner's acceptance of ODbL share-alike for redistributing
+  OSM-derived tiles and data.
+- An expired GTFS feed no longer fails the data update: the latest available
+  feed is kept with a warning and the UI shows its validity dates.
 - Improve map contrast and locally rendered place and street labels; separate
   the style from tile generation and cache immutable versioned archives and
   content-hashed frontend assets without rebuilding existing PMTiles.
