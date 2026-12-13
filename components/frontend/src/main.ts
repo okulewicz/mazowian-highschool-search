@@ -117,60 +117,81 @@ function updateMarkers() {
   }
 }
 
-const addressQuery = input("address-query");
-const addressStatus = byId<HTMLElement>("address-status");
-const addressResults = byId<HTMLUListElement>("address-results");
-let addressTimer: ReturnType<typeof setTimeout> | undefined;
-let addressRequest: AbortController | undefined;
+// Each point has its own search box; Photon matches addresses and named places (POI) alike.
+function setupSearch(prefix: "from" | "to", name: "A" | "B") {
+  const query = input(`${prefix}-query`);
+  const statusLine = byId<HTMLElement>(`${prefix}-status`);
+  const results = byId<HTMLUListElement>(`${prefix}-results`);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let request: AbortController | undefined;
 
-function chooseHome(candidate: Candidate) {
-  invalidateRoute();
-  setPoint("from", candidate);
-  updateMarkers();
-  map.flyTo({ center: [candidate.longitude, candidate.latitude], zoom: Math.max(map.getZoom(), 14) });
-  addressResults.replaceChildren();
-  addressStatus.textContent = `Ustawiono punkt A: ${candidate.label}.`;
-  status.textContent = validPoint(point("to")) ? "Punkty wybrane. Wyznacz trasę." : "Wybierz punkt B.";
-}
-
-async function searchHome() {
-  addressRequest?.abort();
-  addressResults.replaceChildren();
-  const query = normalizeQuery(addressQuery.value);
-  if (query.length < MIN_QUERY_LENGTH) {
-    addressStatus.textContent = query ? `Wpisz co najmniej ${MIN_QUERY_LENGTH} znaki albo podaj współrzędne ręcznie.` : "";
-    return;
+  function choose(candidate: Candidate) {
+    invalidateRoute();
+    setPoint(prefix, candidate);
+    updateMarkers();
+    map.flyTo({ center: [candidate.longitude, candidate.latitude], zoom: Math.max(map.getZoom(), 14) });
+    results.replaceChildren();
+    statusLine.textContent = `Ustawiono punkt ${name}: ${candidate.label}.`;
+    const other = prefix === "from" ? "to" : "from";
+    status.textContent = validPoint(point(other)) ? "Punkty wybrane. Wyznacz trasę."
+      : `Wybierz punkt ${prefix === "from" ? "B" : "A"}.`;
   }
-  const controller = new AbortController();
-  addressRequest = controller;
-  addressStatus.textContent = "Szukam adresu…";
-  try {
-    const result = await searchAddress(query, controller.signal);
-    if (controller.signal.aborted) return;
-    if (result.kind === "unavailable") {
-      addressStatus.textContent = "Wyszukiwanie adresów jest niedostępne. Podaj współrzędne ręcznie lub wskaż punkt na mapie.";
-    } else if (result.kind === "error") {
-      addressStatus.textContent = "Nie udało się wyszukać adresu. Spróbuj ponownie albo podaj współrzędne ręcznie.";
-    } else if (result.items.length === 0) {
-      addressStatus.textContent = "Nie znaleziono adresu. Sprawdź pisownię albo podaj współrzędne ręcznie.";
-    } else {
-      addressStatus.textContent = result.items.length === 1
-        ? "Znaleziono 1 wynik. Potwierdź go, aby ustawić punkt A."
-        : `Znaleziono ${result.items.length} wyników. Wybierz właściwy, aby ustawić punkt A.`;
-      for (const candidate of result.items) {
-        const item = document.createElement("li");
-        const button = document.createElement("button");
-        button.type = "button";
-        button.textContent = candidate.label;
-        button.addEventListener("click", () => chooseHome(candidate));
-        item.append(button);
-        addressResults.append(item);
-      }
+
+  async function search() {
+    request?.abort();
+    results.replaceChildren();
+    const text = normalizeQuery(query.value);
+    if (text.length < MIN_QUERY_LENGTH) {
+      statusLine.textContent = text ? `Wpisz co najmniej ${MIN_QUERY_LENGTH} znaki albo podaj współrzędne ręcznie.` : "";
+      return;
     }
-  } catch {
-    // Aborted by a newer search.
+    const controller = new AbortController();
+    request = controller;
+    statusLine.textContent = "Szukam…";
+    try {
+      const result = await searchAddress(text, controller.signal);
+      if (controller.signal.aborted) return;
+      if (result.kind === "unavailable") {
+        statusLine.textContent = "Wyszukiwanie adresów jest niedostępne. Podaj współrzędne ręcznie lub wskaż punkt na mapie.";
+      } else if (result.kind === "error") {
+        statusLine.textContent = "Nie udało się wyszukać. Spróbuj ponownie albo podaj współrzędne ręcznie.";
+      } else if (result.items.length === 0) {
+        statusLine.textContent = "Nie znaleziono adresu ani miejsca. Sprawdź pisownię albo podaj współrzędne ręcznie.";
+      } else {
+        statusLine.textContent = result.items.length === 1
+          ? `Znaleziono 1 wynik. Potwierdź go, aby ustawić punkt ${name}.`
+          : `Znaleziono ${result.items.length} wyników. Wybierz właściwy, aby ustawić punkt ${name}.`;
+        for (const candidate of result.items) {
+          const item = document.createElement("li");
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = candidate.label;
+          button.addEventListener("click", () => choose(candidate));
+          item.append(button);
+          results.append(item);
+        }
+      }
+    } catch {
+      // Aborted by a newer search.
+    }
   }
+
+  byId<HTMLFormElement>(`${prefix}-search`).addEventListener("submit", (event) => {
+    event.preventDefault();
+    clearTimeout(timer);
+    void search();
+  });
+  query.addEventListener("input", () => {
+    clearTimeout(timer);
+    request?.abort();
+    results.replaceChildren();
+    statusLine.textContent = "";
+    timer = setTimeout(() => void search(), 500);
+  });
 }
+
+setupSearch("from", "A");
+setupSearch("to", "B");
 
 map.on("click", (event) => {
   const prefix = validPoint(point("from")) && !validPoint(point("to")) ? "to" : "from";
@@ -197,19 +218,6 @@ byId<HTMLButtonElement>("clear").addEventListener("click", () => {
   for (const id of ["from-lat", "from-lon", "to-lat", "to-lon"]) input(id).value = "";
   updateMarkers();
   status.textContent = "Wybierz punkt A.";
-});
-
-byId<HTMLFormElement>("address-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  clearTimeout(addressTimer);
-  void searchHome();
-});
-addressQuery.addEventListener("input", () => {
-  clearTimeout(addressTimer);
-  addressRequest?.abort();
-  addressResults.replaceChildren();
-  addressStatus.textContent = "";
-  addressTimer = setTimeout(() => void searchHome(), 500);
 });
 
 byId<HTMLFormElement>("route-form").addEventListener("submit", async (event) => {

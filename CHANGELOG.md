@@ -14,8 +14,9 @@ All notable changes to this project are documented here, following
 
 ### Added
 
-- Address search for the home point in the frontend (issue #24): a debounced
-  query to the local geocoder through a log-free same-origin `/geocode/` proxy,
+- Address and place (POI) search for both point A and point B in the frontend
+  (issue #24): each has its own debounced query to the local geocoder
+  through a log-free same-origin `/geocode/` proxy,
   with visible empty/error/unavailable states and a disclosure; manual
   coordinates still work.
 

@@ -231,7 +231,7 @@ const place = (name: string, lon: number, lat: number) => ({
   type: "Feature", geometry: { type: "Point", coordinates: [lon, lat] }, properties: { name, city: "Warszawa" },
 });
 
-test("address search sets the home point from a chosen mocked result", async ({ page }) => {
+test("address search sets point A from a chosen mocked result", async ({ page }) => {
   const queries: string[] = [];
   await page.route("**/geocode/**", (route) => {
     queries.push(new URL(route.request().url()).searchParams.get("q") ?? "");
@@ -242,16 +242,16 @@ test("address search sets the home point from a chosen mocked result", async ({ 
   });
   await page.goto("/");
   await expect(page.getByText("wysyłany do lokalnego geokodera")).toBeVisible();
-  await page.locator("#address-query").fill("Prosta 1");
-  await expect(page.locator("#address-results button")).toHaveCount(2);
+  await page.locator("#from-query").fill("Prosta 1");
+  await expect(page.locator("#from-results button")).toHaveCount(2);
   expect(queries).toEqual(["Prosta 1"]);
-  await expect(page.locator("#address-status")).toContainText("2 wyników");
+  await expect(page.locator("#from-status")).toContainText("2 wyników");
   expect(await page.evaluate(() => (window as unknown as { pwned?: number }).pwned)).toBeUndefined();
-  await expect(page.locator("#address-results img")).toHaveCount(0);
-  await page.locator("#address-results button").nth(1).click();
+  await expect(page.locator("#from-results img")).toHaveCount(0);
+  await page.locator("#from-results button").nth(1).click();
   await expect(page.locator("#from-lat")).toHaveValue("52.300000");
   await expect(page.locator("#from-lon")).toHaveValue("21.100000");
-  await expect(page.locator("#address-status")).toContainText("Drugi wynik");
+  await expect(page.locator("#from-status")).toContainText("Drugi wynik");
   await page.locator("#from-lat").fill("52.23");
   await expect(page.locator("#from-lat")).toHaveValue("52.23");
 });
@@ -260,14 +260,35 @@ test("address search reports empty, error and unavailable results", async ({ pag
   let reply: { status: number; json?: unknown } = { status: 200, json: photon([]) };
   await page.route("**/geocode/**", (route) => route.fulfill(reply));
   await page.goto("/");
-  const query = page.locator("#address-query");
+  const query = page.locator("#from-query");
   await query.fill("nic");
-  await expect(page.locator("#address-status")).toContainText("Nie znaleziono");
+  await expect(page.locator("#from-status")).toContainText("Nie znaleziono");
   reply = { status: 400 };
   await query.fill("zły");
-  await expect(page.locator("#address-status")).toContainText("Nie udało się");
+  await expect(page.locator("#from-status")).toContainText("Nie udało się");
   reply = { status: 502 };
   await query.fill("brak usługi");
-  await expect(page.locator("#address-status")).toContainText("niedostępne");
-  await expect(page.locator("#address-results button")).toHaveCount(0);
+  await expect(page.locator("#from-status")).toContainText("niedostępne");
+  await expect(page.locator("#from-results button")).toHaveCount(0);
+});
+
+test("point B accepts a named place and keeps point A", async ({ page }) => {
+  const queries: string[] = [];
+  await page.route("**/geocode/**", (route) => {
+    queries.push(new URL(route.request().url()).searchParams.get("q") ?? "");
+    return route.fulfill({ json: photon([place("I Liceum", 20.9, 52.1)]) });
+  });
+  await page.goto("/");
+  await page.locator("#from-lat").fill("52.2");
+  await page.locator("#from-lon").fill("21.0");
+  await page.locator("#to-query").fill("I Liceum");
+  await expect(page.locator("#to-results button")).toHaveCount(1);
+  expect(queries).toEqual(["I Liceum"]);
+  await expect(page.locator("#to-status")).toContainText("punkt B");
+  await page.locator("#to-results button").click();
+  await expect(page.locator("#to-lat")).toHaveValue("52.100000");
+  await expect(page.locator("#to-lon")).toHaveValue("20.900000");
+  await expect(page.locator("#from-lat")).toHaveValue("52.2");
+  await expect(page.locator("#to-status")).toContainText("I Liceum");
+  await expect(page.getByRole("status")).toContainText("Wyznacz trasę");
 });
