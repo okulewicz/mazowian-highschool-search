@@ -36,7 +36,10 @@ CYCLE = re.compile(r"\b(\d{4}/\d{4})\b")
 
 
 class OmikronArea:
-    def __init__(self, key, name, page_url, source_kind=SOURCE_KIND):
+    def __init__(self, key, name, page_url, source_kind=SOURCE_KIND, extra_columns=None):
+        # extra_columns: optional integer columns of this area, {field: header aliases};
+        # 0 is a valid value there (for example no free seats left), empty is None.
+        self.extra_columns = dict(extra_columns or {})
         if source_kind != SOURCE_KIND:
             raise ValueError("only official public sources are allowed")
         parts = urlsplit(page_url)
@@ -49,6 +52,9 @@ class OmikronArea:
 AREAS = {a.key: a for a in (
     OmikronArea("powiat-piaseczynski", "powiat piaseczyński", "https://powiatpiaseczynski.e-omikron.pl"),
         OmikronArea("powiat-legionowski", "powiat legionowski", "https://rekrutacje-powiatlegionowski.pzo.edu.pl"),
+    # Issue #68: the offer is partial and lists free seats of the supplementary round 2026.
+    OmikronArea("powiat-pruszkowski", "powiat pruszkowski", "https://powiatpruszkowski.e-omikron.pl",
+                extra_columns={"free_seats": ("wolne miejsca",)}),
 )}
 
 
@@ -62,22 +68,32 @@ def is_allowed_url(area, url):
         return False
 
 
-def map_header(header):
+def map_header(header, extra_columns=None):
     """Return {canonical field: column index}; ValueError unless the header matches."""
     texts = [(clean(c) or "").lower() for c in header]
+    extra = dict(extra_columns or {})
     mapping = {}
-    for field, aliases in COLUMNS.items():
+    for field, aliases in list(COLUMNS.items()) + list(extra.items()):
         found = [i for i, t in enumerate(texts) if t in aliases]
         if len(found) > 1:
             raise ValueError("ambiguous header column: %s" % field)
         if found:
             mapping[field] = found[0]
-        elif field not in OPTIONAL:
+        elif field not in OPTIONAL and field not in extra:
             raise ValueError("missing header column: %s" % field)
-    known = sum(COLUMNS.values(), ())
+    known = sum(COLUMNS.values(), ()) + sum(extra.values(), ())
     if any(t not in known for t in texts):
         raise ValueError("unexpected header column")
     return mapping
+
+
+def parse_extra_count(raw):
+    """Non-negative integer from an area-specific column, or None when invalid."""
+    try:
+        number = float(str(raw).strip().replace(",", "."))
+    except ValueError:
+        return None
+    return int(number) if number >= 0 and number.is_integer() else None
 
 
 def parse_rows(area, rows, school_year=None):
@@ -85,7 +101,7 @@ def parse_rows(area, rows, school_year=None):
     rows = [tuple(r) for r in rows]
     if not rows:
         raise ValueError("header row not found")
-    mapping = map_header(rows[0])
+    mapping = map_header(rows[0], area.extra_columns)
     width = len(rows[0])
     records, unparsed = [], []
     for index, row in enumerate(rows[1:], start=2):
@@ -109,11 +125,21 @@ def parse_rows(area, rows, school_year=None):
             seats = parse_count(number) if number is not None and number.is_integer() else None
             if seats is None:
                 reason = "invalid number of seats"
+        extras = {}
+        for field in area.extra_columns:
+            if reason is None and field in mapping and clean(row[mapping[field]]) is not None:
+                value = parse_extra_count(row[mapping[field]])
+                if value is None:
+                    reason = "invalid %s" % field.replace("_", " ")
+                extras[field] = value
+            else:
+                extras[field] = None
         if reason:
             unparsed.append({"row": index, "reason": reason, "cells": [clean(c) for c in row]})
             continue
         profile = mapping.get("profession_or_profile_raw")
         records.append({
+            **extras,
             "school_name": name,
             "class_label_raw": label,
             "profession_or_profile_raw": clean(row[profile]) if profile is not None else None,
@@ -174,7 +200,7 @@ def parse_html(area, html):
     for table in page.tables:
         if table:
             try:
-                map_header(table[0])
+                map_header(table[0], area.extra_columns)
             except ValueError:
                 continue
             matches.append(table)
