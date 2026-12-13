@@ -206,6 +206,9 @@ byId<HTMLFormElement>("address-form").addEventListener("submit", (event) => {
 });
 addressQuery.addEventListener("input", () => {
   clearTimeout(addressTimer);
+  addressRequest?.abort();
+  addressResults.replaceChildren();
+  addressStatus.textContent = "";
   addressTimer = setTimeout(() => void searchHome(), 500);
 });
 
