@@ -49,6 +49,9 @@ All notable changes to this project are documented here, following
   rule recorded: only official public sources (`source_kind`), no secondary or
   commercial ones. Synthetic offline tests only.
 - Area powiat miński (issue #59): config entry `minski` for the shared VULCAN Nabor adapter (`official_public`, portal of the starostwo), synthetic partial-offer tests; connector still needs `--terms-confirmed`.
+- Area powiat otwocki (issue #63): config entry `otwocki` on the shared VULCAN Nabor
+  adapter (`otwock.edu.com.pl`, official public source assumed), synthetic fixture and tests;
+  missing seats/subjects/thresholds are `null`, terms gate unchanged.
 - Parser for the Warsaw admission plan 2026/2027 XLSX (`school-details`): school
   type, street, class type, profession or bilingual language, number of classes
   and seats; unrecognised rows stay unparsed. Includes a manual Playwright

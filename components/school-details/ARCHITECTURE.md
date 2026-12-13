@@ -129,6 +129,7 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   turn out to use the same portal). An area is one entry in `AREAS` in
   `vulcan_nabor.py` (`area_name`, `base_url`, `source_kind`, `issue`); adding an
   area changes no code. Configured areas: `warszawski-zachodni` (#85) and `minski` (#59).
+  area changes no code. Configured now: `warszawski-zachodni` (#85), `otwocki` (#63).
 - **Source rule (owner decision, 13 Dec 2026): only official public sources are
   published**, that is websites of schools and of the organs running them (and
   admission portals they operate). Secondary or commercial sources (rankings,
@@ -174,6 +175,18 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   WTP/local-line (L) coverage of this powiat cannot be checked offline: the
   repository transport docs name no stops or lines for it, so no school is marked
   as WTP-only.
+- Area `otwocki` (#63, powiat otwocki, 6 schools): config entry only, base URL
+  `https://otwock.edu.com.pl/` (VULCAN Nabor portal named in the recognition note),
+  `source_kind: official_public` (assumed: that the portal is run by the organ is
+  **unverified**, confirm before publishing). 2026/27 offer is partial and
+  historical thresholds are unknown: both stay `null` (never 0); no threshold
+  fields are produced, so 'zakwalifikowanych' vs 'przyjetych' cannot be mixed.
+  Layout is the shared assumed one; a different real layout raises an error.
+  Terms of reuse unconfirmed: connector needs `--terms-confirmed`.
+  WTP/L (Warsaw transport) service of the area's schools is not checkable
+  offline: repo transport docs contain no per-school or per-line data.
+- Tests: `test_vulcan_nabor.py` (synthetic inline page) and
+  `test_vulcan_otwocki.py` (synthetic `fixtures/vulcan_otwocki_synthetic.html`).
 
 ## Source adapter: Asseco Omikron (shared, issue #50 first)
 

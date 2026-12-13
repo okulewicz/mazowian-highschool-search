@@ -49,6 +49,12 @@ AREAS = {
         "source_status": "unresolved",
         "issue": 89,
     },
+    "otwocki": {
+        "area_name": "powiat otwocki",
+        "base_url": "https://otwock.edu.com.pl/",
+        "source_kind": SOURCE_KIND,
+        "issue": 63,
+    },
 }
 
 EXPECTED_HEADER = ("szkola", "oddzial", "przedmioty rozszerzone", "liczba miejsc")
