@@ -96,6 +96,32 @@ class MainTest(unittest.TestCase):
         self.assertEqual(data["records"][0]["retrieved_at"], "2026-12-13T10:00:00Z")
 
 
+class GrodziskiAreaTest(unittest.TestCase):
+    def test_config_is_official_portal(self):
+        area = vn.get_area("grodziski")
+        self.assertEqual(area["source_kind"], "official_public")
+        self.assertEqual(area["issue"], 52)
+        self.assertEqual(vn.urlsplit(area["base_url"]).hostname, "powiatgrodziski.edu.com.pl")
+
+    def test_synthetic_offer_parses_with_nulls(self):
+        records, unparsed, meta = vn.parse_offer_html(page(
+            ("Liceum Testowe w Grodzisku", "1A", "mat, ang", "32"),
+            ("Technikum Testowe", "1B", "", "-"),
+            ("Technikum Testowe", "1C", "inf", "dużo"),
+        ), "grodziski")
+        self.assertEqual([r["seats"] for r in records], [32, None])
+        self.assertIsNone(records[1]["extended_subjects"])
+        self.assertEqual(records[0]["source_kind"], "official_public")
+        self.assertEqual([u["row"] for u in unparsed], [3])
+        self.assertEqual(meta["area"], "grodziski")
+        self.assertIn("scan", meta["note"])
+
+    def test_scan_only_page_raises(self):
+        html = "<h1>Oferta 2026/2027</h1><p>Plan naboru: <a href=\"plan.pdf\">skan</a></p><img src=\"plan.png\">"
+        with self.assertRaises(ValueError):
+            vn.parse_offer_html(html, "grodziski")
+
+
 class AreaConfigTest(unittest.TestCase):
     def test_every_area_is_official_https(self):
         self.assertIn("warszawski-zachodni", vn.AREAS)

@@ -194,9 +194,7 @@ legend are skipped; any other non-empty row goes to `unparsed`.
 - One adapter for many areas (issues #53, #56, #58-#67, #72 and others that
   turn out to use the same portal). An area is one entry in `AREAS` in
   `vulcan_nabor.py` (`area_name`, `base_url`, `source_kind`, `issue`); adding an
-  area changes no code. Configured areas: `warszawski-zachodni` (#85) and `minski` (#59).
-  area changes no code. Configured now: `warszawski-zachodni` (#85), `otwocki` (#63).
-  area changes no code. Configured areas: `warszawski-zachodni` (#85), `minski` (#59) and
+  area changes no code. Configured areas: see `AREAS` in `vulcan_nabor.py` (`warszawski-zachodni` #85, `minski` #59, `otwocki` #63, `grodziski` #52, `wolominski`).
   `nowodworski` (#60, `https://mazowsze.edu.com.pl/`).
 - **Source rule (owner decision, 13 Dec 2026): only official public sources are
   published**, that is websites of schools and of the organs running them (and
@@ -229,6 +227,11 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   the whole powiat. Output carries `schema_version` and, on every record,
   `source_url` and `retrieved_at` (nullable, from the sidecar).
 - Area powiat miński (#59): config `minski`, `https://minskmazowiecki.edu.com.pl/`, `official_public`. The 2026/27 offer there is reported as partial, so classes without seats or subjects stay `null` (never 0), with the raw text kept. No thresholds are parsed; if added, 'zakwalifikowani' and 'przyjeci' must be separate fields. Terms (BIP: source and time must be given) and the real layout are unverified. The area lies in the WTP catchment, but the repository has no school-level transport data, so which schools are served only by WTP/L lines cannot be checked offline.
+- Area `grodziski` (#52): `powiatgrodziski.edu.com.pl`, `official_public`, 5 schools.
+  The 2026/27 plan is a scan, so there is no table to parse: the parser raises
+  `ValueError` (no guessing) until OCR or manual entry; thresholds are `null`
+  (qualified vs admitted always labelled separately when they appear). WTP/L
+  service per school cannot be checked offline from repo transport docs.
 - Tests (`test_vulcan_nabor.py`) use a synthetic inline page only.
 - Area `wolominski` (#89, powiat wolominski): recognition found no official source
   (system and organ unknown; search engines gave 403/CAPTCHA, not bypassed), so the

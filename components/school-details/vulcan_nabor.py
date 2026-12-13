@@ -39,6 +39,13 @@ AREAS = {
         "source_kind": SOURCE_KIND,
         "issue": 59,
     },
+    "grodziski": {
+        "area_name": "powiat grodziski",
+        "base_url": "https://powiatgrodziski.edu.com.pl/",
+        "source_kind": SOURCE_KIND,
+        "issue": 52,
+        "note": "2026/27 plan published as a scan: needs OCR or manual entry; a page without the offer table raises ValueError",
+    },
     # Issue #89: the organ running the schools and the admission system are still
     # unknown (recognition 13 Dec 2026), so there is no URL to read yet. The entry
     # stays "unresolved": it parses offline fixtures but cannot be fetched.
@@ -236,6 +243,7 @@ def parse_offer_html(html, area_key):
         "area_name": area["area_name"],
         "source_kind": area["source_kind"],
         "coverage": "single_page",
+        "note": area.get("note"),
     }
 
 
