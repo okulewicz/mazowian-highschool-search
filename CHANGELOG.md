@@ -21,7 +21,7 @@ All notable changes to this project are documented here, following
   commercial ones. Synthetic offline tests only.
 - Area powiat otwocki (issue #63): config entry `otwocki` on the shared VULCAN Nabor
   adapter (`otwock.edu.com.pl`, `organ_portal` assumed), synthetic fixture and tests;
-  missing seats/subjects/thresholds are `null`, terms gate unchanged.
+  missing seats/subjects are `null`; thresholds are not produced (omitted, not null); terms gate unchanged; portal ownership unverified, so do not publish until confirmed.
 - Parser for the Warsaw admission plan 2026/2027 XLSX (`school-details`): school
   type, street, class type, profession or bilingual language, number of classes
   and seats; unrecognised rows stay unparsed. Includes a manual Playwright
