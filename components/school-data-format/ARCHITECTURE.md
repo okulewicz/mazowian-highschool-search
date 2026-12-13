@@ -155,6 +155,7 @@ Details and links are in issue #34. A source marked "opened" was read in full;
 | Nabor PCSS (`nabor.pcss.pl/plonsk`, `/zyrardow`; powiaty plonski and zyrardowski, issues #54, #55) | school, class label, school type, extended subjects, languages, seats (assumed layout) | thresholds, address, RSPO id | Adapter `school-details/pcss_nabor.py` on synthetic fixtures only; live layout not checked, terms unconfirmed (downloader needs `--terms-confirmed`) |
 | eNabor / ZETO (`powiatradomski.e-nabor.pl`; powiat radomski ziemski, issue #57) | school, class label, scored subjects, seats (assumed layout; offer partly public) | thresholds, address, RSPO id | Adapter `school-details/enabor_offer.py` on synthetic fixtures only; live layout not checked, terms unconfirmed (downloader needs `--terms-confirmed`) |
 | gmina Piaseczno | primary schools only | nothing for secondary schools | Snippets only |
+| VULCAN Nabor style area pages (shared adapter; first config: powiat warszawski zachodni, #85) | school name, class label, extended subjects, seats, admission cycle (assumed table layout) | thresholds, street, RSPO id | Adapter and synthetic tests only (`school-details/vulcan_nabor.py`); layout not yet checked on a real page; #85 names own school portals, not VULCAN; terms of reuse not confirmed (connector disabled without `--terms-confirmed`) |
 | CKE (matura, EWD) | per-school EWD (publisher to be verified), result reports as PDF/HTML | per-school machine-readable format not confirmed | Snippets only; publisher, format and terms not verified |
 | Asseco Omikron areas (offer tables rendered by JS; powiat piaseczynski first, issue #50) | school name, class label, profession or profile, seats | street, thresholds (XLS of qualified points returned 403, not bypassed), RSPO id | Adapter `school-details/omikron_offer.py` on synthetic fixtures only; real layout and reuse terms not verified; `source_kind` `official_public` |
 | Asseco Omikron area: powiat legionowski (issue #51; 7 schools, offer 2026/27 partial; same adapter, config `powiat-legionowski`) | school name, class label, profession or profile, seats (empty = `null`) | thresholds (only secondary sources exist, not used), street, RSPO id | Synthetic fixture only (`test_omikron_legionowski.py`); real layout and reuse terms not verified; `source_kind` `official_public` |
@@ -167,7 +168,13 @@ published files).
 
 Consequences for the contract:
 
-- Outside Warsaw every source needs its own adapter. All adapters fill the same
+- **Official sources only (owner, 13 Dec 2026):** published data comes only from
+  official public sources, namely school websites and websites of the organs
+  running the schools (and their admission portals). Secondary or commercial
+  sources are not ingested. Adapters record this as `source_kind: "official_public"`
+  on the record and in metadata.
+- Outside Warsaw every source needs its own adapter, except systems shared by
+  several areas (VULCAN Nabor style pages), which use one adapter configured per area. All adapters fill the same
   fields and mark what they could not fill as `null` with `parse_status`.
 - The Warsaw files do not share a key with RSPO, so the first join is name and
   district, with address from the plan file once that file is parsed.
