@@ -35,6 +35,17 @@ records. It must not create a separate school identity scheme or scrape rankings
   events when stated; distinguish past cycles from upcoming ones. Conflicting
   sources require visible uncertainty, not silent selection of a guessed date.
 
+## Published classes (owner decisions, issue #41)
+
+- `classes.json` is a static JSON list (no database), one record per class per
+  school year, so earlier rounds and threshold trends are kept.
+- The Warsaw parser is to write `classes.json` directly. Its `school_id` comes
+  from the shared id function of `school-discovery` (see its brief): derived
+  from district and name once, then frozen in `schools.json`, with aliases for
+  renames. The adapter does not implement its own id scheme.
+- Field list and technikum/liceum/dwujezyczny columns: see issue #41. Not yet
+  implemented.
+
 ## Source adapter: Warsaw admission points (issue #34)
 
 - Source: the city's "Minimalna liczba punktow" PDF (per class: district, school,
