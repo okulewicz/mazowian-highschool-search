@@ -18,6 +18,10 @@ All notable changes to this project are documented here, following
   bicycle routes, empty no-route results, and clear errors for unsupported modes
   and out-of-range coordinates; the health command has a missing-graph test; the
   candidate importer prints a warning (not a failure) for stale realtime feeds.
+- Repeatable offline OTP 2.10 experiment (issue #4) showing reuse of
+  `streetGraph.obj` for unchanged OSM, GTFS-only rebuilds, and invalidation
+  after OSM or street-configuration changes, plus visibility-cache evidence;
+  documented in the routing brief. The production build does not use it yet.
 
 - Address and place (POI) search for both point A and point B in the frontend
   (issue #24): each has its own debounced query to the local geocoder

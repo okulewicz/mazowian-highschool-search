@@ -29,6 +29,8 @@ try {
         docker run @common $UpdateImage /tests/fixture.py
         if ($LASTEXITCODE -ne 0) { throw "Cannot create synthetic fixture" }
         docker run @common $UpdateImage /tests/run.py
+        if ($LASTEXITCODE -ne 0) { throw "Integration test failed" }
+        docker run @common $UpdateImage /tests/otp_reuse.py
     }
     if ($LASTEXITCODE -ne 0) { throw "Integration test failed" }
 } finally {
