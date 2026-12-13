@@ -149,7 +149,28 @@ To opt into weekly updates with the WKD configuration:
 docker compose -f docker-compose.yml -f docker-compose.wkd.yml --profile scheduled up -d --no-deps scheduler
 ```
 
+## Self-hosted address search (geocoder)
+
+The `geocoder` service (Photon 1.3.0) is reachable only on the compose network
+(`geocoder:2322`, no published port) and logs no queries. It needs a Mazovia
+index built from the snapshot already downloaded by the update job
+(`transport/current` in the data volume); Nominatim runs only inside the
+build job. Details and measured resource use:
+[geocoder brief](components/geocoder/ARCHITECTURE.md).
+
+```sh
+docker compose --profile jobs build geocoder geocoder-index
+docker compose --profile jobs run --rm geocoder-index
+docker compose up -d geocoder
+```
+
+Rebuild after each update job with the same `run` command, then
+`docker compose restart geocoder` to serve the new index.
+
 ## Tests and cached snapshots
+
+Geocoder unit tests (synthetic fixtures, no regional data):
+`python3 -m unittest discover -s components/geocoder -p 'test_*.py'`.
 
 Build the images as above. On Windows run
 `.\tests\integration\run.ps1`; on Linux run `bash tests/integration/run.sh`.

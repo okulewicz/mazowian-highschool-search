@@ -27,6 +27,33 @@ services:
       - transport-data:/data:ro
     restart: unless-stopped
 
+  geocoder:
+    image: mazowian-highschool-geocoder:local
+    build:
+      context: .
+      dockerfile: components/geocoder/Dockerfile
+      target: serve
+    expose:
+      - "2322"
+    volumes:
+      - transport-data:/data:ro
+      - geocoder-work:/work
+    mem_limit: 3g
+    restart: unless-stopped
+
+  geocoder-index:
+    build:
+      context: .
+      dockerfile: components/geocoder/Dockerfile
+      target: index-job
+    environment:
+      DATA_VOLUME: mazowian-highschool-data
+      GEOCODER_IMAGE: mazowian-highschool-geocoder:local
+    volumes:
+      - transport-data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    profiles: ["jobs"]
+
   update:
     build:
       context: .
@@ -65,6 +92,7 @@ services:
 volumes:
   transport-data:
     name: mazowian-highschool-data
+  geocoder-work:
 
 networks:
   default:

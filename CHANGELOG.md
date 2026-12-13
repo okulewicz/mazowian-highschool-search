@@ -16,6 +16,12 @@ All notable changes to this project are documented here, following
 
 - Documented the self-hosted Photon `geocoder` component (issue #24) as the
   seventh component, with a Mazovia-only index, following the owner's decision.
+- Self-hosted Photon 1.3.0 `geocoder` service (compose network only, no query
+  logging) and an index build job that imports the tiles' Geofabrik snapshot
+  through a build-time Nominatim 5.3.3 into a versioned, checksummed,
+  manifest-described index with atomic swap and last-known-good retention;
+  offline unit tests (issue #24, part 1; proxy route and frontend
+  search still pending).
 
 - Documented the 13 Dec 2026 provider feed status (expired WKD calendar, PKP PLK
   notification requirement).
