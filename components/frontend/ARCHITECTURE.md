@@ -29,6 +29,15 @@ No project backend, accounts, or server-side project storage.
   PMTiles-capable vector-tile renderer and a frontend-owned style. The local
   deployment serves tiles through the frontend; never fall back to bulk
   requests to the public OSM tile service.
+- The `poi` layer holds OSM points only: `class` is `school` (`amenity=school`,
+  from z11) or `stop` (`highway=bus_stop`, `railway=tram_stop|halt|station`,
+  from z13) with an optional `name`; areas become centroids. The style draws
+  schools as large red and stops as small blue circles, with name labels from
+  z13 (schools) and z15 (stops), and a legend marks both as OSM. These are map
+  features, not the school catalog: catalog schools (stable `school_id`) must
+  use a separate frontend layer with a visibly different marker. Stops are
+  OSM, not GTFS stop IDs. Tiles generated before this layer existed lack it
+  and simply show no markers until the update job regenerates them.
 - The frontend-owned `src/map-style.ts` can be changed independently of the
   tile generator; its source layers and properties must match the existing
   tile schema. MapLibre 5.24 generates glyphs locally when the style omits a

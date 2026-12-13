@@ -24,6 +24,10 @@
       "minzoom": 8,
       "maxzoom": 14
     },
+    "poi": {
+      "minzoom": 11,
+      "maxzoom": 14
+    },
     "building": {
       "minzoom": 13,
       "maxzoom": 14
