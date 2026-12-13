@@ -39,6 +39,16 @@ AREAS = {
         "source_kind": SOURCE_KIND,
         "issue": 59,
     },
+    # Issue #89: the organ running the schools and the admission system are still
+    # unknown (recognition 13 Dec 2026), so there is no URL to read yet. The entry
+    # stays "unresolved": it parses offline fixtures but cannot be fetched.
+    "wolominski": {
+        "area_name": "powiat wolominski",
+        "base_url": None,
+        "source_kind": None,
+        "source_status": "unresolved",
+        "issue": 89,
+    },
 }
 
 EXPECTED_HEADER = ("szkola", "oddzial", "przedmioty rozszerzone", "liczba miejsc")
@@ -50,13 +60,18 @@ SCHEMA_VERSION = 1
 
 def validate_area(key, area):
     """Raise ValueError unless the area entry is complete, https and an official source."""
+    if not area.get("area_name"):
+        raise ValueError("area %s: missing area_name" % key)
+    if area.get("source_status") == "unresolved":
+        # No source chosen yet: nothing may be fetched and no kind is claimed.
+        if area.get("base_url") is not None or area.get("source_kind") is not None:
+            raise ValueError("area %s: an unresolved area has no base_url or source_kind" % key)
+        return
     if area.get("source_kind") != SOURCE_KIND:
         raise ValueError("area %s: only official public sources are allowed" % key)
     parts = urlsplit(area.get("base_url") or "")
     if parts.scheme != "https" or not parts.hostname:
         raise ValueError("area %s: base_url must be an https URL" % key)
-    if not area.get("area_name"):
-        raise ValueError("area %s: missing area_name" % key)
 
 
 def get_area(key):
@@ -237,7 +252,8 @@ def main(argv):
     with open(argv[2], encoding="utf-8") as f:
         records, unparsed, metadata = parse_offer_html(f.read(), argv[1])
     metadata["source_file"] = os.path.basename(argv[2])
-    metadata["source_url"], metadata["retrieved_at"] = read_sidecar(argv[2], urlsplit(area["base_url"]).hostname)
+    host = urlsplit(area["base_url"]).hostname if area["base_url"] else None
+    metadata["source_url"], metadata["retrieved_at"] = read_sidecar(argv[2], host)
     for record in records:
         record["source_url"], record["retrieved_at"] = metadata["source_url"], metadata["retrieved_at"]
     with open(argv[3], "w", encoding="utf-8") as out:

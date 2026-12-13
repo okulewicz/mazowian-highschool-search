@@ -112,6 +112,33 @@ class AreaConfigTest(unittest.TestCase):
             vn.validate_area("x", dict(good, base_url="http://x.example.pl/"))
 
 
+class WolominskiAreaTest(unittest.TestCase):
+    def test_unresolved_area_parses_fixture_but_claims_no_source(self):
+        records, unparsed, meta = vn.parse_offer_html(page(
+            ("I Liceum Ogolnoksztalcace Wolomin", "1A", "mat, ang", "32"),
+            ("Szkola Branzowa Radzymin", "1B", "", "0"),
+            ("Technikum Radzymin", "1T", "mat", "ok. 30"),
+        ), "wolominski")
+        self.assertEqual([u["row"] for u in unparsed], [3])
+        self.assertEqual([r["seats"] for r in records], [32, None])
+        self.assertEqual(records[1]["seats_raw"], "0")
+        for r in records:
+            self.assertEqual(r["area"], "wolominski")
+            self.assertIsNone(r["source_kind"])
+            self.assertIsNone(r["school_id"])
+        self.assertIsNone(meta["source_kind"])
+
+    def test_unresolved_area_cannot_be_fetched_or_carry_a_source(self):
+        vn.validate_area("wolominski", vn.AREAS["wolominski"])
+        with self.assertRaises(SystemExit):
+            fetch.parse_args(["f", "--terms-confirmed", "wolominski", "o.html"])
+        bad = dict(vn.AREAS["wolominski"], base_url="https://x.example.pl/")
+        with self.assertRaises(ValueError):
+            vn.validate_area("wolominski", bad)
+        with self.assertRaises(ValueError):
+            vn.validate_area("wolominski", dict(vn.AREAS["wolominski"], source_kind="commercial"))
+
+
 class SidecarTest(unittest.TestCase):
     def test_sidecar_requires_https_and_area_host(self):
         with tempfile.TemporaryDirectory() as d:
