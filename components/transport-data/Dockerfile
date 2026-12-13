@@ -11,5 +11,6 @@ COPY components/transport-data/sources.json /app/sources.json
 COPY components/transport-data/update.py /app/update.py
 COPY components/transport-data/tiles /app/tiles
 COPY components/routing/build_graph.py /app/routing/build_graph.py
+COPY components/routing/health.py /app/routing/health.py
 
 ENTRYPOINT ["python", "/app/update.py"]

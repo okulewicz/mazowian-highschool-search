@@ -28,6 +28,10 @@ All notable changes to this project are documented here, following
 - Optional local WKD+WTP configuration requiring the complete feed attribution.
 - Optional Polish Trains configuration including Koleje Mazowieckie, requiring
   the feed's complete attribution.
+- Graph health check (`routing.health`) distinguishing missing, stale and
+  invalid active graphs, and synthetic OTP fixture checks for unsupported
+  modes, no-route results, Europe/Warsaw time offsets, coordinate-free OTP logs
+  and an unavailable graph.
 - Agent skills for task triage, branch-per-concern, parallel subagents, and
   renewing GitHub access in Remote sessions.
 - Skills for Copilot Lite review follow-up and matching Git/Docker release tags.

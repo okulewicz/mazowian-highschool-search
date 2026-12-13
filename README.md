@@ -39,6 +39,13 @@ docker compose -f docker-compose.yml -f docker-compose.wkd.yml --profile jobs ru
 docker compose -f docker-compose.yml -f docker-compose.wkd.yml up -d otp frontend
 ```
 
+Check the active graph (`ok`, `missing`, `stale` or `invalid`; the staleness
+limit is an open owner decision, so pass it explicitly):
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.wkd.yml --profile jobs run --rm --entrypoint python update -m routing.health --max-age-days 7
+```
+
 For the owner's local WKD+WTP configuration, use `docker-compose.wtp.yml` in
 place of `docker-compose.wkd.yml` in the update and scheduler commands.
 The WTP feed's complete `attributions.txt` is required and displayed;
