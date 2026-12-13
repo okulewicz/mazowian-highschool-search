@@ -188,6 +188,37 @@ legend are skipped; any other non-empty row goes to `unparsed`.
 - No `school_id`: assigned later by `school-discovery` (join by name and powiat).
 - Tests (`test_pcss_nabor.py`) use small synthetic HTML only.
 
+## Source adapter: eNabor / ZETO (issue #57)
+
+- Adapter for the eNabor portal of powiat radomski (ziemski), `powiatradomski.e-nabor.pl`
+  (config entry in `AREAS` of `enabor_offer.py`; the offer is only partly public, so
+  gaps are expected).
+- **Owner rule (13 Dec 2026): only official public sources** (school websites and
+  the organ prowadzacy's own portals); secondary and commercial sources are not
+  ingested. Every area carries `source_kind: "official_public"`, copied to the
+  metadata and to each record; the parser raises for any other value.
+- `enabor_offer.py AREA INPUT.html OUTPUT.json` is pure (standard library only, no
+  network). It expects one table with the header `Szkola, Oddzial, Przedmioty
+  punktowane, Liczba miejsc`. **That layout is an assumption: the live portal was
+  not fetched (terms of reuse unconfirmed), so it must be checked on the first
+  manual run.** A different layout, nested tables or a script-rendered shell raise
+  `ValueError`; non-conforming rows (non-numeric or zero seats, missing school name
+  or class label, wrong cell count) go to `unparsed` with a reason. Empty cells are
+  `null`, never `0`. `school_type` is inferred from the name only when it names
+  exactly one type, otherwise `null`; `parse_status` is `partial` when type,
+  subjects or seats are unknown. `scored_subjects` keeps the listed subjects (raw
+  text in `scored_subjects_raw`).
+- `fetch_enabor_offer.py --terms-confirmed AREA OUTPUT.html` makes one plain GET
+  (https, same host also after redirects, size and time limits, no retries, no
+  login; a 403/CAPTCHA/error stops it, nothing is bypassed), refuses an output
+  path inside the repository, and writes `OUTPUT.html.meta.json`. Without the flag
+  it downloads nothing. Never part of CI.
+- Output: `{schema_version: 1, metadata, records, unparsed}`; each record carries
+  `source_url` and `retrieved_at` from the sidecar written by the downloader
+  (`null` when missing, or when the URL is not https on the area's host).
+- No `school_id`: assigned later by `school-discovery` (join by name and powiat).
+- Tests (`test_enabor_offer.py`) use small synthetic HTML only.
+
 ## Implementation round
 
 1. Agree on years, point interpretation, and fee comparison rules with owner.
