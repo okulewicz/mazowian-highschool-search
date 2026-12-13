@@ -24,7 +24,10 @@ MAX_GTFS_UNCOMPRESSED_BYTES = 2 * 1024 * 1024 * 1024
 MAX_OSM_BYTES = 2 * 1024 * 1024 * 1024
 TIMEOUT_SECONDS = 30
 DOWNLOAD_ATTEMPTS = 3
-ALLOWED_HOSTS = {"mkuran.pl", "download.geofabrik.de"}
+ALLOWED_HOSTS = {
+    "mkuran.pl", "download.geofabrik.de",
+    "mzdik.pl", "www.mzdik.pl", "ftp.mpk.siedlce.pl", "api.odt.org.pl",
+}
 REQUIRED_GTFS_FILES = {"agency.txt", "stops.txt", "routes.txt", "trips.txt", "stop_times.txt"}
 
 
@@ -49,6 +52,7 @@ def _download(url, destination, maximum):
     size = 0
     with opener.open(request, timeout=TIMEOUT_SECONDS) as response, destination.open("wb") as output:
         final_url = response.geturl()
+        last_modified = response.headers.get("Last-Modified")
         _validate_url(final_url)
         while chunk := response.read(1024 * 1024):
             size += len(chunk)
@@ -56,13 +60,16 @@ def _download(url, destination, maximum):
                 raise ValueError(f"Download exceeds {maximum} bytes")
             output.write(chunk)
             digest.update(chunk)
-    return {
+    result = {
         "source_url": url,
         "final_url": final_url,
         "retrieved_at": datetime.now(timezone.utc).isoformat(),
         "size_bytes": size,
         "sha256": digest.hexdigest(),
     }
+    if last_modified:
+        result["source_last_modified"] = last_modified
+    return result
 
 
 def _download_with_retry(url, destination, maximum):
@@ -196,6 +203,7 @@ def refresh(source_config, snapshot_root, downloader=_download_with_retry, publi
             gtfs_path = staging / f"{feed['id']}.gtfs.zip"
             metadata = downloader(feed["url"], gtfs_path, MAX_GTFS_BYTES)
             metadata.update({"id": feed["id"], "kind": "static-gtfs", "license": feed["license"], "attribution": feed["attribution"]})
+            metadata.update({key: feed[key] for key in ("terms_url", "approval_note") if feed.get(key)})
             metadata.update(_validate_gtfs(gtfs_path, feed))
             metadata.update(_record_validity(gtfs_path))
             if metadata["service_valid_to"] and metadata["service_valid_to"] < datetime.now(timezone.utc).date().isoformat():

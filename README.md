@@ -85,7 +85,14 @@ Docker Desktop / Docker Compose v2 are required. The update job downloads
 Geofabrik Mazowieckie and the configured static GTFS feeds, generates tiles
 and builds a graph. It needs substantial disk space and memory.
 
-The default configuration uses Mazowieckie OSM and CC0 WKD schedules only.
+The default configuration (`sources.json`) uses Mazowieckie OSM, CC0 WKD
+schedules and the official regional feeds of Radom (MZDiK), Siedlce (MPK) and
+Grodzisk Maz. (GPA); the owner approved them on 14 Dec 2026 with attribution
+shown in the app. Radom's regulamin requires disclosing the source, the last
+update and the processing of the data; Siedlce and GPA publish no terms, and
+their notices say so. The unofficial Żyrardów feed is not used. See the
+[transport-data brief](components/transport-data/ARCHITECTURE.md). The
+`docker-compose.wkd.yml` overlay keeps WKD only.
 Optional local configurations add WTP Warsaw and Polish Trains. The owner
 approved local use, not redistribution. Warsaw's
 detailed terms could not be retrieved (HTTP 403); PKP PLK and Koleje

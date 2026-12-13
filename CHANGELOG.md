@@ -27,6 +27,14 @@ All notable changes to this project are documented here, following
 - Area `wolominski` (issue #89) in the shared VULCAN Nabor adapter: an "unresolved"
   config entry (no official source found yet, so no URL and no `source_kind`); it
   parses synthetic fixtures and the connector refuses to fetch it. Synthetic tests only.
+- Regional GTFS feeds approved by the owner on 14 Dec 2026 (issues #104-#106,
+  #108): Radom (MZDiK), Siedlce (MPK) and Grodzisk Maz. (GPA, via ODT) in the
+  default `sources.json` and `sources-local-full.json`, with attribution,
+  `terms_url` and an approval note shown in the app and recorded in the
+  manifest, plus the server's `Last-Modified` as `source_last_modified`. The
+  Radom regulamin (image-only PDF, read by OCR) requires disclosing source, last
+  update and processing; Siedlce and GPA publish no terms. The unofficial
+  Żyrardów feed (#107) is not added. Offline tests use synthetic data only.
 - Data contract `components/school-data-format` (documentation only, issue #41):
   published school data as static JSON files (`schools.json`, `classes.json`, later
   `school_results.json`) with a shared envelope (`schema_version`, `records`),

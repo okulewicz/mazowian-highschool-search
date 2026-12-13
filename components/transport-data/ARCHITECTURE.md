@@ -2,16 +2,16 @@
 
 Status: local refresh, tile generation and scheduling implemented; regional
 operation and rollback remain unverified. External redistribution is approved
-only for OSM-derived tiles and data (ODbL share-alike accepted); GTFS provider
-terms are still unapproved for redistribution.
+only for OSM-derived tiles and data (ODbL share-alike accepted); WTP and Polish
+Trains terms are still unapproved for redistribution (regional feeds: see below).
 Read [the main architecture](../../ARCHITECTURE.md) first.
 
 The owner approved local use of WTP Warsaw, WKD, and Polish Trains GTFS from
 mkuran.pl, and requested weekly map-data updates. External redistribution of
 GTFS-derived data is not approved by that decision. Self-hosted map tiles are
 generated from the Geofabrik snapshot for the frontend.
-The default and `docker-compose.wkd.yml` configurations use only OSM and CC0
-WKD data. The separate `docker-compose.wtp.yml` adds WTP for local use at the
+The `docker-compose.wkd.yml` configuration uses only OSM and CC0
+WKD data; the default configuration also includes the regional feeds below. The separate `docker-compose.wtp.yml` adds WTP for local use at the
 owner's direction; the detailed ZTM terms were unavailable (HTTP 403). The
 separate `docker-compose.trains.yml` also adds Polish Trains at the owner's
 request. Provider terms include additional requirements beyond attribution;
@@ -83,6 +83,33 @@ does not feed OTP or the frontend. Its freshness label is evaluated at
 retrieval; any later consumer must recompute freshness from the timestamp and
 threshold. The command prints a warning to stderr for stale or unknown-freshness
 feeds; it still publishes the snapshot and exits 0.
+
+## Regional feeds (owner decision, 14 Dec 2026)
+
+The owner approved using these official static feeds as they are, with honest
+attribution shown in the app (issues #104-#106, #108). They are registered in
+`sources.json` (default and weekly update) and `sources-local-full.json`; each
+entry carries `license`, `attribution`, `terms_url` and an `approval_note`
+citing the decision. The manifest copies them, plus the server's
+`Last-Modified` header as `source_last_modified`, and the frontend lists them
+under the schedule sources. Realtime endpoints exist but nothing consumes them,
+so they are not registered. Refresh is all-or-nothing: one failing regional
+feed keeps the previous snapshot for all feeds.
+
+| Feed | URL | Terms found | Calendar (14 Dec 2026) |
+|---|---|---|---|
+| `radom-mzdik` | `https://mzdik.pl/GTFS/GTFS.zip` (redirects to `www.mzdik.pl`; stable URL named in the regulamin) | Regulamin (annex 1 to order no. 9//DP/2026 of 23 Jul 2026), an image-only PDF read with OCR (tesseract `pol`): reuse for own or external services and apps is open; conditions: inform about the **source**, the **last update** and the **processing** of the data (§4.2); keep presented data current (§4.4); responsibility for processing errors lies with the re-user (§4.6); MZDiK may block access or withdraw the data (§5.5-5.6). No attribution wording, redistribution ban or fee. | 2026-11-27 … 2026-12-31 |
+| `siedlce-mpk` | `https://ftp.mpk.siedlce.pl/GTFS-ST/GTFS.zip` | None published (ODT licence "-"; nothing on mpk.siedlce.pl). Used on the owner's decision; the notice says so. | 2026-12-07 … 2026-12-31 |
+| `grodzisk-gpa` | `https://api.odt.org.pl/feed/55/google_transit.zip` (ODT copy) | None published (ODT licence "-"); `feed_info` publisher is kiedyPrzyjedzie.pl, not the operator. Used on the owner's decision; the notice names GPA, ODT and the publisher. | 2026-12-13 … 2027-12-31 |
+
+The Radom and Siedlce calendars end on 31 Dec 2026; an expired feed is kept
+with a warning and the UI shows `service_valid_to`. Siedlce relies mainly on
+`calendar_dates.txt`, which `refresh.py` already reads for validity.
+
+Not added: the unofficial Żyrardów feed (#107). It is maintained by a private
+person, its CC0 licence was granted by the repackager rather than the operator,
+no operator terms exist, and there is no official feed; the owner conditioned
+it on acceptability and it is low priority, so it is skipped.
 
 ## Map-tile generation
 
