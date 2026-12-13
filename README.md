@@ -230,6 +230,17 @@ to build commit-tagged images and start the job and service. The default
 `:local` images are for development only. Refresh after each update job with
 the same versioned index-job command, then `docker compose restart geocoder`.
 
+## School data (work in progress)
+
+School and class data is planned as static JSON (`schools.json`,
+`classes.json`). The contract is in the
+[data format brief](components/school-data-format/ARCHITECTURE.md); the
+Warsaw admission-points parser and run recipe are in the
+[school-details brief](components/school-details/ARCHITECTURE.md), and school
+identity rules are in the
+[school-discovery brief](components/school-discovery/ARCHITECTURE.md). Source
+files are not redistributed until their terms are confirmed.
+
 ## Tests and cached snapshots
 
 Geocoder unit tests (synthetic fixtures, no regional data):
