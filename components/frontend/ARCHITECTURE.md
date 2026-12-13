@@ -65,7 +65,10 @@ No project backend, accounts, or server-side project storage.
   one (also when there is a single result) and it sets the point whose search
   box was used: point A (the browser-local home point) or point B. Both boxes
   accept addresses and named places (POI, e.g. a school or stop), because
-  Photon indexes OSM names as well as addresses. Empty, error and unavailable (network, 404, 502-504)
+  Photon indexes OSM names as well as addresses. This is a user-facing lookup
+  of OSM places for choosing route points; it does not geocode the school
+  catalog, which stays with `school-discovery` (no change of boundary).
+  Empty, error and unavailable (network, 404, 502-504)
   outcomes show a message pointing to manual coordinates, which stay fully
   usable. Result text is set with `textContent` only. The page discloses that
   the typed address or place name goes to the local geocoder; queries are not stored.

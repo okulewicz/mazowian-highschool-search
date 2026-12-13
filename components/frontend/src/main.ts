@@ -152,7 +152,7 @@ function setupSearch(prefix: "from" | "to", name: "A" | "B") {
       const result = await searchAddress(text, controller.signal);
       if (controller.signal.aborted) return;
       if (result.kind === "unavailable") {
-        statusLine.textContent = "Wyszukiwanie adresów jest niedostępne. Podaj współrzędne ręcznie lub wskaż punkt na mapie.";
+        statusLine.textContent = "Wyszukiwanie adresów i miejsc jest niedostępne. Podaj współrzędne ręcznie lub wskaż punkt na mapie.";
       } else if (result.kind === "error") {
         statusLine.textContent = "Nie udało się wyszukać. Spróbuj ponownie albo podaj współrzędne ręcznie.";
       } else if (result.items.length === 0) {
