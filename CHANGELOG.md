@@ -13,6 +13,11 @@ All notable changes to this project are documented here, following
   one class record per school year, and frozen `school_id` identifiers with
   aliases and address matching. Producers and the frontend implement it; no
   code yet.
+- Parser for the Warsaw admission plan 2026/2027 XLSX (`school-details`): school
+  type, street, class type, profession or bilingual language, number of classes
+  and seats; unrecognised rows stay unparsed. Includes a manual Playwright
+  download script (never run in CI). Offline tests on synthetic rows only; no
+  downloaded data is committed.
 - Parser for the Warsaw admission-points table (issue #34, `school-details`):
   class profiles (extended subjects, language track, class type) and last-round
   minimum, maximum and median points from the city's published PDF; unrecognised
