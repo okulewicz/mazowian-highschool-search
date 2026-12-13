@@ -1,7 +1,7 @@
 # School profiles, admissions, fees, open days, and deadlines process
 
-Status: placeholder for website parsers. One source adapter exists: the Warsaw
-admission-points table (see below). No details artifacts are published yet.
+Status: placeholder for website parsers. Two source adapters exist: the Warsaw
+admission-points table and the Warsaw admission plan (see below). No details artifacts are published yet.
 Read [the main architecture](../../ARCHITECTURE.md) first.
 
 ## Responsibility and boundary
@@ -44,6 +44,8 @@ records. It must not create a separate school identity scheme or scrape rankings
   from the shared id function of `school-discovery` (see its brief): derived
   from district and name once, then frozen in `schools.json`, with aliases for
   renames. The adapter does not implement its own id scheme.
+- The frontend classes view already reads this format (synthetic fixtures; no
+  writer yet). For the Warsaw points table `points_kind` is `zakwalifikowani`.
 - Field list and technikum/liceum/dwujezyczny columns: see the
   [data contract](../school-data-format/ARCHITECTURE.md). Not yet implemented.
 
@@ -68,6 +70,201 @@ records. It must not create a separate school identity scheme or scrape rankings
   and class label only: there is no `school_id` or RSPO id yet, so joining to
   `school-discovery` still needs name matching and review.
 - Run tests: `python3 -m unittest discover -s components/school-details -p 'test_*.py'`.
+
+## Source adapter: Warsaw admission plan 2026/2027 (XLSX)
+
+- Source: the city's "Plan naboru do klas pierwszych szkol ponadpodstawowych"
+  XLSX on edukacja.um.warszawa.pl/plan-naboru. Plain HTTP clients get 403, so the
+  file is fetched manually with a normal browser (never in CI). Terms of reuse are
+  not confirmed: keep the downloaded file and the parsed JSON out of the repository.
+- Layout (general, no data): one sheet; a title row containing the admission
+  cycle; a two-row header (merged cells) with columns district, school type,
+  school name, street, class type, profession or bilingual language, number of
+  classes, number of seats; one row per class group; after the data a blank row
+  and a legend of class type codes. Cells carry stray leading/trailing and double
+  spaces. Street, profession/language cells are often empty; the number of
+  classes can be a half (`0.5`), so `groups_count` is a number, not always an
+  integer. School types are `LO`, `T`, `BS I st.`; class type codes `O`, `I`,
+  `D`, `S`, `MS`, `MM`, `KW`, `OM`, `PW` (meaning taken from the file legend).
+  The district cell sometimes has a trailing space.
+- `warsaw_plan.py INPUT.xlsx OUTPUT.json` (needs the pinned `openpyxl` from
+  `requirements.txt`; the row functions do not) writes `metadata`
+(`admission_cycle`, `title`, `legend_rows_skipped`, `source_file`, and
+`source_url` and `retrieved_at` read from the sidecar `INPUT.xlsx.meta.json`
+written by the downloader, `null` when it is missing or invalid), `records`
+and `unparsed` (spreadsheet row number, reason, cleaned raw cells). Both header
+rows and all eight columns are validated first; a changed layout raises an
+error instead of being guessed. Only blank rows and the recognised class type
+legend are skipped; any other non-empty row goes to `unparsed`.
+- Record fields (names follow the data contract): `district`, `school_type`
+  (`LO` / `technikum` / `branzowa I stopnia`), `school_type_raw`, `name`,
+  `street`, `class_type` and `class_type_code`, `groups_count`, `seats`,
+  `school_year`, `source_row`, plus raw text: `profession_raw` (technikum and
+    branzowa, not bilingual classes), `language_track_raw` (bilingual classes only) and
+  `profession_or_language_raw` (the source cell as is, since its meaning for
+  other class types is not stated). Unknown values are `null`, never `0`.
+- Limits: no street number, no extended subjects, no RSPO id, and no `school_id`
+  (assigned later by `school-discovery`; join by district, name and street).
+  `profession` is not split out; the profession cell is kept raw.
+- Download and parse (manual, from the repository root; the downloaded file lands
+  outside the repo, delete it afterwards):
+
+  ```powershell
+  $d = "$env:TEMP\plan-naboru"; New-Item -ItemType Directory -Force $d
+  docker run --rm -v "${PWD}:/r:ro" -v "${d}:/out" -w /r mcr.microsoft.com/playwright/python:v1.49.0-noble bash -c "pip install -q -r components/school-details/requirements-fetch.txt && python components/school-details/fetch_warsaw_files.py --terms-confirmed /out/plan.xlsx"
+  docker run --rm -v "${PWD}:/r:ro" -v "${d}:/out" -w /r python:3.12-slim bash -c "pip install -q openpyxl==3.1.5 && python components/school-details/warsaw_plan.py /out/plan.xlsx /out/plan.json"
+  ```
+
+  `fetch_warsaw_files.py` is disabled by default: without `--terms-confirmed` it
+  exits with an error and downloads nothing (the terms of reuse are not
+  confirmed; pass the flag only after confirming them). With the flag it makes
+  one visit to the page, downloads exactly one
+  XLSX with an ordinary Chromium, stops if the page does not offer exactly one,
+  and writes the sidecar `plan.xlsx.meta.json` (`source_url`, `retrieved_at`).
+- On the 2026/2027 file it parsed 325 rows and 0 unparsed.
+
+## Source adapter: VULCAN Nabor style offer pages (shared, issue #85)
+
+- One adapter for many areas (issues #53, #56, #58-#67, #72 and others that
+  turn out to use the same portal). An area is one entry in `AREAS` in
+  `vulcan_nabor.py` (`area_name`, `base_url`, `source_kind`, `issue`); adding an
+  area changes no code. Configured areas: `warszawski-zachodni` (#85) and `minski` (#59).
+- **Source rule (owner decision, 13 Dec 2026): only official public sources are
+  published**, that is websites of schools and of the organs running them (and
+  admission portals they operate). Secondary or commercial sources (rankings,
+  aggregators, paid portals) are not ingested.   `source_kind` is `official_public`; `validate_area` rejects any other
+  value and the kind is copied to every record and to `metadata`.
+- Finding for #85: its recognition note names the schools' own portals (for
+  example `rekrutacja.zs1-blonie.pl`), not a VULCAN portal. The entry reuses the
+  shared offer-table layout; whether those pages match it is **unverified**
+  until an operator with confirmed terms reads one page. A different layout
+  raises an error (header check), it is never guessed.
+- Parser `vulcan_nabor.py AREA INPUT.html OUTPUT.json` (stdlib only, pure, no
+  network). Assumed layout (to confirm on the first real page): a table with
+  header `Szkola | Oddzial | Przedmioty rozszerzone | Liczba miejsc`, the
+  admission cycle in an `h1`/`h2`. Records: `school_name`, `class_label_raw`,
+  `extended_subjects` (up to three) and `_raw`, `seats` and `seats_raw`,
+  `school_year`, `area`, `source_kind`, `source_row`, `parse_status`, and
+  `school_id: null` (assigned by `school-discovery`; the adapter has no id
+  scheme). Empty cells, `-` and a `0` seat count are `null` with the raw text
+  kept; unparsable rows go to `unparsed` with a reason. Metadata `source_url`
+  is read from the sidecar only if https and on the area host.
+- Connector `fetch_vulcan_files.py --terms-confirmed AREA OUTPUT.html`: refuses
+  without the flag; one plain HTTPS GET of the area `base_url` with an honest
+  User-Agent; redirects off the host or off https stop it; 401/403/429 stop it
+  (no bypass, no retry); output inside the repository is refused; writes
+  `OUTPUT.html.meta.json`. Never run in CI.
+- Coverage: one run reads exactly one page, so the output is `coverage:
+  "single_page"` and is **not** a complete area. An area made of several schools'
+  own portals (as in #85) needs one entry per source before it may be treated as
+  the whole powiat. Output carries `schema_version` and, on every record,
+  `source_url` and `retrieved_at` (nullable, from the sidecar).
+- Area powiat miński (#59): config `minski`, `https://minskmazowiecki.edu.com.pl/`, `official_public`. The 2026/27 offer there is reported as partial, so classes without seats or subjects stay `null` (never 0), with the raw text kept. No thresholds are parsed; if added, 'zakwalifikowani' and 'przyjeci' must be separate fields. Terms (BIP: source and time must be given) and the real layout are unverified. The area lies in the WTP catchment, but the repository has no school-level transport data, so which schools are served only by WTP/L lines cannot be checked offline.
+- Tests (`test_vulcan_nabor.py`) use a synthetic inline page only.
+
+## Source adapter: Asseco Omikron (shared, issue #50 first)
+
+- One shared adapter for all Omikron areas: `omikron_offer.py` (parser) and
+  `fetch_omikron_files.py` (connector). An area is one `OmikronArea` entry in
+  `AREAS` (key, name, https page URL); configured so far: `powiat-piaseczynski` (issue #50),
+  `powiat-legionowski` (#51). Later areas (#68, #69, #70) add one entry each, not new code.
+- **Rule (owner, 13 Dec 2026): only official public sources** (school and
+  school-operator sites). Secondary or commercial sources are never ingested;
+  `OmikronArea` rejects any `source_kind` other than `official_public`, and
+  `source_kind` is written to the output `metadata`.
+- Connector: Omikron needs JavaScript, so it renders the page in an ordinary
+  Chromium; one visit to the area page, no link following, https and the area
+  host only (also for redirects), output outside the repository, sidecar
+  `OUTPUT.html.meta.json`. Any non-2xx status (for example 403) stops the run:
+  no retry, no bypass. Disabled without `--terms-confirmed` (terms unconfirmed).
+  `fetch_omikron_files.py --terms-confirmed powiat-piaseczynski OUT/oferta.html`.
+- Parser: `omikron_offer.py AREA INPUT.html OUTPUT.json`. Finds exactly one table
+  whose header is `szkoła`, `oddział`, optional `zawód / profil`, `liczba miejsc`
+  (aliases in `COLUMNS`); any other header raises. Records: `school_name`,
+  `class_label_raw`, `profession_or_profile_raw`, `seats`, `school_year` (cycle
+  from the page title when unambiguous), `source_row`. The output is a
+  non-published intermediate (`metadata` has `schema_version` 1; the
+  `classes.json` writer still has to be added). The CLI refuses to write without a
+  valid sidecar (`source_url` on the area host, `retrieved_at`). Bad rows go to `unparsed`
+  with a reason; empty cells are `null`. No `school_id` yet: join by name via
+  `school-discovery` once its id function exists.
+- Area `powiat-legionowski` (issue #51): config entry
+  `https://rekrutacje-powiatlegionowski.pzo.edu.pl` (7 schools, offer 2026/27
+  partial, so seats may be empty = `null`); fixture in `test_omikron_legionowski.py`.
+  Historical thresholds exist only in secondary sources and are not used. Which of
+  its schools are reachable by WTP/L lines is not checkable offline from the
+  transport-data docs, so it is not recorded here.
+- Area `powiat-pruszkowski` (issue #68, 7 schools, partial 2026/27 offer): one
+  `AREAS` entry with `extra_columns={"free_seats": ("wolne miejsca",)}`, so the
+  area's table may carry free seats of the supplementary round. `free_seats` is a
+  non-negative integer (0 = none left, real), empty = `null`, invalid goes to
+  `unparsed`; other areas reject that column. Free seats are not thresholds, and
+  no thresholds exist for this area (history unknown). The area lies in the WTP
+  (incl. local lines) catchment, but which of its schools are served only by
+  WTP/L cannot be checked offline: the repo has no per-school transport data.
+- Not verified: the real page layout (the header aliases are an assumption; the
+  site was not fetched because terms are unconfirmed). Historical XLS points
+  returned 403 and are out of scope.
+
+## Source adapter: Nabor PCSS (issues #54, #55)
+
+- One adapter for the powiat admission portals on `nabor.pcss.pl`: `plonsk`
+  (powiat plonski) and `zyrardow` (powiat zyrardowski). Areas are config entries
+  in `AREAS` of `pcss_nabor.py` (powiat, https URL, `source_kind`).
+- **Owner rule (13 Dec 2026): only official public sources** (school websites and
+  the organ prowadzacy's own portals); secondary and commercial sources are not
+  ingested. Every area carries `source_kind: "official_public"`, copied to the
+  metadata and to each record; the parser raises for any other value.
+- `pcss_nabor.py AREA INPUT.html OUTPUT.json` is pure (standard library only, no
+  network). It expects one table with the header `Szkola, Oddzial, Typ szkoly,
+  Przedmioty rozszerzone, Jezyki, Liczba miejsc`. **That layout is an assumption:
+  the live portal was not fetched (terms of reuse unconfirmed), so it must be
+  checked on the first manual run.** A different layout, nested tables or a
+  script-rendered shell without the table raise `ValueError`; non-conforming rows
+  (unknown school type, non-numeric or zero seats, more than three extended
+  subjects, wrong cell count) go to `unparsed` with a reason. Empty cells are
+  `null`, never `0`; `parse_status` is `partial` when seats are missing.
+- `fetch_pcss_offer.py --terms-confirmed AREA OUTPUT.html` makes one plain GET
+  (https, same host also after redirects, size and time limits, no retries, no
+  login; a 403/CAPTCHA/error stops it, nothing is bypassed), refuses an output
+  path inside the repository, and writes `OUTPUT.html.meta.json`. Without the flag
+  it downloads nothing. Never part of CI.
+- Output: `{schema_version: 1, metadata, records, unparsed}`; each record carries
+  `source_url` and `retrieved_at` from the sidecar written by the downloader
+  (`null` when missing, or when the URL is not https on the area's host).
+- No `school_id`: assigned later by `school-discovery` (join by name and powiat).
+- Tests (`test_pcss_nabor.py`) use small synthetic HTML only.
+
+## Source adapter: eNabor / ZETO (issue #57)
+
+- Adapter for the eNabor portal of powiat radomski (ziemski), `powiatradomski.e-nabor.pl`
+  (config entry in `AREAS` of `enabor_offer.py`; the offer is only partly public, so
+  gaps are expected).
+- **Owner rule (13 Dec 2026): only official public sources** (school websites and
+  the organ prowadzacy's own portals); secondary and commercial sources are not
+  ingested. Every area carries `source_kind: "official_public"`, copied to the
+  metadata and to each record; the parser raises for any other value.
+- `enabor_offer.py AREA INPUT.html OUTPUT.json` is pure (standard library only, no
+  network). It expects one table with the header `Szkola, Oddzial, Przedmioty
+  punktowane, Liczba miejsc`. **That layout is an assumption: the live portal was
+  not fetched (terms of reuse unconfirmed), so it must be checked on the first
+  manual run.** A different layout, nested tables or a script-rendered shell raise
+  `ValueError`; non-conforming rows (non-numeric or zero seats, missing school name
+  or class label, wrong cell count) go to `unparsed` with a reason. Empty cells are
+  `null`, never `0`. `school_type` is inferred from the name only when it names
+  exactly one type, otherwise `null`; `parse_status` is `partial` when type,
+  subjects or seats are unknown. `scored_subjects` keeps the listed subjects (raw
+  text in `scored_subjects_raw`).
+- `fetch_enabor_offer.py --terms-confirmed AREA OUTPUT.html` makes one plain GET
+  (https, same host also after redirects, size and time limits, no retries, no
+  login; a 403/CAPTCHA/error stops it, nothing is bypassed), refuses an output
+  path inside the repository, and writes `OUTPUT.html.meta.json`. Without the flag
+  it downloads nothing. Never part of CI.
+- Output: `{schema_version: 1, metadata, records, unparsed}`; each record carries
+  `source_url` and `retrieved_at` from the sidecar written by the downloader
+  (`null` when missing, or when the URL is not https on the area's host).
+- No `school_id`: assigned later by `school-discovery` (join by name and powiat).
+- Tests (`test_enabor_offer.py`) use small synthetic HTML only.
 
 ## Implementation round
 

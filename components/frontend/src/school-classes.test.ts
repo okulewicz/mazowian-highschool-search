@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import {
+  NO_FILTERS, NO_THRESHOLD_TEXT, buildSchools, filterSchools, parseEnvelope, safeUrl, thresholdText, travelMinutes,
+} from "./school-classes.ts";
+
+const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
+const schoolsFile = read("../tests/fixtures/schools.synthetic.json");
+const classesFile = read("../tests/fixtures/classes.synthetic.json");
+const schemaDir = "../../school-data-format/schemas/";
+
+function schools() {
+  return buildSchools(parseEnvelope(schoolsFile, "schools").records, parseEnvelope(classesFile, "classes").records);
+}
+const ids = (list: { id: string }[]) => list.map((item) => item.id).sort();
+
+test("fixtures use only enum values and fields declared by the schemas", () => {
+  for (const [file, name, def] of [[classesFile, "classes", "class"], [schoolsFile, "schools", "school"]] as const) {
+    const schema = read(`${schemaDir}${name}.schema.json`) as { $defs: Record<string, { required: string[]; properties: Record<string, { enum?: unknown[] }> }> };
+    const { required, properties } = schema.$defs[def];
+    for (const record of (file as { records: Record<string, unknown>[] }).records) {
+      if (record.school_id === "") continue;
+      for (const key of required) assert.ok(key in record, `${name}: missing ${key}`);
+      for (const [key, value] of Object.entries(record)) {
+        if (key === "unknown_future_field") continue;
+        assert.ok(key in properties, `${name}: ${key} not in schema`);
+        const allowed = properties[key].enum;
+        if (allowed) assert.ok(allowed.includes(value), `${name}.${key}=${String(value)}`);
+      }
+    }
+  }
+});
+
+test("rejects unsupported schema versions and counts invalid records", () => {
+  assert.throws(() => parseEnvelope({ schema_version: 2, records: [] }, "classes"), /wersja schematu/);
+  assert.throws(() => parseEnvelope([], "classes"), /nieprawidłowy/);
+  const envelope = parseEnvelope(classesFile, "classes");
+  assert.equal(envelope.skipped, 1);
+  assert.equal(envelope.records.length, 7);
+});
+
+test("joins classes to schools, keeps only the newest school year and flags unverified ids", () => {
+  const list = schools();
+  const wola = list.find((school) => school.id === "wola-liceum-testowe-1")!;
+  assert.deepEqual(ids(wola.classes), ["c-1a-2026", "c-1b-2026", "c-1c-2026"]);
+  assert.equal(wola.schoolType, "liceum");
+  assert.equal(wola.provisional, false);
+  const technikum = list.find((school) => school.id === "mokotow-technikum-testowe-2")!;
+  assert.equal(technikum.provisional, true);
+  assert.equal(technikum.classes[0].profile, "Technik programista");
+  const orphan = list.find((school) => school.id === "unknown-school-9")!;
+  assert.equal(orphan.knownSchool, false);
+  assert.equal(orphan.name, "unknown-school-9");
+});
+
+test("shows profile, language and bilingual information", () => {
+  const wola = schools().find((school) => school.id === "wola-liceum-testowe-1")!;
+  const [general, bilingual] = wola.classes;
+  assert.equal(general.profile, "mat, geo, ang");
+  assert.equal(general.languages, "ang - niem");
+  assert.equal(bilingual.bilingual, true);
+  assert.equal(bilingual.bilingualLanguage, "hiszpański");
+  assert.equal(general.bilingual, false);
+  assert.equal(bilingual.groups, 0.5);
+});
+
+test("thresholds are labelled by kind and missing ones never show as zero", () => {
+  const all = schools().flatMap((school) => school.classes);
+  const get = (id: string) => thresholdText(all.find((item) => item.id === id)!.threshold);
+  assert.equal(get("c-1a-2026"), "Próg zakwalifikowanych 2026: min 150,5, mediana 171,25, max 190 (skala 200 pkt).");
+  assert.equal(get("c-1b-2026"), `Próg: ${NO_THRESHOLD_TEXT}.`);
+  assert.equal(get("c-tech-2026"), `Próg: ${NO_THRESHOLD_TEXT}.`);
+  assert.match(get("c-1c-2026"), /^Próg zakwalifikowanych 2026: brak liczbowego progu\. Uwaga ze źródła: Laureat\./);
+  const przyjeci = { min: 100, max: null, median: null, note: null, kind: "przyjeci" as const, year: "2025", scale: null };
+  assert.equal(thresholdText(przyjeci), "Próg przyjętych 2025: min 100.");
+});
+
+test("filters by type, profile, language, bilingual, threshold and travel", () => {
+  const list = schools();
+  const run = (patch: Partial<typeof NO_FILTERS>, travel = new Map()) => ids(filterSchools(list, { ...NO_FILTERS, ...patch }, travel));
+  assert.equal(run({}).length, 4);
+  assert.deepEqual(run({ schoolType: "technikum" }), ["mokotow-technikum-testowe-2"]);
+  assert.deepEqual(run({ schoolType: "branzowa" }), ["ursynow-branzowa-testowa-3"]);
+  assert.deepEqual(run({ profile: "PROGRAMISTA" }), ["mokotow-technikum-testowe-2"]);
+  assert.deepEqual(run({ profile: "chem" }), ["wola-liceum-testowe-1"]);
+  assert.deepEqual(run({ language: "hiszp" }), ["wola-liceum-testowe-1"]);
+  assert.deepEqual(run({ bilingualOnly: true }), ["wola-liceum-testowe-1"]);
+  assert.deepEqual(run({ district: "Mokotów" }), ["mokotow-technikum-testowe-2"]);
+  assert.deepEqual(run({ name: "wymyslona" }), ["ursynow-branzowa-testowa-3"]);
+  const wola = filterSchools(list, { ...NO_FILTERS, myPoints: 140 }).find((school) => school.id === "wola-liceum-testowe-1")!;
+  assert.deepEqual(ids(wola.classes), ["c-1b-2026", "c-1c-2026"]);
+  assert.deepEqual(run({ myPoints: 140, hideNoThreshold: true }), ["unknown-school-9"]);
+  const travel = new Map([["wola-liceum-testowe-1", { minutes: 50 }], ["unknown-school-9", { status: "noroute" as const }]]);
+  assert.ok(!run({ maxTravel: 40 }, travel).includes("wola-liceum-testowe-1"));
+  assert.ok(run({ maxTravel: 40 }, travel).includes("unknown-school-9"));
+  assert.ok(run({ maxTravel: 60 }, travel).includes("wola-liceum-testowe-1"));
+});
+
+test("accepts only http(s) source links and computes travel minutes", () => {
+  assert.equal(safeUrl("javascript:alert(1)"), null);
+  assert.equal(safeUrl("not a url"), null);
+  assert.equal(safeUrl("https://example.invalid/x"), "https://example.invalid/x");
+  assert.equal(travelMinutes("2026-12-14T07:55:00+01:00", "2026-12-14T08:35:00+01:00"), 40);
+  assert.equal(travelMinutes("x", "y"), null);
+});

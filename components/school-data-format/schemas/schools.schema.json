@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "schools.json (school-data-format, schema_version 1)",
+  "type": "object",
+  "required": ["schema_version", "records"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "generated_at": { "type": "string" },
+    "sources": { "type": "array", "items": { "type": "string" } },
+    "records": { "type": "array", "items": { "$ref": "#/$defs/school" } }
+  },
+  "$defs": {
+    "nullableString": { "type": ["string", "null"] },
+    "school": {
+      "type": "object",
+      "required": ["school_id", "name"],
+      "properties": {
+        "school_id": { "type": "string", "minLength": 1 },
+        "rspo_id": { "$ref": "#/$defs/nullableString" },
+        "name": { "type": "string" },
+        "aliases": { "type": "array", "items": { "type": "string" } },
+        "school_type": { "enum": ["LO", "technikum", "branzowa I stopnia", null] },
+        "public_status": { "$ref": "#/$defs/nullableString" },
+        "operator": { "$ref": "#/$defs/nullableString" },
+        "street": { "$ref": "#/$defs/nullableString" },
+        "number": { "$ref": "#/$defs/nullableString" },
+        "postcode": { "$ref": "#/$defs/nullableString" },
+        "city": { "$ref": "#/$defs/nullableString" },
+        "district": { "$ref": "#/$defs/nullableString" },
+        "gmina": { "$ref": "#/$defs/nullableString" },
+        "powiat": { "$ref": "#/$defs/nullableString" },
+        "lat": { "type": ["number", "null"], "minimum": -90, "maximum": 90 },
+        "lon": { "type": ["number", "null"], "minimum": -180, "maximum": 180 },
+        "geocode_status": { "enum": ["unknown", "matched", "ambiguous", null] },
+        "website_url": { "$ref": "#/$defs/nullableString" },
+        "flags": { "type": "array", "items": { "type": "string" } },
+        "source": { "$ref": "#/$defs/nullableString" },
+        "retrieved_at": { "$ref": "#/$defs/nullableString" },
+        "source_year": { "$ref": "#/$defs/nullableString" }
+      },
+      "additionalProperties": true
+    }
+  }
+}
