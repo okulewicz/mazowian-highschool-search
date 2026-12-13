@@ -7,6 +7,7 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- Mazovia admission sources survey (`components/school-discovery/MAZOVIA-SOURCES.md`): recruitment systems, schools, offers, thresholds and reuse terms per county and city with county rights.
 - Data contract `components/school-data-format` (documentation only, issue #41):
   published school data as static JSON files (`schools.json`, `classes.json`, later
   `school_results.json`) with a shared envelope (`schema_version`, `records`),
