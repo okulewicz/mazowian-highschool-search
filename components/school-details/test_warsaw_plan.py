@@ -127,8 +127,37 @@ class ParseRowsTest(unittest.TestCase):
                 f.write("[1]")
             self.assertEqual(wp.read_sidecar(path), (None, None))
 
+    def test_invalid_retrieval_time_is_dropped(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "plan.xlsx")
+            with open(path + ".meta.json", "w", encoding="utf-8") as f:
+                json.dump({"source_url": "https://example.test/plan", "retrieved_at": "wczoraj"}, f)
+            self.assertEqual(wp.read_sidecar(path), ("https://example.test/plan", None))
+
+    def test_extra_header_column_raises(self):
+        with self.assertRaises(ValueError):
+            wp.parse_rows([TITLE, HEADER + ("Nowa kolumna",), HEADER2])
+        with self.assertRaises(ValueError):
+            wp.parse_rows([TITLE, HEADER, HEADER2 + ("x",)])
+
+    def test_fractional_seats_go_to_unparsed(self):
+        records, unparsed, _ = wp.parse_rows(sheet(
+            ("Wola", "LO", "Szkola", "Ulica", "O", None, 0.5, 30.5),
+        ))
+        self.assertEqual(records, [])
+        self.assertEqual(unparsed[0]["reason"], "seats must be a whole number")
+
 
 class FetchGuardTest(unittest.TestCase):
+    def test_only_absolute_https_xlsx_on_page_host_are_picked(self):
+        host = "https://edukacja.um.warszawa.pl"
+        links = fetch.pick_xlsx_links([
+            host + "/a/plan.xlsx?x=1", host + "/a/plan.xlsx?x=1", "https://evil.test/p.xlsx",
+            "http://edukacja.um.warszawa.pl/p.xlsx", "/relative.xlsx", "file:///c:/p.xlsx",
+            host + "/doc.pdf", None,
+        ])
+        self.assertEqual(links, [host + "/a/plan.xlsx?x=1"])
+
     def test_refuses_without_terms_flag(self):
         with self.assertRaises(SystemExit) as raised:
             fetch.parse_args(["fetch", "out.xlsx"])

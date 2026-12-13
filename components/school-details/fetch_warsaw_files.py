@@ -15,6 +15,7 @@ Usage: fetch_warsaw_files.py --terms-confirmed OUTPUT.xlsx
 import datetime
 import json
 import sys
+from urllib.parse import urlsplit
 
 PAGE_URL = "https://edukacja.um.warszawa.pl/plan-naboru"
 NOTICE = (
@@ -25,10 +26,15 @@ NOTICE = (
 
 
 def pick_xlsx_links(hrefs):
-    """Return the distinct hrefs that point to an XLSX file, in page order."""
+    """Return the distinct absolute https XLSX URLs on the page host, in page order."""
+    host = urlsplit(PAGE_URL).hostname
     found = []
     for href in hrefs:
-        if href and ".xlsx" in href.lower().split("?")[0] and href not in found:
+        if not href:
+            continue
+        parts = urlsplit(href)
+        if (parts.scheme == "https" and parts.hostname == host
+                and parts.path.lower().endswith(".xlsx") and href not in found):
             found.append(href)
     return found
 
@@ -59,9 +65,11 @@ def main(argv):
         if len(links) != 1:
             browser.close()
             sys.exit("expected exactly one XLSX link, found %d: %s" % (len(links), links))
-        selector = 'a[href="%s"]' % links[0].replace('"', '%22')
         with page.expect_download() as info:
-            page.eval_on_selector(selector, "e => e.click()")
+            page.evaluate(
+                "url => [...document.querySelectorAll('a[href]')].find(e => e.href === url).click()",
+                links[0],
+            )
         info.value.save_as(output)
         browser.close()
     with open(output + ".meta.json", "w", encoding="utf-8") as meta:

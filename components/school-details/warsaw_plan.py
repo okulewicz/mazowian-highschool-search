@@ -7,6 +7,7 @@ is separate (see ``main``); the row functions work on plain tuples, so tests nee
 no openpyxl, network or regional data. Nothing is guessed: a row that does not match
 the expected layout goes to ``unparsed``, and an empty cell becomes ``None``.
 """
+import datetime
 import json
 import os
 import re
@@ -59,6 +60,8 @@ def extract_cycle(title):
 
 def check_header(first, second):
     """Raise ValueError unless both header rows match the expected 8 columns."""
+    if any(clean(c) is not None for c in tuple(first)[8:] + tuple(second)[8:]):
+        raise ValueError("unexpected extra header columns")
     first = tuple(first) + (None,) * (8 - len(first))
     second = tuple(second) + (None,) * (8 - len(second))
     names = tuple((clean(c) or "").lower() for c in first[:6])
@@ -85,6 +88,8 @@ def parse_row(row):
     groups, seats = cells[GROUPS], cells[SEATS]
     if (groups is not None and parse_count(groups) is None) or (seats is not None and parse_count(seats) is None):
         return None, "invalid number of classes or seats"
+    if seats is not None and not float(seats).is_integer():
+        return None, "seats must be a whole number"
     school_type = SCHOOL_TYPES[type_raw]
     detail = clean(cells[PROFESSION])
     return {
@@ -161,8 +166,11 @@ def read_sidecar(path):
     if not isinstance(data, dict):
         return None, None
     url, when = data.get("source_url"), data.get("retrieved_at")
-    return (url if isinstance(url, str) and url.startswith("https://") else None,
-            when if isinstance(when, str) and when else None)
+    try:
+        datetime.datetime.fromisoformat(when.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        when = None
+    return url if isinstance(url, str) and url.startswith("https://") else None, when
 
 
 def main(argv):
