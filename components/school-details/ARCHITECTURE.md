@@ -196,6 +196,8 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   `vulcan_nabor.py` (`area_name`, `base_url`, `source_kind`, `issue`); adding an
   area changes no code. Configured areas: `warszawski-zachodni` (#85) and `minski` (#59).
   area changes no code. Configured now: `warszawski-zachodni` (#85), `otwocki` (#63).
+  area changes no code. Configured areas: `warszawski-zachodni` (#85), `minski` (#59) and
+  `nowodworski` (#60, `https://mazowsze.edu.com.pl/`).
 - **Source rule (owner decision, 13 Dec 2026): only official public sources are
   published**, that is websites of schools and of the organs running them (and
   admission portals they operate). Secondary or commercial sources (rankings,
@@ -253,6 +255,17 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   offline: repo transport docs contain no per-school or per-line data.
 - Tests: `test_vulcan_nabor.py` (synthetic inline page) and
   `test_vulcan_otwocki.py` (synthetic `fixtures/vulcan_otwocki_synthetic.html`).
+- Area `nowodworski` (#60): config entry only, no area-specific code. The
+  recognition note (13 Dec 2026) gives 2026/27 offer 192 LO, 176 technikum and
+  120 branchowa seats; these are not parsed or published here. The historical LO
+  Nowy Dwor range (93.30-132.15) is not read: the adapter has no thresholds, and
+  when added they must label "zakwalifikowanych" and "przyjetych" separately, with
+  missing values `null`. Layout of the Mazowsze portal is **unverified** (a
+  mismatch raises on the header check); the fixture has Polish diacritics in the
+  header. Whether Mazowsze portal terms allow reuse is unconfirmed (connector
+  needs `--terms-confirmed`). Transport: the area is in the WTP catchment, but
+  the repository holds no per-school stop data, so which schools are served
+  only by WTP/L lines cannot be checked offline.
 
 ## Source adapter: Asseco Omikron (shared, issue #50 first)
 
