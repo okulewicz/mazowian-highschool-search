@@ -14,6 +14,11 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- Address search for the home point in the frontend (issue #24): a debounced
+  query to the local geocoder through a log-free same-origin `/geocode/` proxy,
+  with visible empty/error/unavailable states and a disclosure; manual
+  coordinates still work.
+
 - Documented the self-hosted Photon `geocoder` component (issue #24) as the
   seventh component, with a Mazovia-only index, following the owner's decision.
 

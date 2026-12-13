@@ -10,6 +10,14 @@
       <section class="panel" aria-labelledby="title">
         <h1 id="title">Mapa dojazdu</h1>
         <p>Wskaż na mapie punkt początkowy i cel albo wpisz współrzędne.</p>
+        <form id="address-form" role="search" autocomplete="off">
+          <label for="address-query">Szukaj adresu punktu A (dom)</label>
+          <input id="address-query" type="search" maxlength="200" placeholder="np. Marszałkowska 1, Warszawa">
+          <button type="submit">Szukaj adresu</button>
+          <p id="address-status" aria-live="polite"></p>
+          <ul id="address-results"></ul>
+          <p class="privacy">Wpisany adres jest wysyłany do lokalnego geokodera na tym serwerze, nie do usług zewnętrznych, i nie jest zapisywany.</p>
+        </form>
         <form id="route-form">
           <fieldset>
             <legend>Punkt A</legend>
