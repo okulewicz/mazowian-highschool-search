@@ -170,6 +170,7 @@ Technical details within the agreed boundaries remain Copilot's responsibility.
 | Does coverage mean all Mazowieckie schools, only Warsaw, or also cross-border commutes and neighboring transport feeds? | Open |
 | Which school types are included: licea, technika, vocational, public, private? | Open |
 | Which official school registry and GTFS providers may be used, and is their data redistributable? | The owner approved WTP Warsaw, WKD, and Polish Trains GTFS from mkuran.pl for local use. School registry and redistribution remain open. |
+| Should the owner notify PKP PLK (informacjapubliczna@plk-sa.pl) that its schedule data is being processed, as its reuse terms require, and in whose name and with what description of the use? | Open; no notification has been sent. |
 | What data refresh cadence and maximum acceptable staleness are needed? | Weekly refresh requested; maximum acceptable staleness remains open. |
 | Does “car” require car-only routes, park-and-ride, drop-off, or all of these? If OTP v2.10 cannot meet a requirement, what architecture change is acceptable? | Open |
 | Which mixed modes, departure/arrival times, accessibility needs, and acceptable routing latency should the comparison support? | Open |

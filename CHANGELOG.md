@@ -7,6 +7,8 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- Documented the 13 Dec 2026 provider feed status (expired WKD calendar, PKP PLK
+  notification requirement).
 - OSM school and stop markers (`poi` tile layer) with labels and a map legend;
   existing tile archives must be regenerated to show them.
 
