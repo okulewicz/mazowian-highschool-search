@@ -48,6 +48,7 @@ class OmikronArea:
 
 AREAS = {a.key: a for a in (
     OmikronArea("powiat-piaseczynski", "powiat piaseczyński", "https://powiatpiaseczynski.e-omikron.pl"),
+        OmikronArea("powiat-legionowski", "powiat legionowski", "https://rekrutacje-powiatlegionowski.pzo.edu.pl"),
 )}
 
 

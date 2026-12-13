@@ -103,8 +103,8 @@ class AreaConfigTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             om.OmikronArea("x", "x", "https://x.example", "secondary_commercial")
 
-    def test_only_issue_50_area_is_configured(self):
-        self.assertEqual(list(om.AREAS), ["powiat-piaseczynski"])
+    def test_issue_50_area_is_configured(self):
+        self.assertIn("powiat-piaseczynski", om.AREAS)
 
 
 class SidecarAndMainTest(unittest.TestCase):

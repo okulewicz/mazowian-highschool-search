@@ -141,6 +141,7 @@ Details and links are in issue #34. A source marked "opened" was read in full;
 | gmina Piaseczno | primary schools only | nothing for secondary schools | Snippets only |
 | CKE (matura, EWD) | per-school EWD (publisher to be verified), result reports as PDF/HTML | per-school machine-readable format not confirmed | Snippets only; publisher, format and terms not verified |
 | Asseco Omikron areas (offer tables rendered by JS; powiat piaseczynski first, issue #50) | school name, class label, profession or profile, seats | street, thresholds (XLS of qualified points returned 403, not bypassed), RSPO id | Adapter `school-details/omikron_offer.py` on synthetic fixtures only; real layout and reuse terms not verified; `source_kind` `official_public` |
+| Asseco Omikron area: powiat legionowski (issue #51; 7 schools, offer 2026/27 partial; same adapter, config `powiat-legionowski`) | school name, class label, profession or profile, seats (empty = `null`) | thresholds (only secondary sources exist, not used), street, RSPO id | Synthetic fixture only (`test_omikron_legionowski.py`); real layout and reuse terms not verified; `source_kind` `official_public` |
 
 Rule (owner, 13 Dec 2026): only official public sources (school and
 school-operator sites) are published. Secondary or commercial sources are
