@@ -171,7 +171,7 @@ Geocoder unit tests (synthetic fixtures, no regional data):
 Build the images as above. On Windows run
 `.\tests\integration\run.ps1`; on Linux run `bash tests/integration/run.sh`.
 These commands use isolated synthetic data and exercise Playwright, OTP and
-tiles without downloading regional data. Unit tests are configured in
+tiles, and the OTP street-graph reuse experiment without downloading regional data. Unit tests are configured in
 [CI](.github/workflows/ci.yml), which caches npm dependencies and also uses
 the synthetic fixture.
 

@@ -14,6 +14,11 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- Repeatable offline OTP 2.10 experiment (issue #4) showing reuse of
+  `streetGraph.obj` for unchanged OSM, GTFS-only rebuilds, and invalidation
+  after OSM or street-configuration changes, plus visibility-cache evidence;
+  documented in the routing brief. The production build does not use it yet.
+
 - Address and place (POI) search for both point A and point B in the frontend
   (issue #24): each has its own debounced query to the local geocoder
   through a log-free same-origin `/geocode/` proxy,

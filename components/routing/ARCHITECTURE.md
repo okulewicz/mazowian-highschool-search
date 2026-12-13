@@ -38,8 +38,9 @@ See the README for synthetic-model and early-boarding limitations.
   updating the volume's `routing/active` pointer.
 - Retained OTP build caches are performance aids, not graph artifacts. Keep them
   separate from published graphs and associate them with the exact OTP version,
-  build-configuration checksum, and input checksums from the manifest. Cache
-  reuse and invalidation are not implemented by the current build command.
+  build-configuration checksum, and input checksums from the manifest. The
+  current build command does not use them; `tests/integration/otp_reuse.py`
+  verifies the reuse mechanics (see below).
 - Query inputs: origin/destination coordinates, departure or arrival time,
   timezone, and supported mode/accessibility preferences.
 - Query outputs: duration, legs/modes, transfers, geometry, and clear no-route
@@ -149,19 +150,48 @@ not represented by edge geometry. OTP prunes removed entries and does not
 require manual invalidation of the visibility cache.
 
 The current build command does not use a retained street graph or task caches.
-Before implementing reuse, verify it with local synthetic OSM, DEM, and GTFS
-fixtures and pinned OTP v2.10: build and save `streetGraph.obj`, then load it
-for a GTFS-only rebuild; change the OSM fixture and confirm the sidecar check
-forces a street-graph rebuild. Also verify task-cache reuse on an identical
-build and invalidation after relevant OSM/DEM changes. CI must use only these
-small local fixtures, never the regional extract. No cache-hit experiment is
-claimed.
+
+### Reuse experiment (issue #4)
+
+`tests/integration/otp_reuse.py` is repeatable and offline: it uses the pinned
+image, `--network none`, and a tiny synthetic OSM (street plus one pedestrian
+area) and GTFS fixture. It runs in the synthetic integration run
+(`bash tests/integration/run.sh` or `.\tests\integration\run.ps1`, which
+execute it after `run.py`). With Docker and the pinned image, it also runs
+directly: `python3 tests/integration/otp_reuse.py`. It implements the
+fingerprint sidecar above (OTP image, street-relevant build config, OSM
+checksum; `gtfsDefaults` and `transitFeeds` are treated as transit-only) and
+asserts, from OTP's own log and the artifacts:
+
+| Change | Result |
+| --- | --- |
+| First build | `--buildStreet` parses OSM and writes `streetGraph.obj`; `--loadStreet` then adds transit without any OSM parsing, and the graph passes the GraphQL smoke test. |
+| Identical inputs | Sidecar matches, `--buildStreet` is skipped, `streetGraph.obj` is byte-identical. |
+| GTFS-only or `gtfsDefaults` change | Street graph reused; the full graph differs. |
+| OSM change or street-relevant config change | Fingerprint mismatch forces `--buildStreet`; the street graph differs. |
+| Stale street graph with changed OSM | OTP's `--loadStreet` succeeds silently with the old street graph, so the sidecar check is necessary. |
+| Visibility cache (`areaVisibility: true`, `cache.tasks: ["visibility"]`) | The cache file is written on a cold build; a rebuild with identical OSM logs `Loading VISIBILITY cache` and leaves the file byte-identical; a changed area replaces its content. |
+
+Findings and limits:
+
+- A separate OSM street-graph artifact is supported, but only as the coarse
+  `streetGraph.obj` reuse; there is no incremental OSM import and OTP does not
+  validate the artifact against its inputs.
+- The visibility cache has an effect only when `areaVisibility` is enabled; OTP
+  2.10 skips visibility-graph construction otherwise. OTP logs whether the cache
+  file was loaded, not per-entry hits, so per-area hits were not observed.
+- Fixture timings (about 0.8-1.0 s for `--buildStreet`, about 1 s for
+  `--loadStreet`, mostly JVM start-up) are too small to measure speed-ups; the
+  evidence is the skipped step and the log. Regional savings are unmeasured.
+- Elevation caching is not exercised (no DEM fixture), and the production build
+  does not yet use any of this. Wiring reuse into `build_graph.py` is a
+  separate task.
 
 ## Acceptance checks
 
 Test a small permitted fixture graph, unsupported modes, no-route results,
 invalid coordinates, service-date/timezone boundaries, unavailable graphs, and
 failed rebuilds. Measure click-to-route latency against the owner's agreed
-budget. Confirm street-graph reuse and invalidation with the local experiment
-above before claiming cache reuse.
+budget. The synthetic experiment above confirms street-graph reuse and
+invalidation in OTP 2.10; the production build does not use them yet.
 Real regional graph builds belong outside routine pull-request CI.

@@ -32,4 +32,5 @@ if [[ $# -gt 0 ]]; then
 else
   docker run "${common[@]}" "$update_image" /tests/fixture.py
   docker run "${common[@]}" "$update_image" /tests/run.py
+  docker run "${common[@]}" "$update_image" /tests/otp_reuse.py
 fi
