@@ -109,9 +109,10 @@ not checked in as fixed values. Treat the extract as OpenStreetMap data under
 [ODbL 1.0](https://www.openstreetmap.org/copyright). Preserve credit to
 OpenStreetMap contributors and Geofabrik's processing attribution (the
 Geofabrik download server identifies data as processed by Geofabrik GmbH and
-created by OpenStreetMap contributors). Before enabling external
-redistribution, verify and satisfy ODbL attribution/share-alike requirements
-and Geofabrik's applicable attribution terms.
+created by OpenStreetMap contributors). The owner accepted ODbL share-alike
+(13 Dec 2026), so OSM-derived tiles and data may be redistributed externally,
+provided ODbL attribution/notice stay visible and Geofabrik's applicable
+attribution terms are satisfied. This does not cover GTFS provider terms.
 
 Stream downloads to a size-limited temporary file with bounded timeouts and
 retries. Validate the response, PBF readability, and checksum before placing
