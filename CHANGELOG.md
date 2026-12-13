@@ -7,6 +7,14 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- Frontend (issues #38, #45, #103): side-by-side comparison of up to 4 classes
+  (thresholds labelled "zakwalifikowanych"/"przyjętych", missing = "brak danych",
+  profile, languages, bilingual, seats, commute), "Ustaw jako punkt B" for schools
+  with coordinates (reuses the route form), and profile filters: category tags and
+  extended subjects (any/all), class type and technikum profession, with the
+  mapping in `components/frontend/config/profile-tags.json`. Unknown values never
+  exclude a class. No contract change; synthetic fixtures only.
+
 - Shared Asseco Omikron adapter (issue #50, `school-details`): offer-table parser
   and a manual Playwright connector (one visit, no 403 bypass, needs
   `--terms-confirmed`), one config entry per area; `powiat-piaseczynski` first.

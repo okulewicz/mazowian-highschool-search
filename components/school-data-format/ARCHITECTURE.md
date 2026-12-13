@@ -120,6 +120,29 @@ Extra fields by school type or class type (flat, `null` when not applicable):
 - **non-point requirements** (portfolio, trials, certificates):
   `non_point_requirements_raw`, text only, never turned into points.
 
+## Profile filter (issue #45)
+
+Specification implemented by the frontend (the issue's recommendations; the owner
+has not confirmed them yet, see the open-questions table in the main
+architecture). It needs no contract change:
+
+- **Model:** a flat filter by `extended_subjects` plus category tags; no tree.
+- **Tags:** `humanistyczne`, `ścisłe`, `przyrodnicze`, `językowe`, `sportowe`,
+  `artystyczne`, `inne`. A class may have several (union over its subjects).
+  A subject that is not in the mapping gets `inne`.
+- **Mapping:** subject code -> tags (and `class_type` -> tags) is the
+  configuration file `components/frontend/config/profile-tags.json`, not code;
+  the repository owner maintains it. Codes are the `extended_subjects` values.
+- **Class types** (sportowy, dwujezyczny, mundurowy, ...) have their own filter on
+  `class_type`, not on subjects (the `sportowe` tag is derived from sport class
+  types).
+- **Technikum:** a separate filter on `profession`/`profession_raw`, not mixed
+  with the liceum profiles.
+- **Logic:** several choices combine with any (OR, default) or all (AND). A
+  class with unknown (`null`) `extended_subjects` or `class_type` is never
+  excluded by these filters.
+- Counting real profiles needs the real data and stays outside the repository.
+
 ## JSON Schemas and fixtures
 
 `schemas/classes.schema.json` and `schemas/schools.schema.json` (draft 2020-12,

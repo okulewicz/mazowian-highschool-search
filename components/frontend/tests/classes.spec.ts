@@ -52,3 +52,57 @@ test("says so when the classes artifact is not published", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#schools-status")).toContainText("Brak opublikowanych danych o klasach");
 });
+
+test("filters by profile tags and subjects, compares classes side by side and sets a school as point B", async ({ page }) => {
+  await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
+  const queries: string[] = [];
+  await page.route("**/otp/gtfs/v1", async (route) => {
+    queries.push(route.request().postData() ?? "");
+    const start = "2026-12-14T07:55:00+01:00", end = "2026-12-14T08:35:00+01:00";
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { planConnection: { edges: [
+      { node: { start, end, generalizedCost: 1000, legs: [{ mode: "WALK", from: { name: "A" }, to: { name: "B" }, route: null, legGeometry: null }] } },
+    ] } } }) });
+  });
+  await page.goto("/");
+  const list = page.locator("#schools-list");
+  await expect(page.locator("#schools-status")).toContainText("Szkoły: 4 z 4");
+
+  await page.getByLabel("ścisłe", { exact: true }).check();
+  await expect(page.locator("#schools-status")).toContainText("Szkoły: 3 z 4");
+  await expect(list).not.toContainText("1A - (O) - pol, hist");
+  await expect(list).toContainText("Technik programista");
+  await page.getByLabel("ścisłe", { exact: true }).uncheck();
+  await page.locator("#schools-filters summary").click();
+  await page.getByLabel("fizyka (fiz)").check();
+  await expect(list).toContainText("1C - (S) - mat, fiz, ang");
+  await expect(list).not.toContainText("1A - (O) - mat, geo, ang");
+  await page.getByLabel("fizyka (fiz)").uncheck();
+  await page.locator("#f-class-type").selectOption("sportowy");
+  await expect(list).toContainText("Kategorie profilu");
+  await expect(list).not.toContainText("1B - (D)");
+  await page.locator("#f-class-type").selectOption("");
+
+  await page.getByLabel("Porównaj: 1A - (O) - mat, geo, ang (ang - niem)", { exact: true }).check();
+  await page.getByLabel("Porównaj: Technik programista - mat (ang - niem)", { exact: true }).check();
+  const table = page.locator("#compare-table");
+  await expect(page.locator("#compare-status")).toContainText("Porównanie: 2 z 4");
+  await expect(table).toContainText("Próg zakwalifikowanych 2026: min 150,5, mediana 171,25, max 190");
+  await expect(table).toContainText("brak danych - oficjalnych progów nie ma");
+  await expect(table).toContainText("Technik programista");
+  await expect(page.locator("#compare-warnings")).toContainText("niezweryfikowana");
+  await page.getByRole("button", { name: "Usuń z porównania: Technikum Testowe nr 2: Technik programista - mat (ang - niem)" }).click();
+  await expect(page.locator("#compare-status")).toContainText("Porównanie: 1 z 4");
+
+  await page.getByRole("button", { name: "Ustaw jako punkt B: Liceum Testowe nr 1" }).click();
+  await expect(page.locator("#to-lat")).toHaveValue("52.240000");
+  await expect(page.locator("#to-lon")).toHaveValue("20.980000");
+  await expect(page.locator("#to-status")).toContainText("Ustawiono punkt B: Liceum Testowe nr 1");
+  await expect(page.getByRole("button", { name: /Ustaw jako punkt B: Technikum/ })).toHaveCount(0);
+  await page.locator("#from-lat").fill("52.23");
+  await page.locator("#from-lon").fill("21.0");
+  await page.locator("#departure").fill("2026-12-14T07:55");
+  await page.getByRole("button", { name: "Wyznacz trasę" }).click();
+  await expect(page.locator("#status")).toContainText("Czas podróży: 40 min.");
+  expect(queries.at(-1)).toContain("52.24");
+});

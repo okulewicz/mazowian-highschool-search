@@ -33,3 +33,13 @@ button { margin-top: .75rem; background: #175c78; color: white; border: 0; curso
 .threshold { font-size: .9rem; margin: .25rem 0; }
 label.inline { display: flex; gap: .5rem; align-items: center; }
 label.inline input { width: auto; }
+.compare-scroll { overflow-x: auto; }
+#compare-table { border-collapse: collapse; font-size: .85rem; }
+#compare-table th, #compare-table td { padding: .3rem .4rem; border: 1px solid #cbd5db; vertical-align: top; text-align: left; min-width: 8rem; }
+#compare-table thead th { background: #e3eaed; }
+#compare-table tbody th { background: #f4f7f8; font-weight: 600; }
+#compare-warnings { margin: .25rem 0; padding-left: 1.2rem; }
+.compare-toggle { margin: .25rem 0; font-size: .9rem; }
+#f-tags, #f-subjects { display: flex; flex-wrap: wrap; gap: 0 .75rem; }
+#f-tags label, #f-subjects label { margin: .15rem 0; }
+.set-destination { margin-top: .25rem; }

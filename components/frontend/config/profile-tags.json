@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "note": "Mapowanie przedmiot rozszerzony -> tagi kategorii profilu (issue #45). Konfiguracja, nie kod; klucze to kody z extended_subjects bez wielkości liter i polskich znaków. Propozycja do zatwierdzenia przez właściciela.",
+  "tags": ["humanistyczne", "ścisłe", "przyrodnicze", "językowe", "sportowe", "artystyczne", "inne"],
+  "subjects": {
+    "pol": { "name": "język polski", "tags": ["humanistyczne"] },
+    "hist": { "name": "historia", "tags": ["humanistyczne"] },
+    "wos": { "name": "wiedza o społeczeństwie", "tags": ["humanistyczne"] },
+    "fil": { "name": "filozofia", "tags": ["humanistyczne"] },
+    "hs": { "name": "historia sztuki", "tags": ["humanistyczne", "artystyczne"] },
+    "mat": { "name": "matematyka", "tags": ["ścisłe"] },
+    "fiz": { "name": "fizyka", "tags": ["ścisłe"] },
+    "inf": { "name": "informatyka", "tags": ["ścisłe"] },
+    "biol": { "name": "biologia", "tags": ["przyrodnicze"] },
+    "chem": { "name": "chemia", "tags": ["przyrodnicze"] },
+    "geo": { "name": "geografia", "tags": ["przyrodnicze"] },
+    "ang": { "name": "język angielski", "tags": ["językowe"] },
+    "niem": { "name": "język niemiecki", "tags": ["językowe"] },
+    "fr": { "name": "język francuski", "tags": ["językowe"] },
+    "hiszp": { "name": "język hiszpański", "tags": ["językowe"] },
+    "ros": { "name": "język rosyjski", "tags": ["językowe"] },
+    "wl": { "name": "język włoski", "tags": ["językowe"] },
+    "lac": { "name": "język łaciński i kultura antyczna", "tags": ["humanistyczne", "językowe"] },
+    "muz": { "name": "muzyka", "tags": ["artystyczne"] },
+    "plast": { "name": "plastyka", "tags": ["artystyczne"] }
+  },
+  "class_types": {
+    "sportowy": ["sportowe"],
+    "mistrzostwa sportowego": ["sportowe"]
+  }
+}
