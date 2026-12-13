@@ -121,6 +121,33 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   and writes the sidecar `plan.xlsx.meta.json` (`source_url`, `retrieved_at`).
 - On the 2026/2027 file it parsed 325 rows and 0 unparsed.
 
+## Source adapter: Asseco Omikron (shared, issue #50 first)
+
+- One shared adapter for all Omikron areas: `omikron_offer.py` (parser) and
+  `fetch_omikron_files.py` (connector). An area is one `OmikronArea` entry in
+  `AREAS` (key, name, https page URL); only `powiat-piaseczynski` (issue #50)
+  is configured. Later areas (#51, #68, #69, #70) add one entry each, not new code.
+- **Rule (owner, 13 Dec 2026): only official public sources** (school and
+  school-operator sites). Secondary or commercial sources are never ingested;
+  `OmikronArea` rejects any `source_kind` other than `official_public`, and
+  `source_kind` is written to the output `metadata`.
+- Connector: Omikron needs JavaScript, so it renders the page in an ordinary
+  Chromium; one visit to the area page, no link following, https and the area
+  host only (also for redirects), output outside the repository, sidecar
+  `OUTPUT.html.meta.json`. Any non-2xx status (for example 403) stops the run:
+  no retry, no bypass. Disabled without `--terms-confirmed` (terms unconfirmed).
+  `fetch_omikron_files.py --terms-confirmed powiat-piaseczynski OUT/oferta.html`.
+- Parser: `omikron_offer.py AREA INPUT.html OUTPUT.json`. Finds exactly one table
+  whose header is `szkoła`, `oddział`, optional `zawód / profil`, `liczba miejsc`
+  (aliases in `COLUMNS`); any other header raises. Records: `school_name`,
+  `class_label_raw`, `profession_or_profile_raw`, `seats`, `school_year` (cycle
+  from the page title when unambiguous), `source_row`. Bad rows go to `unparsed`
+  with a reason; empty cells are `null`. No `school_id` yet: join by name via
+  `school-discovery` once its id function exists.
+- Not verified: the real page layout (the header aliases are an assumption; the
+  site was not fetched because terms are unconfirmed). Historical XLS points
+  returned 403 and are out of scope.
+
 ## Implementation round
 
 1. Agree on years, point interpretation, and fee comparison rules with owner.
