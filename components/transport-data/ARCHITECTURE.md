@@ -93,8 +93,7 @@ entry carries `license`, `attribution`, `terms_url` and an `approval_note`
 citing the decision. Radom sets `require_last_modified`: refresh fails rather than publish without the server's `Last-Modified` header, since its regulamin requires disclosing the last update. The manifest copies them, plus the server's
 `Last-Modified` header as `source_last_modified`, and the frontend lists them
 under the schedule sources. Realtime endpoints exist but nothing consumes them,
-so they are not registered. Refresh is all-or-nothing: one failing regional
-feed keeps the previous snapshot for all feeds.
+so they are not registered. The regional entries are `optional`: if one fails to download or validate (or Radom lacks `Last-Modified`), refresh logs a warning and publishes the snapshot without it, so WKD/WTP/PKP updates continue; the other entries stay required and a failure keeps the previous snapshot.
 
 | Feed | URL | Terms found | Calendar (14 Dec 2026) |
 |---|---|---|---|

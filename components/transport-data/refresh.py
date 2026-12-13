@@ -201,13 +201,21 @@ def refresh(source_config, snapshot_root, downloader=_download_with_retry, publi
 
         for feed in config["gtfs"]:
             gtfs_path = staging / f"{feed['id']}.gtfs.zip"
-            metadata = downloader(feed["url"], gtfs_path, MAX_GTFS_BYTES)
-            if feed.get("require_last_modified") and not metadata.get("source_last_modified"):
-                raise ValueError(f"Source {feed['id']} did not report a Last-Modified header, required by its terms")
-            metadata.update({"id": feed["id"], "kind": "static-gtfs", "license": feed["license"], "attribution": feed["attribution"]})
-            metadata.update({key: feed[key] for key in ("terms_url", "approval_note") if feed.get(key)})
-            metadata.update(_validate_gtfs(gtfs_path, feed))
-            metadata.update(_record_validity(gtfs_path))
+            try:
+                metadata = downloader(feed["url"], gtfs_path, MAX_GTFS_BYTES)
+                if feed.get("require_last_modified") and not metadata.get("source_last_modified"):
+                    raise ValueError(f"Source {feed['id']} did not report a Last-Modified header, required by its terms")
+                metadata.update({"id": feed["id"], "kind": "static-gtfs", "license": feed["license"], "attribution": feed["attribution"]})
+                metadata.update({key: feed[key] for key in ("terms_url", "approval_note") if feed.get(key)})
+                metadata.update(_validate_gtfs(gtfs_path, feed))
+                metadata.update(_record_validity(gtfs_path))
+            except Exception as error:
+                if not feed.get("optional"):
+                    raise
+                # An optional feed must not block updates of the other feeds; it is left out of this snapshot.
+                gtfs_path.unlink(missing_ok=True)
+                print(f"WARNING: optional GTFS feed {feed['id']} skipped: {error}", file=sys.stderr, flush=True)
+                continue
             if metadata["service_valid_to"] and metadata["service_valid_to"] < datetime.now(timezone.utc).date().isoformat():
                 # Keep the newest available feed; the manifest's service_valid_to lets the UI warn.
                 print(f"WARNING: GTFS feed {feed['id']} expired on {metadata['service_valid_to']}; keeping the latest available version", file=sys.stderr, flush=True)
