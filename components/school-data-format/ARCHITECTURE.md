@@ -27,10 +27,19 @@ table.
   the owner's JSON decision). No database server and no catalog API.
 - **History**: `classes.json` keeps one record per class per school year.
 - **Parser output** becomes `classes.json` directly; `school_id` is derived from
-  district and name once, then frozen (see Identity).
+  district and name once, then frozen (see Identity). Warsaw points files have no
+  address, so these ids start as `id_status: "provisional"` and become
+  `"confirmed"` only after the plan/RSPO address matching. Records with a
+  provisional id or an `ambiguous_key` flag are not authoritative: the frontend
+  must show or exclude them explicitly, never treat them as verified.
 - Publication is atomic with the last known good version retained, like the
   other data components. Data and schema are versioned separately from code and
   image tags.
+- **Publication gate:** the files are internal artifacts (local or LAN use) until
+  the reuse terms of each source are confirmed. Public publication of data
+  derived from a source needs that permission and its attribution recorded
+  first; sources with unverified terms (Warsaw files, CKE, powiat files, RSPO
+  redistribution) stay out of any public deployment until then.
 
 ## File envelope
 
@@ -79,7 +88,7 @@ always kept next to parsed values.
 | `street`, `number`, `postcode`, `city`, `district`, `gmina`, `powiat` | `district` only for Warsaw; the Warsaw plan file has the street but no number |
 | `lat`, `lon`, `geocode_status` | WGS84; status unknown / matched / ambiguous; never invented |
 | `website_url` | validated before it is fetched |
-| `flags` | for example `possible_rename` |
+| `flags` | for example `possible_rename`, `ambiguous_key` |
 | `source`, `retrieved_at`, `source_year` | provenance |
 
 ## `classes.json` record (one per class per school year)
@@ -88,7 +97,7 @@ Common fields:
 
 | Field | Notes |
 | --- | --- |
-| `class_id`, `school_id`, `school_year` | for example `2026/2027` |
+| `class_id`, `school_id`, `school_year`, `id_status` | for example `2026/2027`; `id_status` is provisional or confirmed |
 | `class_label_raw`, `class_code` | the raw label is always kept |
 | `class_type` | ogolnodostepny, dwujezyczny, integracyjny, sportowy, mistrzostwa sportowego, wstepny, mundurowy, miedzynarodowy (values seen in the Warsaw 2026 file) |
 | `extended_subjects` | list, up to three, for example `["mat","geo","ang"]` |
