@@ -142,6 +142,13 @@ Details and links are in issue #34. A source marked "opened" was read in full;
 | gmina Piaseczno | primary schools only | nothing for secondary schools | Snippets only |
 | VULCAN Nabor style area pages (shared adapter; first config: powiat warszawski zachodni, #85) | school name, class label, extended subjects, seats, admission cycle (assumed table layout) | thresholds, street, RSPO id | Adapter and synthetic tests only (`school-details/vulcan_nabor.py`); layout not yet checked on a real page; #85 names own school portals, not VULCAN; terms of reuse not confirmed (connector disabled without `--terms-confirmed`) |
 | CKE (matura, EWD) | per-school EWD (publisher to be verified), result reports as PDF/HTML | per-school machine-readable format not confirmed | Snippets only; publisher, format and terms not verified |
+| Asseco Omikron areas (offer tables rendered by JS; powiat piaseczynski first, issue #50) | school name, class label, profession or profile, seats | street, thresholds (XLS of qualified points returned 403, not bypassed), RSPO id | Adapter `school-details/omikron_offer.py` on synthetic fixtures only; real layout and reuse terms not verified; `source_kind` `official_public` |
+
+Rule (owner, 13 Dec 2026): only official public sources (school and
+school-operator sites) are published. Secondary or commercial sources are
+skipped. Adapters record this as `source_kind: "official_public"` in the parser
+metadata (an equivalent per-record provenance field in the `source` of the
+published files).
 
 Consequences for the contract:
 

@@ -160,6 +160,36 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   `source_url` and `retrieved_at` (nullable, from the sidecar).
 - Tests (`test_vulcan_nabor.py`) use a synthetic inline page only.
 
+## Source adapter: Asseco Omikron (shared, issue #50 first)
+
+- One shared adapter for all Omikron areas: `omikron_offer.py` (parser) and
+  `fetch_omikron_files.py` (connector). An area is one `OmikronArea` entry in
+  `AREAS` (key, name, https page URL); only `powiat-piaseczynski` (issue #50)
+  is configured. Later areas (#51, #68, #69, #70) add one entry each, not new code.
+- **Rule (owner, 13 Dec 2026): only official public sources** (school and
+  school-operator sites). Secondary or commercial sources are never ingested;
+  `OmikronArea` rejects any `source_kind` other than `official_public`, and
+  `source_kind` is written to the output `metadata`.
+- Connector: Omikron needs JavaScript, so it renders the page in an ordinary
+  Chromium; one visit to the area page, no link following, https and the area
+  host only (also for redirects), output outside the repository, sidecar
+  `OUTPUT.html.meta.json`. Any non-2xx status (for example 403) stops the run:
+  no retry, no bypass. Disabled without `--terms-confirmed` (terms unconfirmed).
+  `fetch_omikron_files.py --terms-confirmed powiat-piaseczynski OUT/oferta.html`.
+- Parser: `omikron_offer.py AREA INPUT.html OUTPUT.json`. Finds exactly one table
+  whose header is `szkoła`, `oddział`, optional `zawód / profil`, `liczba miejsc`
+  (aliases in `COLUMNS`); any other header raises. Records: `school_name`,
+  `class_label_raw`, `profession_or_profile_raw`, `seats`, `school_year` (cycle
+  from the page title when unambiguous), `source_row`. The output is a
+  non-published intermediate (`metadata` has `schema_version` 1; the
+  `classes.json` writer still has to be added). The CLI refuses to write without a
+  valid sidecar (`source_url` on the area host, `retrieved_at`). Bad rows go to `unparsed`
+  with a reason; empty cells are `null`. No `school_id` yet: join by name via
+  `school-discovery` once its id function exists.
+- Not verified: the real page layout (the header aliases are an assumption; the
+  site was not fetched because terms are unconfirmed). Historical XLS points
+  returned 403 and are out of scope.
+
 ## Implementation round
 
 1. Agree on years, point interpretation, and fee comparison rules with owner.

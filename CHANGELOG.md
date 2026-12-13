@@ -7,6 +7,10 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- Shared Asseco Omikron adapter (issue #50, `school-details`): offer-table parser
+  and a manual Playwright connector (one visit, no 403 bypass, needs
+  `--terms-confirmed`), one config entry per area; `powiat-piaseczynski` first.
+  Only official public sources (`source_kind: official_public`). Synthetic tests only.
 - Data contract `components/school-data-format` (documentation only, issue #41):
   published school data as static JSON files (`schools.json`, `classes.json`, later
   `school_results.json`) with a shared envelope (`schema_version`, `records`),
