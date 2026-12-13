@@ -118,7 +118,11 @@ def street_graph(workdir):
     """Reuse streetGraph.obj only when every recorded fingerprint matches."""
     graph, sidecar = workdir / "streetGraph.obj", workdir / SIDECAR
     wanted = street_fingerprint(workdir)
-    if graph.is_file() and sidecar.is_file() and json.loads(sidecar.read_text()) == wanted:
+    try:
+        recorded = json.loads(sidecar.read_text())
+    except (OSError, ValueError):
+        recorded = None  # missing or corrupt sidecar: treat as a miss
+    if graph.is_file() and recorded == wanted:
         return "hit", 0.0, ""
     graph.unlink(missing_ok=True)
     sidecar.unlink(missing_ok=True)
@@ -194,6 +198,8 @@ def main():
               "a street-config change must rebuild the street graph")
 
         write_inputs(workdir, departure="08:05:00")
+        (workdir / SIDECAR).write_text("{")
+        check(full_build(workdir)["street"] == "miss", "a corrupt sidecar must force a rebuild")
         cache_before = sha256_file(cache)
         (workdir / "streetGraph.obj").unlink()
         (workdir / SIDECAR).unlink()
