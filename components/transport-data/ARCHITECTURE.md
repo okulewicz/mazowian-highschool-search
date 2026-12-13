@@ -1,13 +1,15 @@
 # Transport data refresh process
 
 Status: local refresh, tile generation and scheduling implemented; regional
-operation, rollback and source approval for redistribution remain unverified.
+operation and rollback remain unverified. External redistribution is approved
+only for OSM-derived tiles and data (ODbL share-alike accepted); GTFS provider
+terms are still unapproved for redistribution.
 Read [the main architecture](../../ARCHITECTURE.md) first.
 
 The owner approved local use of WTP Warsaw, WKD, and Polish Trains GTFS from
-mkuran.pl, and requested weekly map-data updates. External redistribution is
-not approved by that decision. Self-hosted map tiles are generated from the
-Geofabrik snapshot for the frontend.
+mkuran.pl, and requested weekly map-data updates. External redistribution of
+GTFS-derived data is not approved by that decision. Self-hosted map tiles are
+generated from the Geofabrik snapshot for the frontend.
 The default and `docker-compose.wkd.yml` configurations use only OSM and CC0
 WKD data. The separate `docker-compose.wtp.yml` adds WTP for local use at the
 owner's direction; the detailed ZTM terms were unavailable (HTTP 403). The
