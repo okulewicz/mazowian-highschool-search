@@ -14,16 +14,22 @@ configuration) and holds no user data.
 
 ## Inputs and outputs
 
-- Input: a Photon search index limited to Mazovia, built by the owner's
+- Build input: a Photon search index limited to Mazovia, built by the owner's
   decision from the same Geofabrik OSM snapshot as the tiles (ODbL), via a
   Nominatim import and Photon's export/import. Record the snapshot identity in
   the manifest so tiles, graph and geocoder editions can be compared.
-- Output: the Photon HTTP search API (GeoJSON), reachable only on the compose
-  network and through the frontend's same-origin proxy.
+- Query input (from the frontend, through the proxy): a forward search with
+  free text (`q`), a result limit and a language, optionally biased to the
+  Mazovian area. Reverse geocoding (`lat`/`lon`) is optional and stays out of
+  scope until the open point below is decided.
+- Query output: Photon GeoJSON features (coordinates, name, address parts,
+  OSM type/ID); the frontend must handle empty and ambiguous results. The
+  API is reachable only on the compose network and through the frontend's
+  same-origin proxy.
 - The Photon release and the index format must be compatible. Pin the Photon
   version (latest release checked: 1.3.0), the Nominatim image and the source
-  snapshot checksum.
-  Record source, retrieval time, edition and ODbL attribution in a manifest.
+  snapshot checksum. Record source, retrieval time, edition and ODbL
+  attribution in a manifest.
 
 ## Rules
 

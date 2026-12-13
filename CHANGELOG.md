@@ -5,11 +5,6 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
-### Added
-
-- Documented the self-hosted Photon `geocoder` component (issue #24) as the
-  seventh component, following the owner's decision.
-
 ### Changed
 
 - Recorded the owner's acceptance of ODbL share-alike for redistributing
@@ -18,6 +13,9 @@ All notable changes to this project are documented here, following
   feed is kept with a warning and the UI shows its validity dates.
 
 ### Added
+
+- Documented the self-hosted Photon `geocoder` component (issue #24) as the
+  seventh component, with a Mazovia-only index, following the owner's decision.
 
 - Documented the 13 Dec 2026 provider feed status (expired WKD calendar, PKP PLK
   notification requirement).

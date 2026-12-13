@@ -4,7 +4,7 @@ Read [the main architecture](../ARCHITECTURE.md) before making product changes.
 Then read `components/<component>/ARCHITECTURE.md` for every component affected
 by the task. These briefs are the handoff documents for successive rounds.
 
-- Respect the owner's six component boundaries and the open-questions table.
+- Respect the owner's seven component boundaries and the open-questions table.
   Ask for decisions that change scope or boundaries; choose ordinary technical
   details yourself and document them in the affected brief.
 - Implement only the requested round. This repository starts as documentation
