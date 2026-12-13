@@ -1,6 +1,7 @@
 # School website and location discovery process
 
-Status: placeholder; no discovery code or catalog exists yet.
+Status: the shared `school_id` function and a Photon-based coordinate lookup exist
+(issue #103, Warsaw); no catalog extraction or RSPO import yet.
 Read [the main architecture](../../ARCHITECTURE.md) first.
 
 ## Responsibility and boundary
@@ -37,6 +38,36 @@ The full file format is in the [data contract](../school-data-format/ARCHITECTUR
   matching needs the admission plan (`Plan naboru`) or RSPO.
 - Ids are assigned here, through one shared function; `school-details` and the
   parsers must not invent their own scheme.
+
+## Implemented (issue #103)
+
+- `school_id.py`: `IdRegistry(existing_records).resolve(district, name, street=None,
+  school_type=None)` returns the `school_id`, `flags` and whether the id was created.
+  Ids are `<district-slug>-<name-slug>` (diacritics folded). The registry is loaded
+  from the previous `schools.json`, so ids are frozen and aliases match. Rules:
+  same key with known equal street and type is the same school (an identical
+  repeat, including both unknown, too); a different known street or type gets a
+  numeric suffix (`-2`); a match with an unknown street or type on one side is kept
+  and flagged `ambiguous_key` (never merged silently; the candidates are reported);
+  a name missing from a non-empty registry is a new id flagged `possible_rename`
+  (an empty registry flags nothing). Confirming a rename means adding the old name
+  to `aliases` of the record; that is a manual review step. The Warsaw writer
+  (`school-details/warsaw_artifacts.py`) uses it; other adapters must too.
+- `geocode_schools.py`: coordinates from the self-hosted Photon of
+  `components/geocoder` (OpenStreetMap, ODbL; attribution kept in
+  `geocode_source`; no external geocoder). Query `<name> Warszawa`; accepts only
+  `amenity=school|college` features in Warsaw with a matching name (and street when
+  both are known). One place (candidates within 150 m are one) gives `matched`,
+  `lat`, `lon`, `geocode_precision: "poi"`; several places give `ambiguous`
+  without coordinates; none gives `unknown`. Nothing is derived from a street name,
+  so schools missing in OSM or named differently stay without coordinates (the
+  UI says "brak współrzędnych"). Offline tests use a fake fetcher. Manual run:
+  `docker compose --profile jobs run --rm school-data` does it as part of the local
+  publication (see the school-details brief); standalone, from a container on the
+  compose network with the geocoder running:
+  `python geocode_schools.py schools.json --photon http://geocoder:2322` (updates
+  the file in place; `--force` redoes matched schools). Queries are not logged.
+- Tests: `python3 -m unittest discover -s components/school-discovery -p 'test_*.py'`.
 
 ## Implementation round
 

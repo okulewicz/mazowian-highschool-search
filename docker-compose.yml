@@ -72,6 +72,16 @@ services:
     command: ["once"]
     profiles: ["jobs"]
 
+  school-data:
+    build:
+      context: .
+      dockerfile: components/school-details/Dockerfile
+    volumes:
+      - transport-data:/data
+      - ${SCHOOL_DATA_INPUT_DIR:-./.data/school-input}:/input:ro
+    command: ["--input", "/input", "--data-root", "/data", "--photon", "http://geocoder:2322", "--local-use-only"]
+    profiles: ["jobs"]
+
   scheduler:
     build:
       context: .
