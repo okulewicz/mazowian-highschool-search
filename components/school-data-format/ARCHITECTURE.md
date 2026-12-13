@@ -103,7 +103,8 @@ Common fields:
 | `extended_subjects` | list, up to three, for example `["mat","geo","ang"]` |
 | `language_track_raw`, `languages` | for example `ang - niem`; parsed form optional |
 | `groups_count`, `seats` | from the admission plan |
-| `min_points`, `max_points`, `median_points` | previous round; `points_note` keeps text such as `Laureat`; `points_year`, `points_scale` (200 for the 8th-grade recruitment) |
+| `min_points`, `max_points`, `median_points` | previous round; a missing official threshold is `null`, never `0` (the UI says "brak danych - oficjalnych progów nie ma"); `points_note` keeps text such as `Laureat`; `points_year`, `points_scale` (200 for the 8th-grade recruitment) |
+| `points_kind` | which threshold `min_points`/`max_points`/`median_points` are: `zakwalifikowani` (qualified; the Warsaw table is "zakwalifikowani do przyjecia") or `przyjeci` (admitted), `null` when unknown. Never mix kinds in one record (owner decision, issue #38) |
 | `source_url`, `retrieved_at`, `parse_status` | parsed / partial / unparsed |
 
 Extra fields by school type or class type (flat, `null` when not applicable):
@@ -117,6 +118,18 @@ Extra fields by school type or class type (flat, `null` when not applicable):
   `bilingual_note`.
 - **non-point requirements** (portfolio, trials, certificates):
   `non_point_requirements_raw`, text only, never turned into points.
+
+## JSON Schemas and fixtures
+
+`schemas/classes.schema.json` and `schemas/schools.schema.json` (draft 2020-12,
+`schema_version` 1, unknown properties allowed) describe the records above. The
+frontend has synthetic fixtures in `components/frontend/tests/fixtures/`
+(fictional schools; unknown vs zero, `Laureat`, technikum with profession,
+bilingual class, provisional id, a second school year, an invalid record); a
+frontend unit test checks that they only use fields and enum values from the
+schemas. Producers do not validate against the schemas in CI yet.
+The frontend serves the files as `/data/schools.json` and `/data/classes.json`
+from `/data/school-data/current/` of the shared data volume.
 
 ## `school_results.json` (later, issue #37)
 
@@ -161,6 +174,6 @@ Consequences for the contract:
 
 ## Status of the implementation
 
-Not started: the JSON Schemas, the id function (`school-discovery`), the
+Done: the JSON Schemas for `schools.json`/`classes.json` and the first consumer (frontend classes view, fixtures only). Not started: producer-side schema validation in CI, the id function (`school-discovery`), the
 `schools.json` writer, the `classes.json` writer for the Warsaw parser (today it
 writes raw records with `metadata`), and the parser of the admission plan XLSX.

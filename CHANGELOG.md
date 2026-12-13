@@ -23,6 +23,13 @@ All notable changes to this project are documented here, following
   minimum, maximum and median points from the city's published PDF; unrecognised
   layouts stay unparsed. Offline tests only; no downloaded data is committed.
 - Getting started chapter in the README: start the application from scratch.
+- Frontend view of school classes for Warsaw (issue #38, first slice): classes
+  with profile/profession, language, bilingual flag and seats; thresholds
+  labelled as qualified or admitted, `null` shown as "brak danych - oficjalnych
+  progów nie ma"; filters by school type, profile, language, bilingual classes,
+  points and travel time (existing OTP routing). Data contract gained
+  `points_kind` and JSON Schemas; tested on synthetic fixtures only, no data
+  publisher yet.
 - Routing API fixture checks (issue #6): the pinned OTP is exercised for
   bicycle routes, empty no-route results, and clear errors for unsupported modes
   and out-of-range coordinates; the health command has a missing-graph test; the

@@ -94,6 +94,51 @@ No project backend, accounts, or server-side project storage.
 - Display source years/editions, stale data, and unknown fields. Historical
   cutoffs and rankings are context, not admission predictions.
 
+## School classes view (issue #38, first slice)
+
+- Scope: the school details/classes list for Warsaw data in the side panel
+  ("Szkoły i klasy (Warszawa)"); `src/school-classes.ts` is the pure model
+  (validation, join, filters, threshold text), `src/classes-view.ts` the DOM.
+  Not yet: side-by-side comparison, selecting a school as point B, EWD, a map
+  layer of catalog schools.
+- Input: `/data/schools.json` and `/data/classes.json` (envelope and fields in
+  the [data contract](../school-data-format/ARCHITECTURE.md); nginx serves them
+  from `/data/school-data/current/` of the data volume with `no-cache`). The
+  client rejects other `schema_version`s, skips records without `school_id`
+  (and reports how many), ignores unknown fields and lists only the newest
+  school year per school. A missing `classes.json` shows "Brak opublikowanych
+  danych"; a missing `schools.json` shows `school_id` instead of names.
+  No publisher exists yet: development and e2e use the synthetic fixtures in
+  `tests/fixtures/` (fictional schools, no real data).
+- Each class shows type, profile/profession (technikum: `profession` or
+  `profession_raw`; liceum: `profile_name` or extended subjects), language,
+  bilingual flag and language, groups, seats, school year, retrieval time and
+  an http(s)-only source link. Records with a provisional id or the
+  `ambiguous_key` flag carry a visible "niezweryfikowane" warning.
+- Thresholds (owner decisions, issue #38): a missing threshold is `null` and
+  reads "brak danych - oficjalnych progów nie ma"; a published `0` is treated
+  as missing, never shown. "Zakwalifikowanych" and "przyjętych" thresholds
+  (`points_kind`) are labelled separately; an unknown kind says so. Texts such as
+  `Laureat` are shown as a source note. Thresholds are context, not a
+  prediction.
+- Filters (owner decision): school type, profile/profession and language
+  (case- and diacritics-insensitive substring over the shown profile/language
+  and raw label), bilingual only, district, name/street, "my points" (shows
+  classes with a threshold up to that value; classes without a threshold stay
+  unless "hide classes without an official threshold" is ticked) and maximum
+  travel time. The profile filter is plain text; the category-tag model of
+  issue #45 is undecided and not implemented.
+- Travel time (issue #39, first slice): the button sends one existing
+  `planConnection` request (`route.ts`, same mode/departure as the route form)
+  from point A to each visible school that has coordinates, one at a time
+  (250 ms gap, at most 20 schools per click, within the proxy rate limit) and
+  shows the OTP duration. The maximum-time filter hides only schools whose
+  computed time is higher; schools without coordinates, without a route or not
+  yet computed stay visible and say so. Changing point A, date or mode clears
+  the estimates. No transfers/margin ranking, EWD or combined comparison yet.
+  School coordinates need `lat`/`lon` in `schools.json` (the Warsaw files have
+  none; geocoding is `school-discovery` work).
+
 ## Implementation round
 
 1. The TypeScript client renders locally generated tiles, lets the user choose
