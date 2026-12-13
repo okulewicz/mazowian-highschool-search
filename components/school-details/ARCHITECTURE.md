@@ -125,8 +125,8 @@ legend are skipped; any other non-empty row goes to `unparsed`.
 
 - One shared adapter for all Omikron areas: `omikron_offer.py` (parser) and
   `fetch_omikron_files.py` (connector). An area is one `OmikronArea` entry in
-  `AREAS` (key, name, https page URL); only `powiat-piaseczynski` (issue #50)
-  is configured. Later areas (#51, #68, #69, #70) add one entry each, not new code.
+  `AREAS` (key, name, https page URL); configured so far: `powiat-piaseczynski` (issue #50),
+  `powiat-legionowski` (#51). Later areas (#68, #69, #70) add one entry each, not new code.
 - **Rule (owner, 13 Dec 2026): only official public sources** (school and
   school-operator sites). Secondary or commercial sources are never ingested;
   `OmikronArea` rejects any `source_kind` other than `official_public`, and
