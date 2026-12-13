@@ -29,7 +29,9 @@ confirmed terms first and several portals need JavaScript rendering.
 
 ## Per county
 
-| Area | System / URL | Schools found | Offer 2026/27 | Thresholds | Reuse terms |
+This is a reconnaissance survey, not a source registry: the figures use different units and years per row, and concrete source URLs, owners, formats, granularity, update dates and technikum coverage are tracked in the per-area issues (#50-#90) and recorded in the school-data-format source table when an adapter is added.
+
+| Area | System / URL | Schools found (unit varies, stated per cell) | Offer (year as stated per cell; unstated = unknown) | Thresholds | Reuse terms |
 |---|---|---|---|---|---|
 | Warsaw | Asseco Omikron; plan naboru XLSX | 325 plan rows | plan only, no extended subjects | official PDF (parsed locally) | unconfirmed |
 | Piaseczno | Omikron `powiatpiaseczynski.e-omikron.pl` | county offer HTML 42 classes / 1037 seats (2025/26) | plan naboru PDF/XLS | 2024/25 XLS returned 403; Technikum 1 publishes minima of admitted | BIP page missing |
