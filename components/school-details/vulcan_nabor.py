@@ -36,7 +36,7 @@ AREAS = {
     "minski": {
         "area_name": "powiat miński",
         "base_url": "https://minskmazowiecki.edu.com.pl/",
-        "source_kind": "organ_portal",
+        "source_kind": SOURCE_KIND,
         "issue": 59,
     },
 }

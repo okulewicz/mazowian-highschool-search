@@ -161,7 +161,7 @@ class MinskiAreaTest(unittest.TestCase):
 
     def test_area_is_official_portal_on_own_host(self):
         area = vn.get_area("minski")
-        self.assertEqual(area["source_kind"], "organ_portal")
+        self.assertEqual(area["source_kind"], vn.SOURCE_KIND)
         self.assertEqual(area["issue"], 59)
         self.assertEqual(vn.urlsplit(area["base_url"]).hostname, "minskmazowiecki.edu.com.pl")
 
@@ -176,7 +176,7 @@ class MinskiAreaTest(unittest.TestCase):
         self.assertIsNone(records[1]["extended_subjects"])
         self.assertEqual(records[1]["seats_raw"], "brak danych")
         self.assertEqual({r["area"] for r in records}, {"minski"})
-        self.assertEqual({r["source_kind"] for r in records}, {"organ_portal"})
+        self.assertEqual({r["source_kind"] for r in records}, {vn.SOURCE_KIND})
         self.assertEqual(meta["area_name"], "powiat miński")
 
     def test_connector_accepts_area(self):
