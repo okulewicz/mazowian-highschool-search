@@ -7,7 +7,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-from refresh import _validate_gtfs, _validate_url, refresh
+from refresh import _download, _validate_gtfs, _validate_sources_config, _validate_url, refresh
 
 
 def fixture_gtfs(end_date="20991231"):
@@ -153,6 +153,171 @@ class RefreshTests(unittest.TestCase):
             with self.assertRaises((ValueError, OSError)):
                 refresh(config, destination, fail)
             self.assertEqual((destination / "current").resolve(), old_target)
+
+
+COMPONENT_DIR = Path(__file__).resolve().parent
+REGIONAL_IDS = {"radom-mzdik", "siedlce-mpk", "grodzisk-gpa"}
+
+
+def load_registry(name):
+    return json.loads((COMPONENT_DIR / name).read_text(encoding="utf-8"))
+
+
+class RegionalFeedTests(unittest.TestCase):
+    def test_allows_only_the_approved_regional_hosts(self):
+        for url in ("https://mzdik.pl/GTFS/GTFS.zip", "https://www.mzdik.pl/GTFS/GTFS.zip",
+                    "https://ftp.mpk.siedlce.pl/GTFS-ST/GTFS.zip",
+                    "https://api.odt.org.pl/feed/55/google_transit.zip"):
+            with self.subTest(url=url):
+                _validate_url(url)
+        for url in ("http://mzdik.pl/GTFS/GTFS.zip", "https://odt.org.pl/feed.zip",
+                    "https://evil.mzdik.pl.example/GTFS.zip", "https://github.com/x/zyrardow.zip"):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                _validate_url(url)
+
+    def test_shipped_registries_carry_regional_feeds_with_truthful_notices(self):
+        for name in ("sources.json", "sources-local-full.json"):
+            config = load_registry(name)
+            _validate_sources_config(config)
+            feeds = {feed["id"]: feed for feed in config["gtfs"]}
+            self.assertTrue(REGIONAL_IDS <= set(feeds), name)
+            self.assertNotIn("zyrardow", " ".join(feeds))
+            for feed_id in REGIONAL_IDS:
+                feed = feeds[feed_id]
+                self.assertIn("14 gru 2026", feed["approval_note"])
+                self.assertIn("właściciel", feed["approval_note"])
+                self.assertIn("przetworz", feed["attribution"])
+            radom = feeds["radom-mzdik"]
+            self.assertIn("Miejski Zarząd Dróg i Komunikacji w Radomiu", radom["attribution"])
+            self.assertIn("aktualizacji", radom["attribution"])
+            self.assertTrue(radom["terms_url"].endswith("Regulamin-bazy-rozkladow-2026-07.pdf"))
+            self.assertTrue(radom["require_last_modified"])
+            self.assertTrue(all(feeds[feed_id]["optional"] for feed_id in REGIONAL_IDS))
+            self.assertIn("Siedlcach", feeds["siedlce-mpk"]["attribution"])
+            self.assertIn("nie opublikował", feeds["siedlce-mpk"]["license"])
+            gpa = feeds["grodzisk-gpa"]
+            self.assertIn("gpagrodzisk.pl", gpa["attribution"])
+            self.assertNotIn("gpa.grodzisk.pl", gpa["attribution"])
+            self.assertIn("kiedyPrzyjedzie.pl", gpa["attribution"])
+            self.assertIn("Otwarte Dane Transportowe", gpa["attribution"])
+
+    def test_default_registry_lists_exactly_the_approved_feeds(self):
+        ids = {feed["id"] for feed in load_registry("sources.json")["gtfs"]}
+        self.assertEqual(ids, {"wkd"} | REGIONAL_IDS)
+
+    def test_manifest_records_terms_note_and_upstream_last_modified(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = root / "sources.json"
+            config.write_text(json.dumps({
+                "schema_version": 1,
+                "osm": {"id": "osm", "url": "https://download.geofabrik.de/test.pbf", "source_page": "https://download.geofabrik.de/", "license": "ODbL", "attribution": "OSM"},
+                "gtfs": [{"id": "city", "url": "https://mzdik.pl/GTFS/GTFS.zip", "license": "Regulamin", "attribution": "Miasto",
+                          "terms_url": "https://example.test/terms.pdf", "approval_note": "Decyzja właściciela"}],
+            }))
+
+            def downloader(url, destination, maximum):
+                content = b"\x00\x00\x00\x0b\x0a\x09OSMHeader" if url.endswith(".pbf") else fixture_gtfs()
+                destination.write_bytes(content)
+                import hashlib
+                return {"source_url": url, "final_url": url, "retrieved_at": "2026-01-01T00:00:00+00:00",
+                        "size_bytes": len(content), "sha256": hashlib.sha256(content).hexdigest(),
+                        "source_last_modified": "Wed, 09 Dec 2026 10:00:00 GMT"}
+
+            manifest = refresh(config, root / "published", downloader)
+            feed = next(item for item in manifest["sources"] if item["id"] == "city")
+            self.assertEqual(feed["terms_url"], "https://example.test/terms.pdf")
+            self.assertEqual(feed["approval_note"], "Decyzja właściciela")
+            self.assertEqual(feed["source_last_modified"], "Wed, 09 Dec 2026 10:00:00 GMT")
+
+    def test_refresh_fails_when_required_last_modified_is_missing(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = root / "sources.json"
+            config.write_text(json.dumps({
+                "schema_version": 1,
+                "osm": {"id": "osm", "url": "https://download.geofabrik.de/test.pbf", "source_page": "https://download.geofabrik.de/", "license": "ODbL", "attribution": "OSM"},
+                "gtfs": [{"id": "city", "url": "https://mzdik.pl/GTFS/GTFS.zip", "license": "Regulamin", "attribution": "Miasto",
+                          "require_last_modified": True}],
+            }))
+
+            def downloader(url, destination, maximum):
+                content = b"\x00\x00\x00\x0b\x0a\x09OSMHeader" if url.endswith(".pbf") else fixture_gtfs()
+                destination.write_bytes(content)
+                import hashlib
+                return {"source_url": url, "final_url": url, "retrieved_at": "2026-01-01T00:00:00+00:00",
+                        "size_bytes": len(content), "sha256": hashlib.sha256(content).hexdigest()}
+
+            with self.assertRaisesRegex(ValueError, "Last-Modified"):
+                refresh(config, root / "published", downloader)
+            self.assertFalse((root / "published" / "current").exists())
+
+    def test_failing_optional_feed_does_not_block_other_feeds(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = root / "sources.json"
+            gtfs = [{"id": "wkd", "url": "https://mkuran.pl/wkd.zip", "license": "CC0", "attribution": "WKD"},
+                    {"id": "city", "url": "https://mzdik.pl/GTFS/GTFS.zip", "license": "L", "attribution": "A", "optional": True}]
+            config.write_text(json.dumps({
+                "schema_version": 1,
+                "osm": {"id": "osm", "url": "https://download.geofabrik.de/test.pbf", "source_page": "https://download.geofabrik.de/", "license": "ODbL", "attribution": "OSM"},
+                "gtfs": gtfs,
+            }))
+
+            def downloader(url, destination, maximum):
+                if "mzdik" in url:
+                    destination.write_bytes(b"not a zip")
+                    content = b"not a zip"
+                else:
+                    content = b"\x00\x00\x00\x0b\x0a\x09OSMHeader" if url.endswith(".pbf") else fixture_gtfs()
+                    destination.write_bytes(content)
+                import hashlib
+                return {"source_url": url, "final_url": url, "retrieved_at": "now", "size_bytes": len(content),
+                        "sha256": hashlib.sha256(content).hexdigest()}
+
+            with patch("sys.stderr", new_callable=io.StringIO) as stderr:
+                manifest = refresh(config, root / "published", downloader)
+            self.assertEqual({item["id"] for item in manifest["sources"]}, {"osm", "wkd"})
+            self.assertIn("optional GTFS feed city skipped", stderr.getvalue())
+            self.assertFalse((root / "published" / "current" / "city.gtfs.zip").exists())
+
+            gtfs[1].pop("optional")
+            config.write_text(json.dumps({
+                "schema_version": 1,
+                "osm": {"id": "osm", "url": "https://download.geofabrik.de/test.pbf", "source_page": "https://download.geofabrik.de/", "license": "ODbL", "attribution": "OSM"},
+                "gtfs": gtfs,
+            }))
+            with self.assertRaises(Exception):
+                refresh(config, root / "published2", downloader)
+
+    def test_download_reports_last_modified_header(self):
+        class Response:
+            headers = {"Last-Modified": "Wed, 09 Dec 2026 10:00:00 GMT"}
+
+            def __init__(self):
+                self.chunks = [b"data", b""]
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def geturl(self):
+                return "https://www.mzdik.pl/GTFS/GTFS.zip"
+
+            def read(self, size):
+                return self.chunks.pop(0)
+
+        class Opener:
+            def open(self, request, timeout):
+                return Response()
+
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch("refresh.urllib.request.build_opener", return_value=Opener()):
+            result = _download("https://mzdik.pl/GTFS/GTFS.zip", Path(temporary) / "feed.zip", 1024)
+        self.assertEqual(result["source_last_modified"], "Wed, 09 Dec 2026 10:00:00 GMT")
+        self.assertEqual(result["final_url"], "https://www.mzdik.pl/GTFS/GTFS.zip")
 
 
 if __name__ == "__main__":

@@ -38,7 +38,7 @@ async function showSources() {
     });
     scheduleSources = sources;
     output.textContent = sources.map((fields) =>
-      ["id", "attribution", "source_url", "retrieved_at", "license", "service_valid_from", "service_valid_to", "feed_attributions"]
+      ["id", "attribution", "source_url", "retrieved_at", "source_last_modified", "license", "terms_url", "approval_note", "service_valid_from", "service_valid_to", "feed_attributions"]
         .flatMap((key) => typeof fields[key] === "string" ? [`${key}: ${fields[key]}`] : [])
         .join("\n")
     ).join("\n\n");

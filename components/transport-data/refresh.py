@@ -24,7 +24,10 @@ MAX_GTFS_UNCOMPRESSED_BYTES = 2 * 1024 * 1024 * 1024
 MAX_OSM_BYTES = 2 * 1024 * 1024 * 1024
 TIMEOUT_SECONDS = 30
 DOWNLOAD_ATTEMPTS = 3
-ALLOWED_HOSTS = {"mkuran.pl", "download.geofabrik.de"}
+ALLOWED_HOSTS = {
+    "mkuran.pl", "download.geofabrik.de",
+    "mzdik.pl", "www.mzdik.pl", "ftp.mpk.siedlce.pl", "api.odt.org.pl",
+}
 REQUIRED_GTFS_FILES = {"agency.txt", "stops.txt", "routes.txt", "trips.txt", "stop_times.txt"}
 
 
@@ -49,6 +52,7 @@ def _download(url, destination, maximum):
     size = 0
     with opener.open(request, timeout=TIMEOUT_SECONDS) as response, destination.open("wb") as output:
         final_url = response.geturl()
+        last_modified = response.headers.get("Last-Modified")
         _validate_url(final_url)
         while chunk := response.read(1024 * 1024):
             size += len(chunk)
@@ -56,13 +60,16 @@ def _download(url, destination, maximum):
                 raise ValueError(f"Download exceeds {maximum} bytes")
             output.write(chunk)
             digest.update(chunk)
-    return {
+    result = {
         "source_url": url,
         "final_url": final_url,
         "retrieved_at": datetime.now(timezone.utc).isoformat(),
         "size_bytes": size,
         "sha256": digest.hexdigest(),
     }
+    if last_modified:
+        result["source_last_modified"] = last_modified
+    return result
 
 
 def _download_with_retry(url, destination, maximum):
@@ -194,10 +201,21 @@ def refresh(source_config, snapshot_root, downloader=_download_with_retry, publi
 
         for feed in config["gtfs"]:
             gtfs_path = staging / f"{feed['id']}.gtfs.zip"
-            metadata = downloader(feed["url"], gtfs_path, MAX_GTFS_BYTES)
-            metadata.update({"id": feed["id"], "kind": "static-gtfs", "license": feed["license"], "attribution": feed["attribution"]})
-            metadata.update(_validate_gtfs(gtfs_path, feed))
-            metadata.update(_record_validity(gtfs_path))
+            try:
+                metadata = downloader(feed["url"], gtfs_path, MAX_GTFS_BYTES)
+                if feed.get("require_last_modified") and not metadata.get("source_last_modified"):
+                    raise ValueError(f"Source {feed['id']} did not report a Last-Modified header, required by its terms")
+                metadata.update({"id": feed["id"], "kind": "static-gtfs", "license": feed["license"], "attribution": feed["attribution"]})
+                metadata.update({key: feed[key] for key in ("terms_url", "approval_note") if feed.get(key)})
+                metadata.update(_validate_gtfs(gtfs_path, feed))
+                metadata.update(_record_validity(gtfs_path))
+            except Exception as error:
+                if not feed.get("optional"):
+                    raise
+                # An optional feed must not block updates of the other feeds; it is left out of this snapshot.
+                gtfs_path.unlink(missing_ok=True)
+                print(f"WARNING: optional GTFS feed {feed['id']} skipped: {error}", file=sys.stderr, flush=True)
+                continue
             if metadata["service_valid_to"] and metadata["service_valid_to"] < datetime.now(timezone.utc).date().isoformat():
                 # Keep the newest available feed; the manifest's service_valid_to lets the UI warn.
                 print(f"WARNING: GTFS feed {feed['id']} expired on {metadata['service_valid_to']}; keeping the latest available version", file=sys.stderr, flush=True)

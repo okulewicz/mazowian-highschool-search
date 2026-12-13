@@ -15,6 +15,34 @@
       "attribution": "Warszawska Kolej Dojazdowa; GTFS: Mikołaj Kuranowski (https://mkuran.pl/gtfs/)"
     },
     {
+      "id": "radom-mzdik",
+      "optional": true,
+      "url": "https://mzdik.pl/GTFS/GTFS.zip",
+      "license": "Regulamin korzystania z otwartych danych rozkładowych udostępnianych przez MZDiK w Radomiu (załącznik nr 1 do zarządzenia nr 9//DP/2026 z 23.07.2026): ponowne wykorzystanie wymaga poinformowania o źródle, ostatniej aktualizacji i przetworzeniu danych; ustawa z 11.08.2021 o otwartych danych",
+      "attribution": "Źródło: Miejski Zarząd Dróg i Komunikacji w Radomiu (MZDiK), https://mzdik.pl/GTFS/ (dane rozkładowe; feed przygotowany przez R&G PLUS Sp. z o.o.). Dane zostały przetworzone przez tę aplikację (import do wyszukiwarki połączeń); wyniki nie są oficjalnym rozkładem MZDiK. Data ostatniej aktualizacji danych: source_last_modified (nagłówek serwera MZDiK) oraz service_valid_from w tej pozycji.",
+      "terms_url": "https://www.mzdik.pl/uploads/fckeditor/komunikacja/Regulamin-bazy-rozkladow-2026-07.pdf",
+      "require_last_modified": true,
+      "approval_note": "Decyzja właściciela projektu z 14 gru 2026; regulamin MZDiK odczytano przez OCR (zob. issue #104)."
+    },
+    {
+      "id": "siedlce-mpk",
+      "optional": true,
+      "url": "https://ftp.mpk.siedlce.pl/GTFS-ST/GTFS.zip",
+      "license": "Operator nie opublikował warunków ponownego wykorzystania (katalog Otwarte Dane Transportowe: licencja nie podana); użyte na decyzji właściciela projektu",
+      "attribution": "Źródło: Miejskie Przedsiębiorstwo Komunikacyjne w Siedlcach Sp. z o.o. (https://mpk.siedlce.pl/), https://ftp.mpk.siedlce.pl/GTFS-ST/GTFS.zip; feed przygotowany przez R&G PLUS Sp. z o.o. Dane zostały przetworzone przez tę aplikację; wyniki nie są oficjalnym rozkładem MPK Siedlce. Operator nie opublikował warunków licencyjnych.",
+      "terms_url": "https://odt.org.pl/pl/data/feeds/29",
+      "approval_note": "Decyzja właściciela projektu z 14 gru 2026 (użycie feedu bez opublikowanych warunków; zob. issue #105)."
+    },
+    {
+      "id": "grodzisk-gpa",
+      "optional": true,
+      "url": "https://api.odt.org.pl/feed/55/google_transit.zip",
+      "license": "Nie opublikowano warunków ponownego wykorzystania (katalog Otwarte Dane Transportowe: licencja nie podana); użyte na decyzji właściciela projektu",
+      "attribution": "Źródło: Związek Powiatowo-Gminny Grodziskie Przewozy Autobusowe (https://gpagrodzisk.pl/); kopia feedu udostępniona przez Otwarte Dane Transportowe (https://odt.org.pl/pl/data/feeds/21); wydawca wskazany w feed_info: kiedyPrzyjedzie.pl. Dane zostały przetworzone przez tę aplikację; wyniki nie są oficjalnym rozkładem GPA. Warunki licencyjne nie zostały opublikowane.",
+      "terms_url": "https://odt.org.pl/pl/data/feeds/21",
+      "approval_note": "Decyzja właściciela projektu z 14 gru 2026 (użycie feedu bez opublikowanych warunków; zob. issue #106)."
+    },
+    {
       "id": "warsaw",
       "url": "https://mkuran.pl/gtfs/warsaw.zip",
       "license": "ZTM Warszawa Data Usage Terms; bus shapes under ODbL-1.0",
