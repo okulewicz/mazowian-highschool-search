@@ -14,6 +14,8 @@ All notable changes to this project are documented here, following
 - Omikron area `powiat-legionowski` (issue #51): one config entry
   (`rekrutacje-powiatlegionowski.pzo.edu.pl`) and `test_omikron_legionowski.py`
   with a synthetic partial-offer fixture; missing seats stay `null`.
+- Omikron area `powiat-pruszkowski` (issue #68): config entry plus the optional
+  `free_seats` column (`wolne miejsca`; 0 is real, empty is `null`); synthetic tests only.
 - Data contract `components/school-data-format` (documentation only, issue #41):
   published school data as static JSON files (`schools.json`, `classes.json`, later
   `school_results.json`) with a shared envelope (`schema_version`, `records`),

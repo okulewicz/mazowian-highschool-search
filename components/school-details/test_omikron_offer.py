@@ -107,6 +107,60 @@ class AreaConfigTest(unittest.TestCase):
 
     def test_issue_50_area_is_configured(self):
         self.assertIn("powiat-piaseczynski", om.AREAS)
+    def test_issue_68_area_is_configured(self):
+        self.assertIn("powiat-pruszkowski", om.AREAS)
+
+
+PRUSZKOW = om.AREAS["powiat-pruszkowski"]
+PRUSZKOW_HEADER = HEADER + ("Wolne miejsca",)
+
+
+class PruszkowskiAreaTest(unittest.TestCase):
+    def test_config_is_official_https_host(self):
+        self.assertEqual(PRUSZKOW.page_url, "https://powiatpruszkowski.e-omikron.pl")
+        self.assertEqual(PRUSZKOW.source_kind, "official_public")
+        self.assertTrue(om.is_allowed_url(PRUSZKOW, "https://powiatpruszkowski.e-omikron.pl/oferta"))
+        self.assertFalse(om.is_allowed_url(PRUSZKOW, "https://powiatpiaseczynski.e-omikron.pl/"))
+
+    def test_free_seats_zero_is_real_and_empty_is_null(self):
+        records, unparsed, meta = om.parse_rows(PRUSZKOW, [
+            PRUSZKOW_HEADER,
+            ("Liceum Testowe", "1A", None, "30", "0"),
+            ("Liceum Testowe", "1B", None, "30", "4"),
+            ("Liceum Testowe", "1C", None, "30", ""),
+            ("Liceum Testowe", "1D", None, None, "2"),
+        ])
+        self.assertEqual(unparsed, [])
+        self.assertEqual([r["free_seats"] for r in records], [0, 4, None, 2])
+        self.assertIsNone(records[3]["seats"])
+        self.assertEqual(meta["area"], "powiat-pruszkowski")
+
+    def test_invalid_free_seats_go_to_unparsed(self):
+        records, unparsed, _ = om.parse_rows(PRUSZKOW, [
+            PRUSZKOW_HEADER, ("S", "1A", None, "30", "brak"), ("S", "1B", None, "30", "-1")])
+        self.assertEqual(records, [])
+        self.assertEqual([u["reason"] for u in unparsed], ["invalid free seats"] * 2)
+
+    def test_free_seats_column_is_optional_for_the_area(self):
+        records, _, _ = om.parse_rows(PRUSZKOW, [HEADER, ("S", "1A", None, "30")])
+        self.assertIsNone(records[0]["free_seats"])
+
+    def test_other_areas_reject_free_seats_column(self):
+        with self.assertRaises(ValueError):
+            om.parse_rows(AREA, [PRUSZKOW_HEADER, ("S", "1A", None, "30", "1")])
+        records, _, _ = om.parse_rows(AREA, [HEADER, ("S", "1A", None, "30")])
+        self.assertNotIn("free_seats", records[0])
+
+    def test_parse_html_with_area_header_and_connector_args(self):
+        page = html_page(("Liceum Testowe", "1A", "x", "30", "3"), header=PRUSZKOW_HEADER,
+                         title="Nabor uzupelniajacy 2026/2027")
+        records, unparsed, meta = om.parse_html(PRUSZKOW, page)
+        self.assertEqual((len(records), unparsed, records[0]["free_seats"]), (1, [], 3))
+        self.assertEqual(meta["admission_cycle"], "2026/2027")
+        area, _ = fetch.parse_args(["f", "--terms-confirmed", "powiat-pruszkowski", "o.html"])
+        self.assertIs(area, PRUSZKOW)
+        with self.assertRaises(SystemExit):
+            fetch.parse_args(["f", "powiat-pruszkowski", "o.html"])
 
 
 class SidecarAndMainTest(unittest.TestCase):

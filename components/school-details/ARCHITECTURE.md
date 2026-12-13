@@ -155,6 +155,14 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   Historical thresholds exist only in secondary sources and are not used. Which of
   its schools are reachable by WTP/L lines is not checkable offline from the
   transport-data docs, so it is not recorded here.
+- Area `powiat-pruszkowski` (issue #68, 7 schools, partial 2026/27 offer): one
+  `AREAS` entry with `extra_columns={"free_seats": ("wolne miejsca",)}`, so the
+  area's table may carry free seats of the supplementary round. `free_seats` is a
+  non-negative integer (0 = none left, real), empty = `null`, invalid goes to
+  `unparsed`; other areas reject that column. Free seats are not thresholds, and
+  no thresholds exist for this area (history unknown). The area lies in the WTP
+  (incl. local lines) catchment, but which of its schools are served only by
+  WTP/L cannot be checked offline: the repo has no per-school transport data.
 - Not verified: the real page layout (the header aliases are an assumption; the
   site was not fetched because terms are unconfirmed). Historical XLS points
   returned 403 and are out of scope.
