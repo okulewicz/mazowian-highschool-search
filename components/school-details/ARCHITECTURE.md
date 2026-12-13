@@ -187,6 +187,9 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   one visit to the page, downloads exactly one
   XLSX with an ordinary Chromium, stops if the page does not offer exactly one,
   and writes the sidecar `plan.xlsx.meta.json` (`source_url`, `retrieved_at`).
+  The page links the file on the city's document CDN, so https links on the page
+  host and on `cdn.um.warszawa.pl` are accepted (nothing else, also after redirects);
+  the XLSX path ends with a uuid segment after `.xlsx`.
 - On the 2026/2027 file it parsed 325 rows and 0 unparsed.
 
 ## Source adapter: VULCAN Nabor style offer pages (shared, issue #85)
