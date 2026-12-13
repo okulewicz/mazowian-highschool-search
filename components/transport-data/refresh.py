@@ -202,6 +202,8 @@ def refresh(source_config, snapshot_root, downloader=_download_with_retry, publi
         for feed in config["gtfs"]:
             gtfs_path = staging / f"{feed['id']}.gtfs.zip"
             metadata = downloader(feed["url"], gtfs_path, MAX_GTFS_BYTES)
+            if feed.get("require_last_modified") and not metadata.get("source_last_modified"):
+                raise ValueError(f"Source {feed['id']} did not report a Last-Modified header, required by its terms")
             metadata.update({"id": feed["id"], "kind": "static-gtfs", "license": feed["license"], "attribution": feed["attribution"]})
             metadata.update({key: feed[key] for key in ("terms_url", "approval_note") if feed.get(key)})
             metadata.update(_validate_gtfs(gtfs_path, feed))

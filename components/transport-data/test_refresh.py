@@ -191,9 +191,12 @@ class RegionalFeedTests(unittest.TestCase):
             self.assertIn("Miejski Zarząd Dróg i Komunikacji w Radomiu", radom["attribution"])
             self.assertIn("aktualizacji", radom["attribution"])
             self.assertTrue(radom["terms_url"].endswith("Regulamin-bazy-rozkladow-2026-07.pdf"))
+            self.assertTrue(radom["require_last_modified"])
             self.assertIn("Siedlcach", feeds["siedlce-mpk"]["attribution"])
             self.assertIn("nie opublikował", feeds["siedlce-mpk"]["license"])
             gpa = feeds["grodzisk-gpa"]
+            self.assertIn("gpagrodzisk.pl", gpa["attribution"])
+            self.assertNotIn("gpa.grodzisk.pl", gpa["attribution"])
             self.assertIn("kiedyPrzyjedzie.pl", gpa["attribution"])
             self.assertIn("Otwarte Dane Transportowe", gpa["attribution"])
 
@@ -225,6 +228,28 @@ class RegionalFeedTests(unittest.TestCase):
             self.assertEqual(feed["terms_url"], "https://example.test/terms.pdf")
             self.assertEqual(feed["approval_note"], "Decyzja właściciela")
             self.assertEqual(feed["source_last_modified"], "Wed, 09 Dec 2026 10:00:00 GMT")
+
+    def test_refresh_fails_when_required_last_modified_is_missing(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = root / "sources.json"
+            config.write_text(json.dumps({
+                "schema_version": 1,
+                "osm": {"id": "osm", "url": "https://download.geofabrik.de/test.pbf", "source_page": "https://download.geofabrik.de/", "license": "ODbL", "attribution": "OSM"},
+                "gtfs": [{"id": "city", "url": "https://mzdik.pl/GTFS/GTFS.zip", "license": "Regulamin", "attribution": "Miasto",
+                          "require_last_modified": True}],
+            }))
+
+            def downloader(url, destination, maximum):
+                content = b"\x00\x00\x00\x0b\x0a\x09OSMHeader" if url.endswith(".pbf") else fixture_gtfs()
+                destination.write_bytes(content)
+                import hashlib
+                return {"source_url": url, "final_url": url, "retrieved_at": "2026-01-01T00:00:00+00:00",
+                        "size_bytes": len(content), "sha256": hashlib.sha256(content).hexdigest()}
+
+            with self.assertRaisesRegex(ValueError, "Last-Modified"):
+                refresh(config, root / "published", downloader)
+            self.assertFalse((root / "published" / "current").exists())
 
     def test_download_reports_last_modified_header(self):
         class Response:

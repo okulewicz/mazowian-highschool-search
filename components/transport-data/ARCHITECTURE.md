@@ -90,7 +90,7 @@ The owner approved using these official static feeds as they are, with honest
 attribution shown in the app (issues #104-#106, #108). They are registered in
 `sources.json` (default and weekly update) and `sources-local-full.json`; each
 entry carries `license`, `attribution`, `terms_url` and an `approval_note`
-citing the decision. The manifest copies them, plus the server's
+citing the decision. Radom sets `require_last_modified`: refresh fails rather than publish without the server's `Last-Modified` header, since its regulamin requires disclosing the last update. The manifest copies them, plus the server's
 `Last-Modified` header as `source_last_modified`, and the frontend lists them
 under the schedule sources. Realtime endpoints exist but nothing consumes them,
 so they are not registered. Refresh is all-or-nothing: one failing regional
