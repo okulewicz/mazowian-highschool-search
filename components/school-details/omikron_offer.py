@@ -52,9 +52,13 @@ AREAS = {a.key: a for a in (
 
 
 def is_allowed_url(area, url):
-    """True only for https URLs on the area host."""
-    parts = urlsplit(url or "")
-    return parts.scheme == "https" and parts.hostname == area.host
+    """True only for https URLs on the area host with the default port and no credentials."""
+    try:
+        parts = urlsplit(url or "")
+        return (parts.scheme == "https" and parts.hostname == area.host
+                and parts.port in (None, 443) and parts.username is None and parts.password is None)
+    except ValueError:
+        return False
 
 
 def map_header(header):
@@ -183,11 +187,14 @@ def main(argv):
     if len(argv) != 4 or argv[1] not in AREAS:
         sys.exit("usage: omikron_offer.py AREA(%s) INPUT.html OUTPUT.json" % "|".join(AREAS))
     area = AREAS[argv[1]]
+    url, when = read_sidecar(argv[2])
+    if not url or not is_allowed_url(area, url) or not when:
+        sys.exit("missing or invalid %s.meta.json (source_url on the area host, retrieved_at): refusing to emit" % argv[2])
     with open(argv[2], encoding="utf-8") as f:
         records, unparsed, metadata = parse_html(area, f.read())
+    metadata["schema_version"] = 1
     metadata["source_file"] = os.path.basename(argv[2])
-    url, metadata["retrieved_at"] = read_sidecar(argv[2])
-    metadata["source_url"] = url if url and is_allowed_url(area, url) else None
+    metadata["source_url"], metadata["retrieved_at"] = url, when
     with open(argv[3], "w", encoding="utf-8") as out:
         json.dump({"metadata": metadata, "records": records, "unparsed": unparsed}, out, ensure_ascii=False, indent=1)
     print("parsed %d rows, %d unparsed" % (len(records), len(unparsed)))

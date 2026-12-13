@@ -141,7 +141,10 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   whose header is `szkoła`, `oddział`, optional `zawód / profil`, `liczba miejsc`
   (aliases in `COLUMNS`); any other header raises. Records: `school_name`,
   `class_label_raw`, `profession_or_profile_raw`, `seats`, `school_year` (cycle
-  from the page title when unambiguous), `source_row`. Bad rows go to `unparsed`
+  from the page title when unambiguous), `source_row`. The output is a
+  non-published intermediate (`metadata` has `schema_version` 1; the
+  `classes.json` writer still has to be added). The CLI refuses to write without a
+  valid sidecar (`source_url` on the area host, `retrieved_at`). Bad rows go to `unparsed`
   with a reason; empty cells are `null`. No `school_id` yet: join by name via
   `school-discovery` once its id function exists.
 - Not verified: the real page layout (the header aliases are an assumption; the

@@ -93,6 +93,8 @@ class AreaConfigTest(unittest.TestCase):
         self.assertEqual(AREA.page_url, "https://powiatpiaseczynski.e-omikron.pl")
         self.assertTrue(om.is_allowed_url(AREA, "https://powiatpiaseczynski.e-omikron.pl/oferta"))
         for url in ("http://powiatpiaseczynski.e-omikron.pl/", "https://evil.example/",
+                    "https://powiatpiaseczynski.e-omikron.pl:8443/", "https://user@powiatpiaseczynski.e-omikron.pl/",
+                    "https://powiatpiaseczynski.e-omikron.pl:bad/",
                     "https://powiatpiaseczynski.e-omikron.pl.evil.example/", "", None):
             self.assertFalse(om.is_allowed_url(AREA, url))
 
@@ -120,8 +122,22 @@ class SidecarAndMainTest(unittest.TestCase):
             with open(out, encoding="utf-8") as f:
                 data = json.load(f)
         self.assertEqual(data["metadata"]["retrieved_at"], "2026-12-13T10:00:00Z")
+        self.assertEqual(data["metadata"]["schema_version"], 1)
         self.assertEqual(data["metadata"]["source_url"], "https://powiatpiaseczynski.e-omikron.pl")
         self.assertEqual(data["records"][0]["seats"], 30)
+
+    def test_main_fails_without_valid_provenance(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, out = os.path.join(d, "oferta.html"), os.path.join(d, "out.json")
+            with open(src, "w", encoding="utf-8") as f:
+                f.write(html_page(("Szkola", "1A", None, "30")))
+            with self.assertRaises(SystemExit):
+                om.main(["omikron_offer.py", "powiat-piaseczynski", src, out])
+            with open(src + ".meta.json", "w", encoding="utf-8") as f:
+                json.dump({"source_url": "https://evil.example/", "retrieved_at": "2026-12-13T10:00:00Z"}, f)
+            with self.assertRaises(SystemExit):
+                om.main(["omikron_offer.py", "powiat-piaseczynski", src, out])
+            self.assertFalse(os.path.exists(out))
 
     def test_main_rejects_unknown_area(self):
         with self.assertRaises(SystemExit):

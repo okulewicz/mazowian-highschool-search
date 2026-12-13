@@ -57,11 +57,10 @@ def main(argv):
     with sync_playwright() as p:
         browser = p.chromium.launch()
         context = browser.new_context()
+        # Every request (including scripts, styles and XHR) must stay on the area host.
         context.route(
             "**/*",
-            lambda route: route.continue_()
-            if not route.request.is_navigation_request() or is_allowed_url(area, route.request.url)
-            else route.abort(),
+            lambda route: route.continue_() if is_allowed_url(area, route.request.url) else route.abort(),
         )
         page = context.new_page()
         response = page.goto(area.page_url, wait_until="networkidle")
