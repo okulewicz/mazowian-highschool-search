@@ -49,5 +49,7 @@ configuration) and holds no user data.
 
 ## Open points
 
-- Country dump versus a smaller regional index (size against effort).
+- Country dump versus a smaller regional index: asked in the open-questions
+  table (recommendation: the ready Poland dump first); do not start the
+  index work until the owner answers.
 - Whether reverse geocoding is needed for map clicks.
