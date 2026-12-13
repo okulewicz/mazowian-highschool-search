@@ -153,6 +153,11 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   User-Agent; redirects off the host or off https stop it; 401/403/429 stop it
   (no bypass, no retry); output inside the repository is refused; writes
   `OUTPUT.html.meta.json`. Never run in CI.
+- Area `grodziski` (#52): `powiatgrodziski.edu.com.pl`, `organ_portal`, 5 schools.
+  The 2026/27 plan is a scan, so there is no table to parse: the parser raises
+  `ValueError` (no guessing) until OCR or manual entry; thresholds are `null`
+  (qualified vs admitted always labelled separately when they appear). WTP/L
+  service per school cannot be checked offline from repo transport docs.
 - Tests (`test_vulcan_nabor.py`) use a synthetic inline page only.
 
 ## Implementation round

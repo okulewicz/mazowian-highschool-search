@@ -33,6 +33,13 @@ AREAS = {
         "source_kind": "school_site",
         "issue": 85,
     },
+    "grodziski": {
+        "area_name": "powiat grodziski",
+        "base_url": "https://powiatgrodziski.edu.com.pl/",
+        "source_kind": "organ_portal",
+        "issue": 52,
+        "note": "2026/27 plan published as a scan: needs OCR or manual entry; a page without the offer table raises ValueError",
+    },
 }
 
 EXPECTED_HEADER = ("szkola", "oddzial", "przedmioty rozszerzone", "liczba miejsc")
@@ -197,6 +204,7 @@ def parse_offer_html(html, area_key):
         "area": area_key,
         "area_name": area["area_name"],
         "source_kind": area["source_kind"],
+        "note": area.get("note"),
     }
 
 

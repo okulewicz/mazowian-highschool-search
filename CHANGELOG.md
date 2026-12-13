@@ -19,6 +19,10 @@ All notable changes to this project are documented here, following
   repository), configured per area; first entry powiat warszawski zachodni. Owner
   rule recorded: only official public sources (`source_kind`), no secondary or
   commercial ones. Synthetic offline tests only.
+- Area powiat grodziski (issue #52): config entry `grodziski` in the shared VULCAN
+  adapter (`powiatgrodziski.edu.com.pl`, `organ_portal`); the 2026/27 plan is a scan,
+  so a page without the offer table raises an error (OCR or manual entry needed).
+  Thresholds unknown (`null`). Synthetic tests only.
 - Parser for the Warsaw admission plan 2026/2027 XLSX (`school-details`): school
   type, street, class type, profession or bilingual language, number of classes
   and seats; unrecognised rows stay unparsed. Includes a manual Playwright
