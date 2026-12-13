@@ -16,6 +16,9 @@ All notable changes to this project are documented here, following
   with a synthetic partial-offer fixture; missing seats stay `null`.
 - Omikron area `powiat-pruszkowski` (issue #68): config entry plus the optional
   `free_seats` column (`wolne miejsca`; 0 is real, empty is `null`); synthetic tests only.
+- Area `wolominski` (issue #89) in the shared VULCAN Nabor adapter: an "unresolved"
+  config entry (no official source found yet, so no URL and no `source_kind`); it
+  parses synthetic fixtures and the connector refuses to fetch it. Synthetic tests only.
 - Data contract `components/school-data-format` (documentation only, issue #41):
   published school data as static JSON files (`schools.json`, `classes.json`, later
   `school_results.json`) with a shared envelope (`schema_version`, `records`),
