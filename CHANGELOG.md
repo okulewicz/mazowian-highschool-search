@@ -65,6 +65,10 @@ All notable changes to this project are documented here, following
 - Area powiat nowodworski (issue #60): config entry `nowodworski` for the shared
   VULCAN Nabor adapter (Mazowsze portal, `official_public`); synthetic offline tests
   only, no thresholds, layout and terms of reuse unverified.
+- Area powiat grodziski (issue #52): config entry `grodziski` in the shared VULCAN
+  adapter (`powiatgrodziski.edu.com.pl`, `official_public`); the 2026/27 plan is a scan,
+  so a page without the offer table raises an error (OCR or manual entry needed).
+  Thresholds unknown (`null`). Synthetic tests only.
 - Parser for the Warsaw admission plan 2026/2027 XLSX (`school-details`): school
   type, street, class type, profession or bilingual language, number of classes
   and seats; unrecognised rows stay unparsed. Includes a manual Playwright
