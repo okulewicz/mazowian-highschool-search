@@ -21,9 +21,10 @@ table.
 
 ## Format decisions (owner, 13 Dec 2026)
 
-- **Static JSON per table**, served with the frontend. A "table" here is a JSON
-  file holding a list of records ("rows"); it is not a database table. No
-  database server and no catalog API.
+- **Static JSON per table**, served with the frontend. A "table" here is one JSON
+  file per table, not a database table. Each file uses the envelope below, with
+  the rows in its `records` list (the envelope is a technical detail added within
+  the owner's JSON decision). No database server and no catalog API.
 - **History**: `classes.json` keeps one record per class per school year.
 - **Parser output** becomes `classes.json` directly; `school_id` is derived from
   district and name once, then frozen (see Identity).
@@ -50,11 +51,18 @@ always kept next to parsed values.
 ## Identity
 
 - `school_id` is ours and stable. `rspo_id` is a separate nullable column, filled
-  when RSPO data is available (the API application has been sent; no answer yet).
+  when RSPO data is available (the owner sent the API application on 13 Dec 2026;
+  no answer yet, and reuse/redistribution of the data is not regulated by the
+  terms, so it stays unconfirmed).
 - An id is created once, from district and normalized name, and stored in
-  `schools.json`; it is never recomputed. A name not found in the registry
-  creates a new id flagged `possible_rename` for review. Confirmed renames and
-  mergers are aliases of the existing id (`aliases` list on the school).
+  `schools.json`; it is never recomputed. Collision handling happens before an
+  id is frozen: if the key already exists and the incoming record has a
+  different street or school type, it gets a new id with a numeric suffix
+  (`-2`); if the address of either record is unknown, the match is kept but
+  flagged `ambiguous_key` for review, never merged silently. A name not found in
+  the registry creates a new id flagged `possible_rename` for review. Confirmed
+  renames and mergers are aliases of the existing id (`aliases` list on the
+  school).
 - Later matching uses address plus school type (one complex can share an
   address), then name. Ambiguous matches are reported and never guessed.
 - Ids are assigned by `school-discovery` through one shared function. Source
@@ -89,14 +97,15 @@ Common fields:
 | `min_points`, `max_points`, `median_points` | previous round; `points_note` keeps text such as `Laureat`; `points_year`, `points_scale` (200 for the 8th-grade recruitment) |
 | `source_url`, `retrieved_at`, `parse_status` | parsed / partial / unparsed |
 
-Extra fields by school type (flat, `null` when not applicable):
+Extra fields by school type or class type (flat, `null` when not applicable):
 
-- **technikum**: `profession`, `profession_raw`. The Warsaw label embeds the
+- **technikum** (school type): `profession`, `profession_raw`. The Warsaw label embeds the
   profession (`Technik programista - mat (ang - niem)`) and the parser does not
   split it yet.
-- **liceum**: `profile_name` where the source names one; `scored_subjects`
+- **liceum** (school type): `profile_name` where the source names one; `scored_subjects`
   where published.
-- **dwujezyczny**: `bilingual_language`, `bilingual_note`.
+- **dwujezyczny** (class type, not a school type): `bilingual_language`,
+  `bilingual_note`.
 - **non-point requirements** (portfolio, trials, certificates):
   `non_point_requirements_raw`, text only, never turned into points.
 
@@ -104,22 +113,24 @@ Extra fields by school type (flat, `null` when not applicable):
 
 Matura results and EWD belong to the school and year, not to a class:
 `school_id`, `year`, `matura_*`, `ewd`, `ewd_ci_low`, `ewd_ci_high`,
-`cohort_size`. Ingest the published EWD with its confidence interval; do not
-compute our own. Small or new schools have none (EWD needs at least 30
-graduates over three cohorts).
+`cohort_size`. Recommendation, not an owner decision yet: ingest the published
+EWD with its confidence interval instead of computing our own (the publisher is
+still to be verified). Small or new schools have none (EWD needs at least 30
+graduates over three cohorts, per secondary sources).
 
-## What the known sources provide
+## Current source findings (with verification status)
 
-Verified by reading the sources (details and links in issue #34):
+Details and links are in issue #34. A source marked "opened" was read in full;
+"snippets" means only search excerpts were seen. Open items stay open.
 
-| Source | Gives | Does not give |
-| --- | --- | --- |
-| Warsaw "Minimalna liczba punktow 2026" (PDF, about 840 parsed rows, from about 1010 source rows with numbering gaps) | district, school name, class code, type, extended subjects, language track, min/max/median points, `Laureat` cells, admission cycle in the footer | street, RSPO id, seats; technika keep the profession inside the label |
-| Warsaw "Plan naboru 2026/2027" (XLSX, about 340 rows) | district, school type, name, street, class type, profession or language, number of classes, seats | extended subjects, street number |
-| RSPO (CSV export, API after approval) | school identity, type, address, operator, professions | thresholds, matura, EWD, class profiles (not confirmed) |
-| Powiat piaseczynski | recruitment only for its own secondary schools; thresholds per school (for example Technikum Nr 1); offer in the Asseco system | one county-wide table; licence not verified |
-| gmina Piaseczno | primary schools only | nothing for secondary schools |
-| CKE (matura, EWD) | per-school EWD (publisher to be verified), result reports as PDF/HTML | per-school machine-readable format not confirmed |
+| Source | Gives | Does not give | Verification |
+| --- | --- | --- | --- |
+| Warsaw "Minimalna liczba punktow 2026" (PDF, about 840 parsed rows, from about 1010 source rows with numbering gaps) | district, school name, class code, type, extended subjects, language track, min/max/median points, `Laureat` cells, admission cycle in the footer | street, RSPO id, seats; technika keep the profession inside the label | Opened and parsed (PDF); terms of reuse not verified |
+| Warsaw "Plan naboru 2026/2027" (XLSX, about 340 rows) | district, school type, name, street, class type, profession or language, number of classes, seats | extended subjects, street number | Opened (XLSX, one visit); parser not written; terms not verified |
+| RSPO (CSV export, API after approval) | school identity, type, address, operator, professions | thresholds, matura, EWD, class profiles (not confirmed) | Registry and API terms opened; the dane.gov.pl dataset 839 not checked; class profiles not confirmed |
+| Powiat piaseczynski | recruitment only for its own secondary schools; thresholds per school (for example Technikum Nr 1); offer in the Asseco system | one county-wide table; licence not verified | Partly: research snippets and a few pages; Asseco offer, XLS columns and licence not verified |
+| gmina Piaseczno | primary schools only | nothing for secondary schools | Snippets only |
+| CKE (matura, EWD) | per-school EWD (publisher to be verified), result reports as PDF/HTML | per-school machine-readable format not confirmed | Snippets only; publisher, format and terms not verified |
 
 Consequences for the contract:
 

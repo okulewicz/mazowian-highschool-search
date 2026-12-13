@@ -24,7 +24,8 @@ parsing belongs to `school-details`, rankings to `school-rankings`.
 The full file format is in the [data contract](../school-data-format/ARCHITECTURE.md).
 
 - `school_id` is ours and stable; `rspo_id` is a separate nullable column filled
-  when RSPO data is available. Published as static `schools.json` (a JSON list;
+  when RSPO data is available. Published as static `schools.json` (the shared
+  envelope with its rows in `records`;
   "table" does not mean a database table).
 - An id is created once, from district and normalized name, and then frozen in
   `schools.json`; it is never recomputed. A name missing from the registry

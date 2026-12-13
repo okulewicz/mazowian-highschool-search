@@ -37,7 +37,8 @@ records. It must not create a separate school identity scheme or scrape rankings
 
 ## Published classes (owner decisions, issue #41)
 
-- `classes.json` is a static JSON list (no database), one record per class per
+- `classes.json` is a static JSON file in the shared envelope (rows in
+  `records`, no database), one record per class per
   school year, so earlier rounds and threshold trends are kept.
 - The Warsaw parser is to write `classes.json` directly. Its `school_id` comes
   from the shared id function of `school-discovery` (see its brief): derived
