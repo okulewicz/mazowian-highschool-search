@@ -17,6 +17,8 @@ button { margin-top: .75rem; background: #175c78; color: white; border: 0; curso
 .swatch { display: inline-block; width: 10px; height: 10px; margin: 0 .3rem 0 .5rem; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #888; }
 .swatch.school { background: #b3261e; width: 14px; height: 14px; }
 .swatch.stop { background: #0b57d0; }
+#address-results { list-style: none; margin: 0; padding: 0; }
+#address-results button { margin-top: .25rem; text-align: left; background: #e3eaed; color: #172033; }
 .warning { color: #8a4100; font-size: .9rem; }
 #sources { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; }
 .marker { border-radius: 50%; width: 28px; height: 28px; text-align: center; line-height: 28px; color: white; font-weight: bold; background: #175c78; border: 2px solid white; }
