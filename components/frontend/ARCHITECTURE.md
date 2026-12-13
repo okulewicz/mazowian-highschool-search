@@ -1,7 +1,15 @@
 # Browser-local school comparison frontend
 
-Status: placeholder; no frontend application or serving process exists yet.
+Status: a local point-to-point map and routing interface exists. A regional
+map and walking route have been exercised locally; access from another LAN
+device has not been verified. School comparison and project persistence remain
+unimplemented.
 Read [the main architecture](../../ARCHITECTURE.md) first.
+
+The first milestone is a LAN-accessible map using self-hosted OSM tiles and
+point-to-point routing against the local OTP process. School selection and
+comparison projects remain later work. The interface must disclose that
+selected coordinates are sent to the local routing service.
 
 ## Responsibility and boundary
 
@@ -18,9 +26,23 @@ No project backend, accounts, or server-side project storage.
   `transport-data` from `current/manifest.json` and `current/map.pmtiles`.
   The manifest declares PMTiles v3/Mapbox Vector Tiles, zooms 5–14, source
   checksum, renderer/configuration identity, and attribution. Consume with a
-  PMTiles-capable vector-tile renderer and a frontend-owned style; tile
-  hosting/URL configuration remains a deployment decision. Never fall back to
-  bulk requests to the public OSM tile service.
+  PMTiles-capable vector-tile renderer and a frontend-owned style. The local
+  deployment serves tiles through the frontend; never fall back to bulk
+  requests to the public OSM tile service.
+- The frontend-owned `src/map-style.ts` can be changed independently of the
+  tile generator; its source layers and properties must match the existing
+  tile schema. MapLibre 5.24 generates glyphs locally when the style omits a
+  glyph URL, using the browser's sans-serif font; appearance depends on the
+  device. No external font or tile service is contacted.
+- The client fetches the tile manifest at page load and requests the
+  immutable versioned archive with its output SHA-256 in the URL. HTML and
+  the legacy `current` archive are not stored, while Vite's content-hashed assets
+  and versioned archives are cacheable for one year. If the manifest is
+  unavailable or invalid, a visible warning accompanies fallback to the
+  uncached `current` archive. Existing tiles need not be rebuilt for style
+  changes. Version directories must remain available to clients while in use.
+  Nginx gzip-compresses JavaScript, CSS, JSON and HTML for clients that accept
+  it; PMTiles range responses remain uncompressed.
 - Project: `schema_version`, school/profile comparison entries, home point,
   comparison and travel preferences. Each entry references a `school_id` and
   profile/program identity (or unresolved raw profile text). Multiple profiles
@@ -43,12 +65,13 @@ No project backend, accounts, or server-side project storage.
 
 ## Implementation round
 
-1. Scaffold a TypeScript client with the chosen ecosystem's standard tooling;
-   define project schema and catalog/routing fixtures before integrations.
-2. Add create/edit/delete projects, school selection/comparison, browser
+1. The TypeScript client renders locally generated tiles, lets the user choose
+   points by map or coordinates, and requests routes through the local proxy.
+   Source attribution and coordinate disclosure are displayed.
+2. Later, add create/edit/delete projects, school selection/comparison, browser
    persistence, and validated import/export. Imported files are data, not code.
-3. Add a map with clickable school and home points, travel mode/time controls,
-   route geometry, and duration. Provide a usable non-map selection alternative.
+3. Later, add clickable school and home points. Current point-to-point routes
+   have mode/time controls, geometry, duration and coordinate inputs.
 4. Cancel obsolete routing requests and ignore stale responses when clicks
    change. Show loading, no-route, error, and unsupported-mode states.
 5. Add a static serving container, focused CI checks, and attribution. Disclose
@@ -56,6 +79,14 @@ No project backend, accounts, or server-side project storage.
    projects or store home points in telemetry, server logs, or shared caches.
    Show the linked OpenStreetMap contributor attribution visibly on the map;
    preserve any source processing credit from tile metadata.
+
+For transit the client requests a 120-second additional transfer cost and
+five-minute transfer slack, then ranks returned transit alternatives by OTP
+generalized cost plus the time before itinerary start. The choice is a
+provisional general trade-off, not a learned preference or reliability
+guarantee; see the README for default boarding cost, search limitations and
+synthetic-test assumptions. GTFS alone does not establish early boarding,
+heating or shelter at a first stop.
 
 ## Acceptance checks
 

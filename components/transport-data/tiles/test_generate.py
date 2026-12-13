@@ -53,6 +53,8 @@ class TileGenerationTests(unittest.TestCase):
             current = Path(temporary) / "artifacts" / "current"
             self.assertTrue(current.is_symlink())
             version_dir = current.resolve()
+            self.assertEqual(version_dir.stat().st_mode & 0o755, 0o755)
+            self.assertEqual((version_dir / "map.pmtiles").stat().st_mode & 0o644, 0o644)
             saved_manifest = json.loads(
                 (version_dir / "manifest.json").read_text(encoding="utf-8")
             )

@@ -1,0 +1,206 @@
+import { expect, test } from "@playwright/test";
+import { createHash, randomBytes } from "node:crypto";
+import { mkdir, readFile, readlink, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
+test("map and point-to-point routing work with the local fixtures", async ({ page }) => {
+  const tiles = page.waitForResponse(
+    (response) => /\/tiles\/(?:versions\/[0-9a-f]{64}\/)?map\.pmtiles$/.test(new URL(response.url()).pathname) && response.status() === 206,
+  );
+  await page.goto("/");
+  await tiles;
+  const map = page.locator("#map canvas");
+  await expect(map).toBeVisible();
+  await map.click({ position: { x: 100, y: 100 } });
+  await expect(page.locator("#from-lat")).not.toHaveValue("");
+  await map.click({ position: { x: 200, y: 100 } });
+  await expect(page.locator("#to-lat")).not.toHaveValue("");
+
+  await page.locator("#from-lat").fill("52.23");
+  await page.locator("#from-lon").fill("21.0");
+  await page.locator("#to-lat").fill("52.23");
+  await page.locator("#to-lon").fill("21.01");
+  await page.locator("#mode").selectOption("walk");
+  await page.locator("#departure").fill("2026-12-14T07:55");
+  await page.getByRole("button", { name: "Wyznacz trasę" }).click();
+  await expect(page.getByRole("status")).toContainText(/Czas podróży: \d+ min/);
+  await expect(page.locator("#legs li").first()).toBeVisible();
+  await expect(page.getByText("Współrzędne są wysyłane", { exact: false })).toBeVisible();
+  await expect(page.locator("#schedule-validity")).toContainText("fixture-wkd");
+  await expect(page.locator("#schedule-validity")).toContainText("fixture-city");
+  await page.getByText("Źródła i atrybucje danych").click();
+  await expect(page.locator("#sources")).toContainText("fixture");
+  await expect(page.locator("#sources")).toContainText("Fixture Author");
+});
+
+test("uses a versioned archive and renders labels without remote glyphs", async ({ page }) => {
+  const requests: string[] = [];
+  await page.addInitScript(() => {
+    const original = OffscreenCanvasRenderingContext2D.prototype.fillText;
+    OffscreenCanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      (window as unknown as { glyphs: string[] }).glyphs ??= [];
+      (window as unknown as { glyphs: string[] }).glyphs.push(text);
+      return original.call(this, text, ...args);
+    };
+  });
+  page.on("request", (request) => requests.push(request.url()));
+  const archive = page.waitForResponse((response) =>
+    /\/tiles\/versions\/[0-9a-f]{64}\/map\.pmtiles$/.test(new URL(response.url()).pathname) && response.status() === 206,
+  );
+  const script = page.waitForResponse((response) => /\/assets\/.*\.js$/.test(new URL(response.url()).pathname));
+  const manifest = page.waitForResponse((response) => new URL(response.url()).pathname === "/tiles/manifest.json");
+  const start = Date.now();
+  const html = await page.goto("/");
+  expect(html?.headers()["cache-control"]).toContain("no-store");
+  expect((await manifest).headers()["cache-control"]).toContain("no-store");
+  const scriptHeaders = (await script).headers();
+  expect(scriptHeaders["cache-control"]).toContain("immutable");
+  expect(scriptHeaders["content-encoding"]).toBe("gzip");
+  const response = await archive;
+  expect(new URL(response.url()).searchParams.get("sha256")).toMatch(/^[0-9a-f]{64}$/);
+  expect(response.headers()["cache-control"]).toContain("immutable");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { glyphs?: string[] }).glyphs ?? [])).toContain("Ł");
+  console.log(`Synthetic fixture: archive response ${response.request().timing().responseEnd.toFixed(0)} ms; local label ${Date.now() - start} ms after navigation`);
+  expect(requests.filter((url) => /glyphs|fonts/i.test(url))).toEqual([]);
+  await expect(page.locator("#map-status")).toBeEmpty();
+});
+
+test("warns and uses the uncached current archive if the manifest is invalid", async ({ page }) => {
+  await page.route("**/tiles/manifest.json", (route) => route.fulfill({ json: { version: "wrong" } }));
+  const archive = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/tiles/map.pmtiles" && response.status() === 206,
+  );
+  await page.goto("/");
+  expect((await archive).headers()["cache-control"]).toContain("no-store");
+  await expect(page.locator("#map-status")).toContainText("Nie można sprawdzić wersji mapy");
+});
+
+test("reuses cached ranges and fetches the new archive when the version changes", async ({ page, context }) => {
+  const root = process.env.TILE_TEST_ROOT;
+  test.skip(!root, "Requires the isolated synthetic tile volume");
+  const current = join(root!, "current");
+  const originalTarget = await readlink(current);
+  const original = JSON.parse(await readFile(join(current, "manifest.json"), "utf8"));
+  const version = randomBytes(32).toString("hex");
+  const versionDir = join(root!, "versions", version);
+  const nextLink = join(root!, `.current-test-${version}`);
+  const responses: { url: string; cached: boolean }[] = [];
+  const session = await context.newCDPSession(page);
+  await session.send("Network.enable");
+  session.on("Network.responseReceived", ({ response }) => {
+    if (response.url.includes("/tiles/versions/") && response.url.includes("/map.pmtiles")) {
+      responses.push({ url: response.url, cached: response.fromDiskCache });
+    }
+  });
+  try {
+    await mkdir(versionDir);
+    const archive = Buffer.concat([await readFile(join(current, "map.pmtiles")), Buffer.from("new fixture version")]);
+    const checksum = createHash("sha256").update(archive).digest("hex");
+    await writeFile(join(versionDir, "map.pmtiles"), archive);
+    await writeFile(join(versionDir, "manifest.json"), JSON.stringify({ ...original, version, tiles_sha256: checksum }));
+    await page.goto("/");
+    await expect.poll(() => responses.some((response) => response.url.includes(original.version))).toBe(true);
+
+    responses.length = 0;
+    await page.reload();
+    await expect.poll(() => responses.some((response) =>
+      response.url.includes(original.version) && response.cached,
+    )).toBe(true);
+
+    await symlink(`versions/${version}`, nextLink);
+    await rename(nextLink, current);
+    responses.length = 0;
+    const freshArchive = page.waitForResponse((response) =>
+      response.url().includes(`/tiles/versions/${version}/map.pmtiles?sha256=${checksum}`),
+    );
+    await page.reload();
+    await expect.poll(() => responses.some((response) =>
+      response.url.includes(version) && !response.cached,
+    )).toBe(true);
+    const fresh = await freshArchive;
+    const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(fresh.headers()["content-range"]);
+    expect(range).not.toBeNull();
+    expect(Number(range![3])).toBe(archive.length);
+    expect(await fresh.body()).toEqual(archive.subarray(Number(range![1]), Number(range![2]) + 1));
+  } finally {
+    await rm(nextLink, { force: true });
+    await symlink(originalTarget, nextLink);
+    await rename(nextLink, current);
+    await rm(versionDir, { recursive: true, force: true });
+    await session.detach();
+  }
+});
+
+test("reports no connection returned by routing", async ({ page }) => {
+  await page.route("**/otp/gtfs/v1", (route) => route.fulfill({
+    json: { data: { planConnection: { edges: [] } } },
+  }));
+  await page.goto("/");
+  await page.locator("#from-lat").fill("52.23");
+  await page.locator("#from-lon").fill("21");
+  await page.locator("#to-lat").fill("52.23");
+  await page.locator("#to-lon").fill("21.01");
+  await page.getByRole("button", { name: "Wyznacz trasę" }).click();
+  await expect(page.getByRole("status")).toContainText("Nie znaleziono trasy");
+});
+
+test("labels a walking-only fallback when transit is unavailable", async ({ page }) => {
+  await page.route("**/otp/gtfs/v1", (route) => route.fulfill({ json: {
+    data: { planConnection: { edges: [{ node: {
+      start: "2026-12-14T07:55:00Z", end: "2026-12-14T08:05:00Z",
+      legs: [{ mode: "WALK", from: { name: "A" }, to: { name: "B" }, route: null, legGeometry: null }],
+    } }] } },
+  } }));
+  await page.goto("/");
+  await page.locator("#from-lat").fill("52.23");
+  await page.locator("#from-lon").fill("21");
+  await page.locator("#to-lat").fill("52.23");
+  await page.locator("#to-lon").fill("21.01");
+  await page.getByRole("button", { name: "Wyznacz trasę" }).click();
+  await expect(page.getByRole("status")).toContainText("pokazuję trasę pieszą");
+});
+
+test("ranks returned transit routes against the selected departure", async ({ page }) => {
+  await page.route("**/otp/gtfs/v1", (route) => route.fulfill({ json: {
+    data: { planConnection: { edges: [
+      { node: { start: "2030-01-01T08:30:00Z", end: "2030-01-01T09:00:00Z", generalizedCost: 1000,
+        legs: [{ mode: "BUS", from: { name: "A" }, to: { name: "B" }, route: { shortName: "later" } }] } },
+      { node: { start: "2030-01-01T08:00:00Z", end: "2030-01-01T09:00:00Z", generalizedCost: 1500,
+        legs: [{ mode: "BUS", from: { name: "A" }, to: { name: "B" }, route: { shortName: "earlier" } }] } },
+    ] } },
+  } }));
+  await page.goto("/");
+  await page.locator("#from-lat").fill("52.23");
+  await page.locator("#from-lon").fill("21");
+  await page.locator("#to-lat").fill("52.23");
+  await page.locator("#to-lon").fill("21.01");
+  await page.locator("#mode").selectOption("transit");
+  await page.locator("#departure").fill("2030-01-01T08:00");
+  await page.getByRole("button", { name: "Wyznacz trasę" }).click();
+  await expect(page.locator("#legs")).toContainText("earlier");
+});
+
+test("finds separate rail and city bus services in the fixture graph", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#from-lat").fill("52.23");
+  await page.locator("#from-lon").fill("21");
+  await page.locator("#to-lat").fill("52.23");
+  await page.locator("#to-lon").fill("21.01");
+  await page.locator("#mode").selectOption("transit");
+  for (const [departure, route] of [["2026-12-14T07:55", "RAIL"], ["2026-12-14T08:55", "BUS"]]) {
+    await page.locator("#departure").fill(departure);
+    await page.getByRole("button", { name: "Wyznacz trasę" }).click();
+    await expect(page.locator("#legs")).toContainText(route);
+  }
+});
+
+test("reports an unavailable routing service", async ({ page }) => {
+  await page.route("**/otp/gtfs/v1", (route) => route.fulfill({ status: 503 }));
+  await page.goto("/");
+  await page.locator("#from-lat").fill("52.23");
+  await page.locator("#from-lon").fill("21");
+  await page.locator("#to-lat").fill("52.23");
+  await page.locator("#to-lon").fill("21.01");
+  await page.getByRole("button", { name: "Wyznacz trasę" }).click();
+  await expect(page.getByRole("status")).toContainText("niedostępny");
+});

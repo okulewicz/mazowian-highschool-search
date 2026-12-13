@@ -1,0 +1,74 @@
+[
+  {
+    "name": "a small saving does not justify a transfer",
+    "expected": "direct",
+    "alternatives": [
+      { "id": "direct", "ride": 2400, "walk": 300, "transferWait": 0, "transfers": 0, "initialWait": 0 },
+      { "id": "change", "ride": 1400, "walk": 300, "transferWait": 300, "transfers": 1, "initialWait": 0 }
+    ]
+  },
+  {
+    "name": "a substantial saving justifies a transfer",
+    "expected": "change",
+    "alternatives": [
+      { "id": "direct", "ride": 2400, "walk": 300, "transferWait": 0, "transfers": 0, "initialWait": 0 },
+      { "id": "change", "ride": 1000, "walk": 300, "transferWait": 300, "transfers": 1, "initialWait": 0 }
+    ]
+  },
+  {
+    "name": "a second change has its own cost",
+    "expected": "one",
+    "alternatives": [
+      { "id": "one", "ride": 2400, "walk": 300, "transferWait": 300, "transfers": 1, "initialWait": 0 },
+      { "id": "two", "ride": 1500, "walk": 300, "transferWait": 600, "transfers": 2, "initialWait": 0 }
+    ]
+  },
+  {
+    "name": "a sufficiently faster second change is worthwhile",
+    "expected": "two",
+    "alternatives": [
+      { "id": "one", "ride": 3000, "walk": 300, "transferWait": 300, "transfers": 1, "initialWait": 0 },
+      { "id": "two", "ride": 1400, "walk": 300, "transferWait": 600, "transfers": 2, "initialWait": 0 }
+    ]
+  },
+  {
+    "name": "longer walking outweighs a modest ride saving",
+    "expected": "short-walk",
+    "alternatives": [
+      { "id": "short-walk", "ride": 1800, "walk": 240, "transferWait": 0, "transfers": 0, "initialWait": 0 },
+      { "id": "long-walk", "ride": 1440, "walk": 600, "transferWait": 0, "transfers": 0, "initialWait": 0 }
+    ]
+  },
+  {
+    "name": "a later start counts against a faster trip",
+    "expected": "earlier",
+    "alternatives": [
+      { "id": "earlier", "ride": 1800, "walk": 300, "transferWait": 0, "transfers": 0, "initialWait": 0 },
+      { "id": "later", "ride": 1200, "walk": 300, "transferWait": 0, "transfers": 0, "initialWait": 900 }
+    ]
+  },
+  {
+    "name": "a later start can still win",
+    "expected": "later",
+    "alternatives": [
+      { "id": "earlier", "ride": 2400, "walk": 300, "transferWait": 0, "transfers": 0, "initialWait": 0 },
+      { "id": "later", "ride": 1200, "walk": 300, "transferWait": 0, "transfers": 0, "initialWait": 600 }
+    ]
+  },
+  {
+    "name": "long transfer waiting can erase a ride saving",
+    "expected": "direct",
+    "alternatives": [
+      { "id": "direct", "ride": 2400, "walk": 240, "transferWait": 0, "transfers": 0, "initialWait": 0 },
+      { "id": "change", "ride": 1200, "walk": 240, "transferWait": 900, "transfers": 1, "initialWait": 0 }
+    ]
+  },
+  {
+    "name": "unknown early boarding or warmth must not break a tie",
+    "expected": "first-returned",
+    "alternatives": [
+      { "id": "first-returned", "ride": 1800, "walk": 300, "transferWait": 0, "transfers": 0, "initialWait": 600 },
+      { "id": "second-returned", "ride": 1800, "walk": 300, "transferWait": 0, "transfers": 0, "initialWait": 600 }
+    ]
+  }
+]

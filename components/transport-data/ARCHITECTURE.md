@@ -1,8 +1,19 @@
-# Transport data and map-tile processes
+# Transport data refresh process
 
-Status: the local map-tile batch process is implemented; no downloader or
-scheduled refresh job exists yet.
+Status: local refresh, tile generation and scheduling implemented; regional
+operation, rollback and source approval for redistribution remain unverified.
 Read [the main architecture](../../ARCHITECTURE.md) first.
+
+The owner approved local use of WTP Warsaw, WKD, and Polish Trains GTFS from
+mkuran.pl, and requested weekly map-data updates. External redistribution is
+not approved by that decision. Self-hosted map tiles are generated from the
+Geofabrik snapshot for the frontend.
+The default and `docker-compose.wkd.yml` configurations use only OSM and CC0
+WKD data. The separate `docker-compose.wtp.yml` adds WTP for local use at the
+owner's direction; the detailed ZTM terms were unavailable (HTTP 403). The
+separate `docker-compose.trains.yml` also adds Polish Trains at the owner's
+request. Provider terms include additional requirements beyond attribution;
+the prototype does not establish compliance or notify PKP PLK of processing.
 
 ## Responsibility and boundary
 
@@ -12,76 +23,97 @@ routing engine. It does not scrape school websites or build the OTP graph.
 
 ## Inputs and outputs
 
-- Inputs: approved GTFS provider URLs, OSM extract URL, coverage, refresh policy,
-  and source licensing/attribution configuration.
+- Inputs: static GTFS URLs in `sources.json` from the Kuran index and the
+  Geofabrik Mazowieckie OSM PBF URL. Refresh is an explicit Docker Compose job.
 - Outputs: immutable snapshot directories containing GTFS ZIPs, OSM PBF data,
   and a versioned manifest consumed by `routing`.
-- Manifest: source URLs, retrieval timestamps, checksums, file sizes, feed
-  validity periods, geographic coverage, and attribution. Never store secrets.
-- Publish a current-snapshot pointer only after all required inputs validate.
-  A failed or partial refresh must retain the previous usable snapshot.
+- Manifest: source and final URLs, retrieval timestamps, checksums, file sizes,
+  GTFS service-date bounds, license, attribution, and validation status. The
+  manifest schema does not yet include Geofabrik's upstream data timestamp.
+  The normal input list covers static
+  schedules only; realtime endpoints are not downloaded.
+- The process checks HTTPS redirect hosts, applies timeouts and limited retry,
+  bounds download and archive expansion sizes, validates ZIP contents and the
+  PBF header, and publishes a `current` symlink only after all sources validate.
+  A failed or partial refresh retains the previous snapshot.
 
-## Map-tile generation process
-
-Tile generation is a separate batch invocation within `transport-data`; it does
-not download data, build an OTP graph, or select a tile host. It consumes a
-local PBF and its source checksum, never the public OSM tile service.
-
-Run from the repository root after Docker is installed and the versioned local
-snapshot is available:
+The intended local update command is:
 
 ```sh
-sha256sum /path/to/mazowieckie-latest.osm.pbf
-python3 components/transport-data/tiles/generate.py \
-  --input /path/to/mazowieckie-latest.osm.pbf \
-  --input-sha256 <verified-pbf-sha256> \
-  --source-url https://download.geofabrik.de/europe/poland/mazowieckie.html \
-  --retrieved-at 2026-01-01T00:00:00Z \
-  --output-root /path/to/map-tiles
+docker compose -f docker-compose.yml -f docker-compose.wkd.yml --profile jobs build update
+docker compose -f docker-compose.yml -f docker-compose.wkd.yml --profile jobs run --rm update
 ```
 
-The command runs Tilemaker v3.2.0 from its immutable container digest with
-network access disabled. The checked-in `config.json` and `process.lua` produce
-PMTiles v3 archives containing Mapbox Vector Tiles, zooms 5–14, and
-`place`, `transportation`, `waterway`, `water`, `landuse`, and `building`
-layers. The tile contents are renderer-neutral; the frontend supplies its map
-style and can consume the PMTiles archive through a PMTiles-capable vector-tile
-renderer.
+Snapshots are written to the `mazowian-highschool-data` Docker volume. The
+update command also generates tiles and builds and activates a graph. Source
+terms and attribution are recorded in the selected configuration; review the upstream
+terms before use or redistribution. Feed service-date bounds are recorded;
+the scheduler attempts weekly updates. A specific cached snapshot can be
+selected for isolated local tests as described in the README.
 
-Artifacts are written to `versions/<build-id>/map.pmtiles` with a
-`manifest.json` recording source URL/retrieval time, input checksum, renderer
-digest, configuration checksums, zooms, attribution, and output checksum.
-`current` is an atomically replaced relative symlink to a complete version.
-Failed generation leaves the previous pointer unchanged. Build IDs are derived
-from the input, configuration, and renderer identity; an existing matching
-version is checksum-verified before it can become current. Keep the output
-directory out of Git.
+The candidate registry retains separate static and realtime feeds, licenses,
+source links and attribution requirements. WTP requires displaying all
+entries in its `attributions.txt`; `refresh.py` can validate configured
+required credits and preserves the complete file in the manifest. Polish
+Trains identifies PKP PLK and Koleje Mazowieckie as separate rights sources;
+the original index and GTFS compilation credit Mikołaj Kuranowski. Their
+terms include further requirements beyond listing attribution and must be
+reviewed before use or redistribution.
 
-The archive metadata carries linked OpenStreetMap contributor attribution and
-Geofabrik processing credit; the frontend must also show attribution visibly
-whenever the map is displayed. Record the Geofabrik source URL in the manifest.
-Before any external tile/data publication, verify the current ODbL 1.0 and
-Geofabrik attribution and redistribution terms for the actual output. This
-process does not decide where/how the artifact is hosted.
+`candidate_refresh.py` is an isolated optional importer: it requires explicit
+registry approval, writes under `candidate-feeds`, and is not invoked by the
+normal update or scheduler. It records realtime freshness and attribution but
+does not feed OTP or the frontend. Its freshness label is evaluated at
+retrieval; any later consumer must recompute freshness from the timestamp and
+threshold.
+
+## Map-tile generation
+
+The tile generator uses a checksum-verified local OSM snapshot and a pinned
+Tilemaker image without network access. It produces PMTiles v3 with Mapbox
+Vector Tiles for zooms 5–14. The versioned manifest records source and input
+checksums, renderer and configuration identity, attribution and output
+checksum. A matching existing version is checked before reuse; generation
+failure leaves the previous current pointer intact.
+
+## Approved OSM source
+
+Use the official Geofabrik [Mazowieckie extract page](https://download.geofabrik.de/europe/poland/mazowieckie.html)
+and its [latest PBF](https://download.geofabrik.de/europe/poland/mazowieckie-latest.osm.pbf).
+Coverage is Geofabrik's Mazowieckie regional extract; do not imply that it
+includes neighboring regions or all cross-border travel.
+
+Record the page URL and the direct PBF URL in each OSM manifest entry, along
+with retrieval time (UTC), upstream data timestamp reported by Geofabrik (when
+available), SHA-256, downloaded byte size, coverage, and schema version. The
+upstream timestamp and size change over time and must be captured on refresh,
+not checked in as fixed values. Treat the extract as OpenStreetMap data under
+[ODbL 1.0](https://www.openstreetmap.org/copyright). Preserve credit to
+OpenStreetMap contributors and Geofabrik's processing attribution (the
+Geofabrik download server identifies data as processed by Geofabrik GmbH and
+created by OpenStreetMap contributors). Before enabling external
+redistribution, verify and satisfy ODbL attribution/share-alike requirements
+and Geofabrik's applicable attribution terms.
+
+Stream downloads to a size-limited temporary file with bounded timeouts and
+retries. Validate the response, PBF readability, and checksum before placing
+it in a new immutable snapshot. Publish by atomic rename/pointer update only
+after every required input validates; on any failure, remove staging data and
+leave the current snapshot unchanged. Keep PBFs and snapshot/build artifacts
+out of version control.
 
 ## Implementation round
 
-1. Confirm providers, permitted usage, coverage, and refresh cadence with owner.
-2. Implement bounded downloads, conditional requests, retry/backoff, and source
-   validation, including redirects, size limits, and safe ZIP handling.
-3. Validate GTFS structure/service dates and OSM input suitability for OTP
-   v2.10; report expired feeds and missing coverage explicitly.
-4. Provide refresh and validation commands, container packaging, documented
-   scheduling, and snapshot retention behavior.
-5. Run map-tile generation independently against a validated local PBF
-   snapshot; never trigger it as part of OTP graph construction.
+1. Confirm coverage, permitted use/redistribution, and refresh cadence with owner.
+2. Extend manifest/source validation to record Geofabrik's upstream timestamp
+   and declared coverage, and add fixture checks for redirects, corrupt or
+   oversized archives, invalid service dates, and partial refreshes.
+3. Add source-specific freshness reporting and retention policy after owner
+   decisions.
 
 ## Acceptance checks
 
 Use tiny synthetic/local fixtures for successful refresh, unchanged sources,
 timeouts, corrupt archives, unsafe paths/URLs, expired feeds, and partial
-failure. Verify atomic publication and last-known-good retention. A refresh
-must not automatically interrupt the running routing engine. Test map-tile
-checksum rejection, metadata, generated output, atomic current-pointer
-replacement, and failed-generation retention without downloading regional data
-in CI.
+failure. Verify atomic publication and last-known-good retention. The
+orchestrator must build and smoke-test the new graph before restarting OTP.

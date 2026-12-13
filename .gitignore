@@ -222,5 +222,7 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Generated regional map tiles
+# Local transport snapshots and generated OTP graphs
+.data/
+node_modules/
 components/transport-data/tiles/output/

@@ -2,9 +2,10 @@
 
 ## Status and decision ownership
 
-This is a scaffold for a Mazovian high school comparison proof of concept.
-Nothing described below is implemented yet. Each component's
-`ARCHITECTURE.md` is input for a separate Copilot implementation round.
+This is a Mazovian high school comparison proof of concept. Its first local
+deployment targets transport-data refresh, OTP routing, and a map for routing
+between two points; school comparison remains future work. Component briefs
+record actual implementation status and limitations.
 
 The repository owner controls architecture boundaries: components, their
 responsibilities, product scope, and where user data may live. Copilot chooses
@@ -74,9 +75,11 @@ These are starting choices, not implemented dependencies:
   values are unknown, not zero. Historical thresholds are not admission promises.
 - Publish validated snapshots atomically, retaining the last known good data.
   A job must fail visibly rather than replacing good data with an empty result.
-- Local development should eventually use Docker Compose for implemented
-  processes, explicit refresh jobs, and a separately invoked OTP graph build.
-  Production hosting and scheduling remain owner decisions.
+- Local development uses Docker Compose, an explicit update job and an
+  optional weekly scheduler. Production hosting remains an owner decision.
+- Local tests may use an explicitly selected cached data snapshot rather than
+  `latest`; routine CI uses synthetic inputs and must not download regional
+  data. GitHub cache is disposable and must not bypass source usage terms.
 
 Specify concrete schemas, commands, container configuration, and fixture-based
 tests in the implementation PR that first produces each artifact. Coordinate
@@ -152,6 +155,10 @@ does not imply fully offline or network-private operation.
   infrastructure's model endpoint directly to the frontend.
 - Keep secrets, downloaded datasets, OTP graphs, and personal project exports
   out of version control. CI must use synthetic fixtures, not live scraping.
+- Maintain `CHANGELOG.md` according to
+  [Keep a Changelog 1.0.0](https://keepachangelog.com/pl/1.0.0/), recording
+  notable changes under `Unreleased` and organizing them by the standard
+  change categories.
 
 ## Open questions for the owner
 
@@ -162,8 +169,8 @@ Technical details within the agreed boundaries remain Copilot's responsibility.
 | --- | --- |
 | Does coverage mean all Mazowieckie schools, only Warsaw, or also cross-border commutes and neighboring transport feeds? | Open |
 | Which school types are included: licea, technika, vocational, public, private? | Open |
-| Which official school registry and GTFS providers may be used, and is their data redistributable? | Open |
-| What data refresh cadence and maximum acceptable staleness are needed? | Open |
+| Which official school registry and GTFS providers may be used, and is their data redistributable? | The owner approved WTP Warsaw, WKD, and Polish Trains GTFS from mkuran.pl for local use. School registry and redistribution remain open. |
+| What data refresh cadence and maximum acceptable staleness are needed? | Weekly refresh requested; maximum acceptable staleness remains open. |
 | Does “car” require car-only routes, park-and-ride, drop-off, or all of these? If OTP v2.10 cannot meet a requirement, what architecture change is acceptable? | Open |
 | Which mixed modes, departure/arrival times, accessibility needs, and acceptable routing latency should the comparison support? | Open |
 | Which admission years, point types, class profiles, and fee periods should be compared? | Open |
@@ -171,10 +178,10 @@ Technical details within the agreed boundaries remain Copilot's responsibility.
 | Should reviewer preferences remain free text or support structured labels? | Open |
 | Which official admissions-calendar sources supplement school sites, and are reminders/calendar exports needed beyond displaying open days and deadlines? | Open |
 | Which Perspektywy editions/categories are needed, and is automated extraction/republication permitted or should an approved manual import be used? | Open |
-| Which map tile/geocoding provider and licensing/privacy trade-offs are acceptable? | Open |
+| Which map tile/geocoding provider and licensing/privacy trade-offs are acceptable? | Self-host tiles generated from the Geofabrik OSM snapshot. The owner previously requested a separate Photon geocoding component; geocoding is outside the first point-to-point milestone. Redistribution terms remain to be verified. |
 | Is a home point allowed to be sent to a hosted routing service, and should it be included in exported projects by default? | Open |
 | Is browser-local storage sufficient, or must the app also work offline? What project-size limits are expected? | Open |
-| Where will public catalogs, routing, refresh jobs, and graph builds be hosted, and with what resource budget? | Open |
+| Where will public catalogs, routing, refresh jobs, and graph builds be hosted, and with what resource budget? | First deploy locally using Docker Compose, with the frontend reachable from the local subnet. Future cloud hosting, public catalogs, and resource budget remain open. |
 
 ## Suggested implementation order
 

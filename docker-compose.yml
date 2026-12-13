@@ -1,0 +1,71 @@
+name: mazowian-highschool-local
+
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: components/frontend/Dockerfile
+    ports:
+      - "${FRONTEND_BIND_ADDRESS:-127.0.0.1}:${FRONTEND_PORT:-8088}:8080"
+    volumes:
+      - transport-data:/data:ro
+    networks:
+      default:
+        aliases:
+          - frontend.test
+    depends_on:
+      - otp
+    restart: unless-stopped
+
+  otp:
+    image: opentripplanner/opentripplanner:2.10.0@sha256:8d54e5c589186707ee365417f2202dc878c451fa3001b8edff07019531100933
+    entrypoint: ["java", "-Xmx6g", "-cp", "@/app/jib-classpath-file", "@/app/jib-main-class-file"]
+    command: ["--load", "/data/routing/active"]
+    mem_limit: 8g
+    cpus: 4
+    volumes:
+      - transport-data:/data:ro
+    restart: unless-stopped
+
+  update:
+    build:
+      context: .
+      dockerfile: components/transport-data/Dockerfile
+    environment:
+      DATA_VOLUME: mazowian-highschool-data
+      OTP_SMOKE_NETWORK: mazowian-highschool-local
+    volumes:
+      - transport-data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: ["once"]
+    profiles: ["jobs"]
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: components/transport-data/Dockerfile
+    environment:
+      DATA_VOLUME: mazowian-highschool-data
+      OTP_SMOKE_NETWORK: mazowian-highschool-local
+    volumes:
+      - transport-data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: ["schedule"]
+    restart: unless-stopped
+    profiles: ["scheduled"]
+
+  e2e:
+    image: mazowian-highschool-local-e2e:latest
+    build:
+      context: .
+      dockerfile: components/frontend/Dockerfile
+      target: e2e
+    profiles: ["tests"]
+
+volumes:
+  transport-data:
+    name: mazowian-highschool-data
+
+networks:
+  default:
+    name: mazowian-highschool-local

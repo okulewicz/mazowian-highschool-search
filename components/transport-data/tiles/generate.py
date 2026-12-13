@@ -95,18 +95,31 @@ def run_generation(input_path, expected_sha256, output_root, source_url, retriev
     staging_dir = Path(tempfile.mkdtemp(prefix=".tiles-", dir=versions_dir))
     try:
         tiles_path = staging_dir / "map.pmtiles"
-        input_parent = input_path.parent
+        volume = os.environ.get("DATA_VOLUME")
+        if volume:
+            if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", volume):
+                raise ValueError("Invalid Docker data volume name")
+            if not input_path.is_relative_to(Path("/data")) or not staging_dir.is_relative_to(Path("/data")):
+                raise ValueError("Tile input and output must be inside /data")
+            shutil.copyfile(config_path, staging_dir / "config.json")
+            shutil.copyfile(process_path, staging_dir / "process.lua")
+            mounts = ["--mount", f"type=volume,source={volume},target=/data"]
+            tile_input, tile_output = str(input_path), str(tiles_path)
+            tile_config = str(staging_dir / "config.json")
+            tile_process = str(staging_dir / "process.lua")
+        else:
+            mounts = [
+                "--mount", f"type=bind,source={input_path.parent},target=/input,readonly",
+                "--mount", f"type=bind,source={staging_dir.resolve()},target=/output",
+                "--mount", f"type=bind,source={SCRIPT_DIR},target=/config,readonly",
+            ]
+            tile_input, tile_output = f"/input/{input_path.name}", "/output/map.pmtiles"
+            tile_config, tile_process = "/config/config.json", "/config/process.lua"
         command = [
-            "docker", "run", "--rm", "--network", "none",
-            "--mount", f"type=bind,source={input_parent},target=/input,readonly",
-            "--mount", f"type=bind,source={staging_dir.resolve()},target=/output",
-            "--mount", f"type=bind,source={SCRIPT_DIR},target=/config,readonly",
-            TILEMAKER_IMAGE,
-            "--input", f"/input/{input_path.name}",
-            "--output", "/output/map.pmtiles",
-            "--config", "/config/config.json",
-            "--process", "/config/process.lua",
-            "--threads", "1",
+            "docker", "run", "--rm", "--network", "none", "--memory", "6g",
+            "--cpus", "2", *mounts, TILEMAKER_IMAGE,
+            "--input", tile_input, "--output", tile_output,
+            "--config", tile_config, "--process", tile_process, "--threads", "1",
         ]
         subprocess.run(command, check=True)
         if not tiles_path.is_file() or tiles_path.stat().st_size == 0:
@@ -114,6 +127,7 @@ def run_generation(input_path, expected_sha256, output_root, source_url, retriev
         with tiles_path.open("rb") as tiles:
             if tiles.read(8) != b"PMTiles\x03":
                 raise RuntimeError("Tilemaker output is not a PMTiles v3 archive")
+        tiles_path.chmod(0o644)
 
         manifest = {
             "schema_version": 1,
@@ -138,6 +152,7 @@ def run_generation(input_path, expected_sha256, output_root, source_url, retriev
             json.dumps(manifest, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
+        staging_dir.chmod(0o755)
         os.replace(staging_dir, version_dir)
         publish_current(versions_dir, version_dir)
         return manifest
