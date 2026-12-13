@@ -7,6 +7,10 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- Parser for the Warsaw admission-points table (issue #34, `school-details`):
+  class profiles (extended subjects, language track, class type) and last-round
+  minimum, maximum and median points from the city's published PDF; unrecognised
+  layouts stay unparsed. Offline tests only; no downloaded data is committed.
 - Getting started chapter in the README: start the application from scratch.
 - Routing API fixture checks (issue #6): the pinned OTP is exercised for
   bicycle routes, empty no-route results, and clear errors for unsupported modes
