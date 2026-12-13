@@ -7,6 +7,12 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- Data contract `components/school-data-format` (documentation only, issue #41):
+  published school data as static JSON files (`schools.json`, `classes.json`, later
+  `school_results.json`) with a shared envelope (`schema_version`, `records`),
+  one class record per school year, and frozen `school_id` identifiers with
+  aliases and address matching. Producers and the frontend implement it; no
+  code yet.
 - Parser for the Warsaw admission-points table (issue #34, `school-details`):
   class profiles (extended subjects, language track, class type) and last-round
   minimum, maximum and median points from the city's published PDF; unrecognised

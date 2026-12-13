@@ -22,6 +22,7 @@ the open product/design questions below on the owner's behalf.
 | `geocoder` | Self-hosted Photon address search, so a home address is not sent to a third party | [Brief](components/geocoder/ARCHITECTURE.md) |
 | `school-discovery` | Extract high school websites and locations | [Brief](components/school-discovery/ARCHITECTURE.md) |
 | `school-details` | Parse class profiles, admission exam points, private-school fees, open days, and important deadlines | [Brief](components/school-details/ARCHITECTURE.md) |
+| `school-data-format` | Shared contract (no process) for the published school data: JSON files, fields, identifiers, source findings | [Brief](components/school-data-format/ARCHITECTURE.md) |
 | `school-rankings` | Import high school rankings from Perspektywy | [Brief](components/school-rankings/ARCHITECTURE.md) |
 | `frontend` | Local-only comparison projects, import/export, map, and fast route interaction | [Brief](components/frontend/ARCHITECTURE.md) |
 
@@ -175,7 +176,12 @@ Technical details within the agreed boundaries remain Copilot's responsibility.
 | What data refresh cadence and maximum acceptable staleness are needed? | Weekly refresh requested; maximum acceptable staleness remains open. |
 | Does “car” require car-only routes, park-and-ride, drop-off, or all of these? If OTP v2.10 cannot meet a requirement, what architecture change is acceptable? | Open |
 | Which mixed modes, departure/arrival times, accessibility needs, and acceptable routing latency should the comparison support? | Open |
+| Where do the school data contract and its field list live? | Answered 13 Dec 2026: in a new documentation-only component `school-data-format` (no process or container); producers and the frontend implement it. |
 | Which admission years, point types, class profiles, and fee periods should be compared? | Open |
+| In what form are the school tables published to the browser (issue #41)? | Answered 13 Dec 2026: (A) static JSON per table, `schools.json` and `classes.json`, served with the frontend. A table here means one JSON file per table (an object with `schema_version` and metadata, and the rows in its `records` list; see the data contract), not a database table. The envelope is a technical detail added within this decision. No database server or catalog API. |
+| Does `classes.json` keep history or only the latest admission round? | Answered 13 Dec 2026: (A) history, one record per class per school year, so threshold trends and earlier rounds are kept. |
+| Does the Warsaw parser output become `classes.json` directly, and how does it get `school_id`? | Answered 13 Dec 2026: (B) the parser writes `classes.json` directly, with `school_id` derived from school name and district. This is provisional: the briefs forbid identifying schools solely by normalized names, so the id is created once and then frozen (next row). |
+| Who assigns `school_id`, and how does it survive renamed or merged schools? | Answered 13 Dec 2026: (A) an id is created once and stored in `schools.json`, never recomputed. A name not found in the registry creates a new id flagged "possible rename" for review; confirmed renames are recorded as aliases of the existing id. Later matching uses the address (with school type, since a school complex can share one address), falling back to name; ambiguous matches go to review and are never guessed. `rspo_id` is a separate optional column filled when RSPO data is available. |
 | Should initial scope include pasting/importing spreadsheets or TSV like the sample, or only versioned project JSON? | Open |
 | Should reviewer preferences remain free text or support structured labels? | Open |
 | Which official admissions-calendar sources supplement school sites, and are reminders/calendar exports needed beyond displaying open days and deadlines? | Open |

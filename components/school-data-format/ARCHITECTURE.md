@@ -1,0 +1,166 @@
+# School data format (shared data contract)
+
+Status: contract only. No process, container or code belongs to this component;
+it is the agreed format that producers and the consumer implement. Read
+[the main architecture](../../ARCHITECTURE.md) first. Origin: issue #41, owner
+decisions of 13 Dec 2026, source findings from issue #34.
+
+## Responsibility and boundary
+
+Define what the published school data looks like, so `school-discovery`,
+`school-details` and the `frontend` can be built and tested independently.
+
+- `school-discovery` produces `schools.json` and assigns `school_id`.
+- `school-details` (and its source adapters) produce `classes.json`.
+- `school-rankings` and later result imports may add `school_results.json`.
+- The `frontend` only reads these files and joins them by `school_id`.
+
+This component adds no service and no database. Changing the format, the file
+set or the id rules needs an owner decision, recorded in the main open-questions
+table.
+
+## Format decisions (owner, 13 Dec 2026)
+
+- **Static JSON per table**, served with the frontend. A "table" here is one JSON
+  file per table, not a database table. Each file uses the envelope below, with
+  the rows in its `records` list (the envelope is a technical detail added within
+  the owner's JSON decision). No database server and no catalog API.
+- **History**: `classes.json` keeps one record per class per school year.
+- **Parser output** becomes `classes.json` directly; `school_id` is derived from
+  district and name once, then frozen (see Identity). Warsaw points files have no
+  address, so these ids start as `id_status: "provisional"` and become
+  `"confirmed"` only after the plan/RSPO address matching. Records with a
+  provisional id or an `ambiguous_key` flag are not authoritative: the frontend
+  must show or exclude them explicitly, never treat them as verified.
+- Publication is atomic with the last known good version retained, like the
+  other data components. Data and schema are versioned separately from code and
+  image tags.
+- **Publication gate:** the files are internal artifacts (local or LAN use) until
+  the reuse terms of each source are confirmed. Public publication of data
+  derived from a source needs that permission and its attribution recorded
+  first; sources with unverified terms (Warsaw files, CKE, powiat files, RSPO
+  redistribution) stay out of any public deployment until then.
+
+## File envelope
+
+Each file is an object, not a bare list, so metadata cannot be lost:
+
+```json
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-13T12:00:00Z",
+  "sources": ["warsaw-min-points-2026"],
+  "records": []
+}
+```
+
+Unknown values are `null`, never `0` or an empty string. Raw source text is
+always kept next to parsed values.
+
+## Identity
+
+- `school_id` is ours and stable. `rspo_id` is a separate nullable column, filled
+  when RSPO data is available (the owner sent the API application on 13 Dec 2026;
+  no answer yet, and reuse/redistribution of the data is not regulated by the
+  terms, so it stays unconfirmed).
+- An id is created once, from district and normalized name, and stored in
+  `schools.json`; it is never recomputed. Collision handling happens before an
+  id is frozen: if the key already exists and the incoming record has a
+  different street or school type, it gets a new id with a numeric suffix
+  (`-2`); if the address of either record is unknown, the match is kept but
+  flagged `ambiguous_key` for review, never merged silently. A name not found in
+  the registry creates a new id flagged `possible_rename` for review. Confirmed
+  renames and mergers are aliases of the existing id (`aliases` list on the
+  school).
+- Later matching uses address plus school type (one complex can share an
+  address), then name. Ambiguous matches are reported and never guessed.
+- Ids are assigned by `school-discovery` through one shared function. Source
+  adapters must not invent their own scheme.
+
+## `schools.json` record (one per school)
+
+| Field | Notes |
+| --- | --- |
+| `school_id`, `rspo_id` | see Identity; `rspo_id` nullable |
+| `name`, `aliases` | official name; former names |
+| `school_type` | LO, technikum, branzowa I stopnia |
+| `public_status`, `operator` | public/private; organ prowadzacy |
+| `street`, `number`, `postcode`, `city`, `district`, `gmina`, `powiat` | `district` only for Warsaw; the Warsaw plan file has the street but no number |
+| `lat`, `lon`, `geocode_status` | WGS84; status unknown / matched / ambiguous; never invented |
+| `website_url` | validated before it is fetched |
+| `flags` | for example `possible_rename`, `ambiguous_key` |
+| `source`, `retrieved_at`, `source_year` | provenance |
+
+## `classes.json` record (one per class per school year)
+
+Common fields:
+
+| Field | Notes |
+| --- | --- |
+| `class_id`, `school_id`, `school_year`, `id_status` | for example `2026/2027`; `id_status` is provisional or confirmed |
+| `class_label_raw`, `class_code` | the raw label is always kept |
+| `class_type` | ogolnodostepny, dwujezyczny, integracyjny, sportowy, mistrzostwa sportowego, wstepny, mundurowy, miedzynarodowy (values seen in the Warsaw 2026 file) |
+| `extended_subjects` | list, up to three, for example `["mat","geo","ang"]` |
+| `language_track_raw`, `languages` | for example `ang - niem`; parsed form optional |
+| `groups_count`, `seats` | from the admission plan |
+| `min_points`, `max_points`, `median_points` | previous round; `points_note` keeps text such as `Laureat`; `points_year`, `points_scale` (200 for the 8th-grade recruitment) |
+| `source_url`, `retrieved_at`, `parse_status` | parsed / partial / unparsed |
+
+Extra fields by school type or class type (flat, `null` when not applicable):
+
+- **technikum** (school type): `profession`, `profession_raw`. The Warsaw label embeds the
+  profession (`Technik programista - mat (ang - niem)`) and the parser does not
+  split it yet.
+- **liceum** (school type): `profile_name` where the source names one; `scored_subjects`
+  where published.
+- **dwujezyczny** (class type, not a school type): `bilingual_language`,
+  `bilingual_note`.
+- **non-point requirements** (portfolio, trials, certificates):
+  `non_point_requirements_raw`, text only, never turned into points.
+
+## `school_results.json` (later, issue #37)
+
+Matura results and EWD belong to the school and year, not to a class:
+`school_id`, `year`, `matura_*`, `ewd`, `ewd_ci_low`, `ewd_ci_high`,
+`cohort_size`. Recommendation, not an owner decision yet: ingest the published
+EWD with its confidence interval instead of computing our own (the publisher is
+still to be verified). Small or new schools have none (EWD needs at least 30
+graduates over three cohorts, per secondary sources).
+
+## Current source findings (with verification status)
+
+Details and links are in issue #34. A source marked "opened" was read in full;
+"snippets" means only search excerpts were seen. Open items stay open.
+
+| Source | Gives | Does not give | Verification |
+| --- | --- | --- | --- |
+| Warsaw "Minimalna liczba punktow 2026" (PDF, about 840 parsed rows, from about 1010 source rows with numbering gaps) | district, school name, class code, type, extended subjects, language track, min/max/median points, `Laureat` cells, admission cycle in the footer | street, RSPO id, seats; technika keep the profession inside the label | Opened and parsed (PDF); terms of reuse not verified |
+| Warsaw "Plan naboru 2026/2027" (XLSX, about 340 rows) | district, school type, name, street, class type, profession or language, number of classes, seats | extended subjects, street number | Opened (XLSX, one visit); parser not written; terms not verified |
+| RSPO (CSV export, API after approval) | school identity, type, address, operator, professions | thresholds, matura, EWD, class profiles (not confirmed) | Registry and API terms opened; the dane.gov.pl dataset 839 not checked; class profiles not confirmed |
+| Powiat piaseczynski | recruitment only for its own secondary schools; thresholds per school (for example Technikum Nr 1); offer in the Asseco system | one county-wide table; licence not verified | Partly: research snippets and a few pages; Asseco offer, XLS columns and licence not verified |
+| gmina Piaseczno | primary schools only | nothing for secondary schools | Snippets only |
+| CKE (matura, EWD) | per-school EWD (publisher to be verified), result reports as PDF/HTML | per-school machine-readable format not confirmed | Snippets only; publisher, format and terms not verified |
+
+Consequences for the contract:
+
+- Outside Warsaw every source needs its own adapter. All adapters fill the same
+  fields and mark what they could not fill as `null` with `parse_status`.
+- The Warsaw files do not share a key with RSPO, so the first join is name and
+  district, with address from the plan file once that file is parsed.
+- Reuse terms of the Warsaw files, CKE data and the powiat files are not
+  verified. Fetching them stays manual or Playwright, never part of CI.
+
+## Validation and tests
+
+- Provide a JSON Schema per file and validate producers' output against it in CI
+  with synthetic fixtures only; no real regional data in the repository.
+- Fixtures cover: unknown vs zero, `Laureat`, a technikum with a profession, a
+  bilingual class, a renamed school (alias), two schools at one address, and a
+  school year added without touching earlier years.
+- The frontend loads files by `schema_version` and ignores unknown fields.
+
+## Status of the implementation
+
+Not started: the JSON Schemas, the id function (`school-discovery`), the
+`schools.json` writer, the `classes.json` writer for the Warsaw parser (today it
+writes raw records with `metadata`), and the parser of the admission plan XLSX.
