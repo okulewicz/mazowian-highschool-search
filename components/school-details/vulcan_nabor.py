@@ -33,6 +33,12 @@ AREAS = {
         "source_kind": SOURCE_KIND,
         "issue": 85,
     },
+    "minski": {
+        "area_name": "powiat miński",
+        "base_url": "https://minskmazowiecki.edu.com.pl/",
+        "source_kind": SOURCE_KIND,
+        "issue": 59,
+    },
 }
 
 EXPECTED_HEADER = ("szkola", "oddzial", "przedmioty rozszerzone", "liczba miejsc")
