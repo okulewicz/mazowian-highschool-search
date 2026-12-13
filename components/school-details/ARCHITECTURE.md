@@ -127,8 +127,8 @@ legend are skipped; any other non-empty row goes to `unparsed`.
 
 - One shared adapter for all Omikron areas: `omikron_offer.py` (parser) and
   `fetch_omikron_files.py` (connector). An area is one `OmikronArea` entry in
-  `AREAS` (key, name, https page URL); only `powiat-piaseczynski` (issue #50)
-  is configured. Later areas (#51, #68, #69, #70) add one entry each, not new code.
+  `AREAS` (key, name, https page URL); configured so far: `powiat-piaseczynski` (issue #50),
+  `powiat-legionowski` (#51). Later areas (#68, #69, #70) add one entry each, not new code.
 - **Rule (owner, 13 Dec 2026): only official public sources** (school and
   school-operator sites). Secondary or commercial sources are never ingested;
   `OmikronArea` rejects any `source_kind` other than `official_public`, and
@@ -149,6 +149,12 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   valid sidecar (`source_url` on the area host, `retrieved_at`). Bad rows go to `unparsed`
   with a reason; empty cells are `null`. No `school_id` yet: join by name via
   `school-discovery` once its id function exists.
+- Area `powiat-legionowski` (issue #51): config entry
+  `https://rekrutacje-powiatlegionowski.pzo.edu.pl` (7 schools, offer 2026/27
+  partial, so seats may be empty = `null`); fixture in `test_omikron_legionowski.py`.
+  Historical thresholds exist only in secondary sources and are not used. Which of
+  its schools are reachable by WTP/L lines is not checkable offline from the
+  transport-data docs, so it is not recorded here.
 - Not verified: the real page layout (the header aliases are an assumption; the
   site was not fetched because terms are unconfirmed). Historical XLS points
   returned 403 and are out of scope.
