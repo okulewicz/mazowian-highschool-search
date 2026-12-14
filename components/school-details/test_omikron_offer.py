@@ -215,6 +215,15 @@ class ConnectorTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 fetch.parse_args(argv)
 
+    def test_offer_api_mode_needs_terms_flag_and_known_area(self):
+        with self.assertRaises(SystemExit):
+            fetch.parse_offer_api_args(["f", "--offer-api", "powiat-piaseczynski", "out"])
+        with self.assertRaises(SystemExit):
+            fetch.parse_offer_api_args(["f", "--terms-confirmed", "--offer-api", "nieznany", "out"])
+        area, output = fetch.parse_offer_api_args(["f", "--terms-confirmed", "--offer-api", "powiat-piaseczynski", "out"])
+        self.assertIs(area, AREA)
+        self.assertEqual(output, "out")
+
     def test_output_must_be_outside_repository(self):
         inside = os.path.join(fetch.REPO_ROOT, "components", "x.html")
         self.assertFalse(fetch.is_outside_repo(inside))

@@ -18,6 +18,7 @@ A failure leaves ``current`` untouched and removes the staging directory.
 """
 import argparse
 import datetime
+import glob
 import hashlib
 import json
 import os
@@ -29,11 +30,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 import geocode_schools  # noqa: E402
 import schema_check  # noqa: E402
+import source_artifacts  # noqa: E402
 import warsaw_artifacts  # noqa: E402
 
 FILES = ("schools.json", "classes.json")
-NOTICE = ("Local/LAN use only (owner decision of 14 Dec 2026). The reuse terms of the Warsaw source files are "
-          "not confirmed, so do not redistribute or deploy this data publicly.")
+NOTICE = ("Local/LAN use only (owner decision of 14 Dec 2026). The reuse terms of the source files (Warsaw, "
+          "powiat piaseczynski) are not confirmed, so do not redistribute or deploy this data publicly.")
 
 
 def read_documents(directory):
@@ -81,6 +83,8 @@ DEMO_NOTICE = "Dane demonstracyjne: syntetyczne, nieprawdziwe szkoły i progi. S
 KNOWN_SOURCES = (
     ("warsaw-plan-", "Plan naboru do klas pierwszych szkół ponadpodstawowych", "planu naboru m.st. Warszawy"),
     ("warsaw-min-points-", "Minimalna liczba punktów (progi zakwalifikowanych)", "progów minimalnych m.st. Warszawy"),
+    ("omikron-powiat-piaseczynski-", "Informator o ofercie (Asseco Omikron), powiat piaseczyński",
+     "informatora o ofercie (Omikron, powiat piaseczyński)"),
 )
 
 
@@ -96,12 +100,14 @@ def describe_sources(classes_document, demo=False):
         rows = [r for r in classes_document["records"] if r.get("source") == source]
         editions = sorted({r["school_year"] for r in rows if r.get("school_year")})
         edition = editions[-1] if editions else None
-        title, label = next(((t, l) for prefix, t, l in KNOWN_SOURCES if source.startswith(prefix)), (source, source))
+        known = next(((t, l) for prefix, t, l in KNOWN_SOURCES if source.startswith(prefix)), None)
         pick = lambda key: next((r[key] for r in rows if r.get(key)), None)  # noqa: E731
+        title, label = known or (pick("source_title") or source, pick("source_title") or source)
+        publisher = "m.st. Warszawa" if source.startswith("warsaw-") else pick("source_publisher")
         details.append({
             "id": source,
             "title": "Syntetyczne dane demonstracyjne" if demo else title,
-            "publisher": "brak (dane syntetyczne)" if demo else ("m.st. Warszawa" if source.startswith("warsaw-") else None),
+            "publisher": "brak (dane syntetyczne)" if demo else publisher,
             "label": ("dane demonstracyjne (syntetyczne)" if demo else
                       ("%s %s" % (label, short_edition(edition))).strip()),
             "kind": "synthetic" if demo else pick("source_kind"),
@@ -125,6 +131,9 @@ def publish(source_dir, data_root, local_use_only=False, now=None, demo=False):
     if demo and {r.get("source") for r in documents["classes.json"]["records"]} != {SYNTHETIC_SOURCE}:
         raise ValueError("--demo accepts only synthetic data (every class record needs source %r)" % SYNTHETIC_SOURCE)
     digest = content_hash(documents)
+    details = describe_sources(documents["classes.json"], demo)
+    # The source descriptions are part of what is published, so a changed label republishes too.
+    digest = hashlib.sha256((digest + json.dumps(details, sort_keys=True, ensure_ascii=False)).encode("utf-8")).hexdigest()
     if demo:
         digest = hashlib.sha256((digest + "demo").encode("utf-8")).hexdigest()
     base = os.path.join(data_root, "school-data")
@@ -143,7 +152,7 @@ def publish(source_dir, data_root, local_use_only=False, now=None, demo=False):
             "version": version, "published_at": moment.strftime("%Y-%m-%dT%H:%M:%SZ"), "content_sha256": digest,
             "schema_version": 1, "distribution": "local-only", "notice": NOTICE,
             "sources": documents["classes.json"].get("sources", []),
-            "source_details": describe_sources(documents["classes.json"], demo),
+            "source_details": details,
             "files": {name: {"records": len(documents[name]["records"]), "sha256": file_sha256(os.path.join(staging, name))}
                       for name in FILES},
             "attribution": "Geocoding: OpenStreetMap contributors (ODbL).",
@@ -168,18 +177,47 @@ def publish(source_dir, data_root, local_use_only=False, now=None, demo=False):
     return version
 
 
+def seed_documents(work, previous_dir):
+    """Documents to merge offers into: this run's Warsaw build, else the currently published ones, else none."""
+    for directory in (work, previous_dir):
+        schools = warsaw_artifacts.read_json(os.path.join(directory, "schools.json"))
+        classes = warsaw_artifacts.read_json(os.path.join(directory, "classes.json"))
+        if schools is not None and classes is not None:
+            return schools, classes
+    return None, None
+
+
+def add_offers(work, offer_paths, previous_dir):
+    """Merge offer documents of other sources (``source_artifacts``) into ``work``."""
+    schools, classes = seed_documents(work, previous_dir)
+    for path in offer_paths:
+        schools, classes, report = source_artifacts.merge_offer(warsaw_artifacts.read_json(path), schools, classes)
+        print("offer %s: %d classes, %d unparsed, %d ambiguous ids" % (
+            report["source"], report["classes_from_source"], len(report["unparsed"]), len(report["ambiguous_key"])))
+    warsaw_artifacts.write_json(os.path.join(work, "schools.json"), schools)
+    warsaw_artifacts.write_json(os.path.join(work, "classes.json"), classes)
+
+
 def run_local(input_dir, data_root, fetch=None, local_use_only=True):
-    """Build from parser output in ``input_dir``, geocode with ``fetch`` (optional), publish."""
+    """Build from parser output in ``input_dir``, geocode with ``fetch`` (optional), publish.
+
+    ``plan.json``/``points.json`` are the Warsaw parser outputs; every ``offers/*.json`` is the offer
+    document of another source (for example Omikron, powiat piaseczynski). All end up in one data set."""
     plan, points = (os.path.join(input_dir, n) for n in ("plan.json", "points.json"))
-    if not (os.path.exists(plan) or os.path.exists(points)):
-        raise FileNotFoundError("neither plan.json nor points.json found in %s" % input_dir)
+    offers = sorted(glob.glob(os.path.join(input_dir, "offers", "*.json")))
+    warsaw = os.path.exists(plan) or os.path.exists(points)
+    if not (warsaw or offers):
+        raise FileNotFoundError("neither plan.json, points.json nor offers/*.json found in %s" % input_dir)
     base = os.path.join(data_root, "school-data")
     os.makedirs(base, exist_ok=True)
     work = tempfile.mkdtemp(prefix=".build-", dir=base)
     try:
-        warsaw_artifacts.main(
-            (["--plan", plan] if os.path.exists(plan) else []) + (["--points", points] if os.path.exists(points) else [])
-            + ["--previous-dir", os.path.join(base, "current"), "--out", work])
+        if warsaw:
+            warsaw_artifacts.main(
+                (["--plan", plan] if os.path.exists(plan) else []) + (["--points", points] if os.path.exists(points) else [])
+                + ["--previous-dir", os.path.join(base, "current"), "--out", work])
+        if offers:
+            add_offers(work, offers, os.path.join(base, "current"))
         if fetch is not None:
             counts = geocode_schools.geocode_file(os.path.join(work, "schools.json"), fetch)
             print("geocoding: matched %(matched)d, ambiguous %(ambiguous)d, unknown %(unknown)d, skipped %(skipped)d" % counts)
@@ -190,7 +228,7 @@ def run_local(input_dir, data_root, fetch=None, local_use_only=True):
 
 def main(argv):
     parser = argparse.ArgumentParser(description="Build and publish Warsaw school data for local use.")
-    parser.add_argument("--input", help="directory with plan.json and/or points.json (parser output)")
+    parser.add_argument("--input", help="directory with plan.json/points.json (Warsaw parser output) and/or offers/*.json")
     parser.add_argument("--artifacts", help="directory with ready schools.json and classes.json (needs --demo)")
     parser.add_argument("--demo", action="store_true", help="mark the data as synthetic demo data (with --artifacts)")
     parser.add_argument("--data-root", required=True, help="data volume root (contains school-data/)")

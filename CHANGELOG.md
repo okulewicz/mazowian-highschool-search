@@ -7,6 +7,15 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- Powiat piaseczynski (Omikron) next to Warsaw in the local demo: shared writer
+  `school-details/source_artifacts.py` for sources outside Warsaw (`school_id`s from the
+  common id function, `null` never 0, `unparsed` with a reason, per-record source and date,
+  coordinates given by the source marked `geocode_precision: source`); `omikron_offer.py api`
+  parses the offer API answers; `fetch_omikron_files.py --offer-api` collects them through the
+  page like a person (no bypass); `publish_school_data.py --input` also merges
+  `offers/*.json`; compose job `school-data-real-geocoded` uses the local Photon. The
+  frontend lists the city in the district filter for schools outside Warsaw.
+
 - Local UI demo: `docker-compose.demo.yml` (frontend + OTP stub, `http://127.0.0.1:8090`)
   with synthetic school data (`school-details/demo/`, `publish_school_data.py --artifacts
   DIR --demo`) or, for local use only, the Warsaw parser output. Frontend transparency:
