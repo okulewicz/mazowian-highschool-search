@@ -76,6 +76,7 @@ def replace_link(base, name, target):
     os.replace(temporary, os.path.join(base, name))
 
 
+SYNTHETIC_SOURCE = "synthetic-fixture"
 DEMO_NOTICE = "Dane demonstracyjne: syntetyczne, nieprawdziwe szkoły i progi. Służą tylko do obejrzenia interfejsu."
 KNOWN_SOURCES = (
     ("warsaw-plan-", "Plan naboru do klas pierwszych szkół ponadpodstawowych", "planu naboru m.st. Warszawy"),
@@ -121,6 +122,8 @@ def publish(source_dir, data_root, local_use_only=False, now=None, demo=False):
     if not local_use_only:
         raise PermissionError("only local use is allowed: the reuse terms of the Warsaw files are not confirmed")
     documents = read_documents(source_dir)
+    if demo and {r.get("source") for r in documents["classes.json"]["records"]} != {SYNTHETIC_SOURCE}:
+        raise ValueError("--demo accepts only synthetic data (every class record needs source %r)" % SYNTHETIC_SOURCE)
     digest = content_hash(documents)
     if demo:
         digest = hashlib.sha256((digest + "demo").encode("utf-8")).hexdigest()

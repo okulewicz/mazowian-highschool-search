@@ -61,7 +61,7 @@ export function renderProvenance(schoolManifest: unknown, transportManifest: unk
     row("Rodzaj źródła", kindText(source.kind)),
     row("Warunki ponownego użycia", termsText(source.terms)),
     row("Dystrybucja", distributionText(source.distribution)),
-    row("Rodzaj progów", source.pointsKind ? pointsKindText(source.pointsKind) : missingThresholdNotice("span")),
+    row("Rodzaj progów", source.pointsKind ? pointsKindText(source.pointsKind) : "ten zbiór nie zawiera progów"),
   ]));
   const feeds = feedSources(transportManifest).map((feed) => card(feed.id, [
     row("Rodzaj", feed.kind ?? NO_DATA),
@@ -78,9 +78,12 @@ export function renderProvenance(schoolManifest: unknown, transportManifest: unk
   };
   const note = document.createElement("p");
   note.textContent = `Mapa i adresy: ${OSM_ATTRIBUTION}.`;
+  const sources = schoolSources(schoolManifest);
+  const noThresholds = sources.length > 0 && sources.every((source) => !source.pointsKind);
   panel.replaceChildren(
     heading("Dane o szkołach i oddziałach"),
     ...(schools.length ? schools : [Object.assign(document.createElement("p"), { textContent: "Brak opublikowanych danych o szkołach." })]),
+    ...(noThresholds ? [missingThresholdNotice("p", "warning")] : []),
     heading("Komunikacja publiczna i mapa"), ...feeds, note,
   );
 }

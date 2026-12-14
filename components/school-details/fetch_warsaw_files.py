@@ -65,7 +65,10 @@ def main(argv):
 
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        context = browser.new_context(accept_downloads=True)
+        context = browser.new_context(
+            accept_downloads=True, locale="pl-PL",
+            extra_http_headers={"Accept-Language": "pl-PL,pl;q=0.9,en;q=0.5"},
+        )
         # Navigations (including redirects and the download itself) off the page host are blocked.
         context.route(
             "**/*",
