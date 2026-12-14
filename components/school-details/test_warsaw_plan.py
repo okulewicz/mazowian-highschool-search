@@ -182,7 +182,23 @@ class FetchGuardTest(unittest.TestCase):
             fetch.parse_args(["fetch", "--terms-confirmed"])
 
     def test_accepts_flag_with_output_path(self):
-        self.assertEqual(fetch.parse_args(["fetch", "--terms-confirmed", "out.xlsx"]), "out.xlsx")
+        self.assertEqual(fetch.parse_args(["fetch", "--terms-confirmed", "out.xlsx"]), ("out.xlsx", False))
+        self.assertEqual(fetch.parse_args(["fetch", "--points", "--terms-confirmed", "p.pdf"]), ("p.pdf", True))
+        with self.assertRaises(SystemExit):
+            fetch.parse_args(["fetch", "--points", "p.pdf"])
+
+    def test_points_mode_picks_only_the_titled_pdf_on_allowed_hosts(self):
+        cdn = "https://cdn.um.warszawa.pl/documents/1/2/"
+        pdf = cdn + "Minimalna+liczba+punkt%C3%B3w++2026+.pdf/uuid?t=1"
+        links = fetch.pick_points_links([
+            (pdf, " Minimalna liczba punktów 2026 (PDF, 2.1 MB) "), (pdf, "again"),
+            (cdn + "Minimalna+liczba+punkt%C3%B3w++2026+.xlsx/uuid?t=1", "Minimalna liczba punktów 2026 (excel)"),
+            (cdn + "Jak+policzy%C4%87+punkty.pdf/uuid", "Jak policzyć punkty"),
+            ("https://evil.test/Minimalna+liczba+punktow.pdf", "Minimalna liczba punktów"),
+            ("http://cdn.um.warszawa.pl/documents/x.pdf", "Minimalna liczba punktów"),
+            (cdn + "raport.pdf/uuid", "Minimalna\n liczba  punktów 2026"), (None, "Minimalna liczba punktów"),
+        ])
+        self.assertEqual(links, [pdf, cdn + "raport.pdf/uuid"])
 
 
 if __name__ == "__main__":

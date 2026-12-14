@@ -72,6 +72,17 @@ records. It must not create a separate school identity scheme or scrape rankings
   the start year of the cycle (exactly one cycle in the table footer is required).
   A threshold of `0` or a missing one is `null`; `Laureat` and similar cells go to
   `points_note` (`max: Laureat`); such a record is `parse_status: partial`.
+  Bilingual, sports and preparatory classes add aptitude/fitness test points, so
+  values above 200 occur (36 rows in 2026); such a record gets `points_scale: null`
+  and the note `powyżej 200 pkt: skala nieznana`. The profession parsed from a
+  vocational label goes to `profession_raw` (`profession` stays `null`).
+- Points-table school names often add the school complex (`... w Zespole Szkół nr
+  35`, `... w Centrum Kształcenia ...`) or move the patron. Before ids are resolved,
+  a points name is mapped onto the plan name of the same district when its short key
+  (name before ` w Zespole`/` w Centrum`/` im. `, `name_key` without spaces) equals
+  exactly one plan school's and no other points name maps there; the mapping is listed
+  in `report.json` (`points_names_matched`). On the 2026 files all 164 points names
+  match the 161 plan schools (89 through this mapping), so no points-only school remains.
 - `id_status` is `confirmed` for classes (plan or points) of a school with street
   and type and no flag; schools without an address are `provisional`. A
   points-table school that matches exactly one plan school by district and name
@@ -122,21 +133,42 @@ records. It must not create a separate school identity scheme or scrape rankings
 ## Source adapter: Warsaw admission points (issue #34)
 
 - Source: the city's "Minimalna liczba punktow" PDF (per class: district, school,
-  class label, class type, min/max/median points of the last round), published
-  on edukacja.um.warszawa.pl. The file needs a normal browser download (plain
+  class label, class type, min/max/median points of the last round), linked from the
+  article https://edukacja.um.warszawa.pl/-/minimalna-liczba-punktow-1 (2026 edition,
+  20.07.2026; the PDF is on cdn.um.warszawa.pl, the article also links an XLSX of the
+  same table, not used yet). The file needs a normal browser download (plain
   HTTP clients get 403 from the CDN); fetching it is a manual or
-  Playwright step, never part of CI. Terms of reuse are not yet confirmed.
+  Playwright step, never part of CI. Terms of reuse are not yet confirmed (local use
+  allowed, owner decision of 14 Dec 2026).
+- `fetch_warsaw_files.py --terms-confirmed --points OUT.pdf` fetches it like the plan
+  XLSX: one visit to the article, exactly one PDF link whose text or path contains
+  "Minimalna liczba punkt" (https on the page host or cdn.um.warszawa.pl), one click,
+  no retries; a non-200 page or a CAPTCHA stops the run. It writes `OUT.pdf.meta.json`
+  (`source_url` = the article, `retrieved_at`), which `warsaw_thresholds.py` copies
+  into its metadata, so points classes carry provenance.
 - `warsaw_thresholds.py INPUT.pdf OUTPUT.json` (install the pinned `pypdf` with
   `pip install -r components/school-details/requirements.txt`) writes `metadata`
   (`admission_cycles`, `report_dates` from the page footers, `source_file`),
   `records` and `unparsed` rows. Without a bracket the class type is taken only
   from a known trailing type word, otherwise it stays `None` (raw label kept). Class labels such as
   `1B - (O) - mat, geo, ang (ang - niem)` give code, kind, extended subjects and
-  language track. Labels that embed a profession name (technika) keep only the
-  raw label and class type; `Laureat` in a points cell is kept in `special`,
-  not turned into a number.
-- On the 2026 file it parsed 839 rows and 0 unparsed (source numbering has gaps,
-  verified by counting row starts). Records are keyed by district, school name
+  language track. A vocational label names the profession before the subjects
+  (`Technik programista - mat (ang - niem)`) or inside the bracket
+  (`mat (Technik informatyk - ang - niem)`); it goes to `profession` and never into
+  the languages. A label without subjects (`Kucharz - ang`) or with an unbalanced
+  bracket (`Wielozawodowa - ang (P), ros (P)`) keeps subjects and languages `None`.
+  `Laureat` in a points cell is kept in `special`, not turned into a number.
+- School and class code are split at the first code-like word (`1A`, `0H`, `1/1`,
+  a lone `1` as in `1 LB/pływ.`, not after `nr`), else at the last word before
+  ` - ` (`A`, `kt1 kt2`). Short words left at the end of a school name move to the
+  code when another row of the district gives the name without them (`... Żmichowskiej
+  A 1`), or when the last word is doubled (`im. Mieszka I I TD`). Districts written
+  with a space (`Praga Południe`) start a row and are stored hyphenated; words split by
+  a line-end hyphen are joined (`Nowaka-Jeziorańskiego`).
+- On the 2026 file it parses 966 rows and 0 unparsed (966 row starts; source numbering
+  has gaps up to 1013). An earlier version reported 839 rows because rows of
+  `Praga Południe`/`Praga Północ` were merged into the previous row. One code stays
+  doubtful (`ab i bb`, Branżowa nr 7, kept as written). Records are keyed by district, school name
   and class label only: there is no `school_id` or RSPO id yet, so joining to
   `school-discovery` still needs name matching and review.
 - Run tests: `python3 -m unittest discover -s components/school-details -p 'test_*.py'`.
