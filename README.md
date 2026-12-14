@@ -109,8 +109,10 @@ is limited to 8 GB; the Photon index build peaks at about 6 GB).
    docker run --rm -v "${PWD}:/r:ro" -v "${d}:/out" -w /r python:3.12-slim bash -c "pip install -q -r components/school-details/requirements.txt && python components/school-details/warsaw_plan.py /out/raw/plan.xlsx /out/input/plan.json && python components/school-details/warsaw_thresholds.py /out/raw/points.pdf /out/input/points.json && python components/school-details/omikron_offer.py api powiat-piaseczynski /out/raw/piaseczno 2026/2027 /out/input/offers/omikron-powiat-piaseczynski.json"
    ```
 
-   Every downloaded file has a `.meta.json` sidecar with its source URL and
-   retrieval time, which the parsers carry into the data. Each parser prints
+   The Warsaw files each get a `.meta.json` sidecar and the Omikron directory
+   one `offer.meta.json` (for `search.json` and all `school-<id>.json`); they
+   record the source URL and retrieval time, which the parsers carry into the
+   data, so keep them with the files. Each parser prints
    its row count and the number of `unparsed` rows; review any unparsed rows
    before publishing. The Omikron data do not state the admission cycle, so
    `2026/2027` is your choice and is recorded in the output. Details:
