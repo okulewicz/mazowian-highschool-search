@@ -35,7 +35,7 @@ export type SchoolView = {
   classes: ClassView[];
 };
 export type TravelStats = { transfers: number | null; walkMinutes: number | null; waitMinutes: number | null };
-export type Travel = ({ minutes: number } & Partial<TravelStats>) | { status: "noroute" | "error" | "nocoords" };
+export type Travel = ({ minutes: number; onFootOnly?: boolean } & Partial<TravelStats>) | { status: "noroute" | "error" | "nocoords" };
 export type Filters = {
   name: string; district: string; schoolType: "" | SchoolType; profile: string; language: string;
   bilingualOnly: boolean; myPoints: number | null; hideNoThreshold: boolean; maxTravel: number | null;
@@ -112,13 +112,14 @@ function classView(record: Record<string, unknown>, type: SchoolType | null, ind
   const known = Array.isArray(record.extended_subjects) ? subjects : null;
   const codes = canonicalSubjects(config, known);
   const names = codes === null ? null : codes.map((code) => shortName(subjectName(config, code)));
-  const bilingualLanguage = str(record.bilingual_language);
-  const bilingual = str(record.class_type)?.startsWith("dwuj") === true || bilingualLanguage !== null;
+  const bilingualLanguage = languageText(config, str(record.bilingual_language));
+  const bilingual = str(record.class_type)?.startsWith("dwuj") === true || str(record.bilingual_language) !== null;
   const vocational = type === "technikum" || type === "branzowa";
   const profile = vocational
     ? str(record.profession) ?? str(record.profession_raw)
     : str(record.profile_name) ?? (names?.length ? names.join(", ") : null);
-  const languages = languageText(config, str(record.language_track_raw))
+  const rawTrack = str(record.language_track_raw);
+  const languages = languageText(config, vocational ? rawTrack?.replace(/^Technik [^/]+\/\s*(?=jęz(?:yk\b|\.))/i, "") ?? null : rawTrack)
     ?? languageText(config, strings(record.languages).join(", ") || null) ?? bilingualLanguage;
   return {
     id: str(record.class_id) ?? `${record.school_id}#${index}`,
@@ -224,22 +225,24 @@ export function travelBurden(travel: Travel | undefined): "łatwy" | "średni" |
 export function travelDetails(travel: Travel | undefined): string {
   if (!travel || !("minutes" in travel)) return "";
   const parts = [
-    travel.transfers != null ? `${travel.transfers} ${plural(travel.transfers, "przesiadka", "przesiadki", "przesiadek")}` : null,
+    travel.transfers === 0 ? "bez przesiadek"
+      : travel.transfers != null ? `${travel.transfers} ${plural(travel.transfers, "przesiadka", "przesiadki", "przesiadek")}` : null,
     travel.walkMinutes != null ? `${travel.walkMinutes} min pieszo` : null,
     travel.waitMinutes != null && travel.waitMinutes > 0 ? `${travel.waitMinutes} min czekania` : null,
   ].filter((part) => part !== null);
   const burden = travelBurden(travel);
-  return parts.length ? `${parts.join(", ")}${burden ? ` - ${burden}` : ""}` : "";
+  return [...parts, burden].filter(Boolean).join(", ");
 }
 
 export function travelText(school: SchoolView, travel?: Travel): string {
-  if (!travel) return school.lat === null ? "Dojazd: brak współrzędnych szkoły." : "Dojazd: nie obliczono.";
+  if (!travel) return school.lat === null || school.lon === null ? "brak lokalizacji" : "nie obliczono";
   if ("minutes" in travel) {
-    const details = travelDetails(travel);
-    return `Dojazd (szacunek OTP): ${travel.minutes} min.${details ? ` ${details}.` : ""}${isApproximate(school) ? " Lokalizacja szkoły przybliżona." : ""}`;
+    const details = [travel.onFootOnly ? "tylko pieszo" : travelDetails(travel),
+      isApproximate(school) ? "lokalizacja przybliżona" : ""].filter(Boolean).join("; ");
+    return `${travel.minutes} min${details ? ` (${details})` : ""}`;
   }
-  return travel.status === "nocoords" ? "Dojazd: brak współrzędnych szkoły."
-    : travel.status === "noroute" ? "Dojazd: nie znaleziono trasy." : "Dojazd: błąd usługi tras.";
+  return travel.status === "nocoords" ? "brak lokalizacji"
+    : travel.status === "noroute" ? "brak trasy" : "błąd wyznaczania trasy";
 }
 
 export function travelMinutes(start: string, end: string): number | null {

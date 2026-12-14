@@ -79,13 +79,14 @@ export function parseTagConfig(value: unknown): TagConfig {
 export function languageText(config: TagConfig, raw: string | null): string | null {
   if (!raw) return null;
   return raw.split(/\s+-\s+|,\s*/).map((token) => {
-    const match = /^(\S+?)\s*(\([A-Z]\)|\*[A-Z])?$/.exec(token.trim());
-    if (!match) return token.trim();
+    const clean = token.trim().replace(/^jęz(?:yk\b|\.)\s*/i, "");
+    const match = /^(\S+?)\s*(\([A-Z]\)|\*[A-Z])?$/.exec(clean);
+    if (!match) return clean;
     const name = config.languages[fold(match[1])];
     const marker = match[2] ? config.markers[match[2]] : undefined;
-    if (!name) return token.trim();
-    return marker ? `${name} (${marker})` : name;
-  }).filter((part) => part).join(", ");
+    if (!name) return clean;
+    return marker ? `${name} (${marker})` : match[2] ? clean : name;
+  }).filter((part) => part).join(", ") || null;
 }
 
 // Directions of a profession text; a class may list several professions ("Fryzjer, Sprzedawca").

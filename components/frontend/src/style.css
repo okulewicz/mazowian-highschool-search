@@ -111,6 +111,7 @@ table.classes input[type="checkbox"] { width: 1.1rem; height: 1.1rem; }
 #compare-table tbody th { background: #f6f8f9; font-weight: 600; min-width: 9rem; }
 #compare-warnings { margin: .25rem 0; padding-left: 1.2rem; }
 #compare-table td.score { font-weight: 600; font-variant-numeric: tabular-nums; }
+#compare-table td.language-lines { white-space: pre-line; }
 #compare-notes { margin: .25rem 0; padding-left: 1.2rem; font-size: .82rem; }
 .num { display: inline-block; min-width: 1.4rem; height: 1.4rem; line-height: 1.4rem; text-align: center; border-radius: 50%; background: var(--accent); color: white; font-size: .78rem; font-weight: 700; }
 .small-button { width: auto; padding: .15rem .5rem; font-size: .78rem; margin-top: .3rem; }

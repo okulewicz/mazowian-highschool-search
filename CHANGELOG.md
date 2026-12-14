@@ -200,6 +200,10 @@ All notable changes to this project are documented here, following
 
 ### Changed
 
+- Frontend comparison: one language per line with the leading bilingual
+  language marked, and separate transit and cycling rows with short times and
+  optional details. School and tray commute summaries no longer repeat the
+  heading or name the routing engine.
 - Frontend comparison: the "Próg" row is split into "Próg 2026 min", "Próg 2026
   med" and "Próg 2026 max" (year from the data; another or unknown year is never
   shown under it) with numbers only, "—" for a missing value and "*" pointing to

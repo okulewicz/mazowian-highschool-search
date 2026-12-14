@@ -213,9 +213,15 @@ browsing, a short readable comparison once chosen.
   a known 200-point scale (`points_scale: null`, e.g. extra tests) keep their raw
   numbers and note but stay uncoloured. It warns
   when the thresholds are of different kinds or years and when data is
-  unverified. "Pokaż na mapie i policz dojazd" routes from point A to each
-  compared school (one request at a time), draws the routes in the tray colours
-  and fits the map.
+  unverified. The comparison lists one language per line and marks the leading
+  language in a bilingual class without repeating it in a second row.
+  "Pokaż na mapie i policz dojazd" estimates transit and cycling separately
+  from point A for each distinct compared school, one request at a time
+  (250 ms gap), using the existing local routing service. It also calculates
+  the walking route if walking is selected, and only draws routes for the
+  selected mode in the tray colours before fitting the map. Estimates use
+  compact times with optional details, including walking-only fallback and
+  approximate school locations, without exposing routing engine jargon.
 - Map: a catalog layer of the filtered schools with coordinates (popup with
   "Pokaż w tabeli", which opens and scrolls to the school row), numbered markers
   of compared schools and the compared routes.
