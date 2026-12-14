@@ -47,26 +47,48 @@ The full file format is in the [data contract](../school-data-format/ARCHITECTUR
   from the previous `schools.json`, so ids are frozen and aliases match. Rules:
   same key with known equal street and type is the same school (an identical
   repeat, including both unknown, too); a different known street or type gets a
-  numeric suffix (`-2`); a match with an unknown street or type on one side is kept
-  and flagged `ambiguous_key` (never merged silently; the candidates are reported);
+  numeric suffix (`-2`); with an unknown street or type on one side, a single
+  candidate with the same district and name is the same school (name fallback, no
+  flag) and two or more are flagged `ambiguous_key` (never merged silently; the
+  candidates are reported);
   a name missing from a non-empty registry is a new id flagged `possible_rename`
   (an empty registry flags nothing). Confirming a rename means adding the old name
   to `aliases` of the record; that is a manual review step. The Warsaw writer
   (`school-details/warsaw_artifacts.py`) uses it; other adapters must too.
 - `geocode_schools.py`: coordinates from the self-hosted Photon of
   `components/geocoder` (OpenStreetMap, ODbL; attribution kept in
-  `geocode_source`; no external geocoder). Query `<name> Warszawa`; accepts only
-  `amenity=school|college` features in Warsaw with a matching name (and street when
-  both are known). One place (candidates within 150 m are one) gives `matched`,
-  `lat`, `lon`, `geocode_precision: "poi"`; several places give `ambiguous`
-  without coordinates; none gives `unknown`. Nothing is derived from a street name,
-  so schools missing in OSM or named differently stay without coordinates (the
-  UI says "brak współrzędnych"). Offline tests use a fake fetcher. Manual run:
+  `geocode_source`; no external geocoder). Candidates must be in the record's city
+  and the Warsaw box (another Photon district only for a matching name); places
+  within 150 m are one. Steps, stopping at the first single place:
+  1. `geocode_precision: "poi"`: a school POI (`amenity=school|college` or a named
+     school building) for `<name> Warszawa`, then shorter variants (Photon finds
+     nothing for long names): without the patron and "z Oddziałami ...", the Roman
+     number in Arabic ("41 Liceum Ogólnokształcące", "Liceum Ogólnokształcące nr
+     41"), "<type> <patron surname>". It matches by name, or by school type plus
+     number/patron without conflict; a POI addressed (with a house number) on
+     another street counts only if none is on the stated street, one without such
+     an address only if none is addressed there; while every candidate is
+     addressed on another street, variants are asked too (results combined).
+     Several places give `ambiguous` without coordinates.
+  2. `"poi_street"` (approximate): one other secondary school or "Zespół Szkół"
+     addressed (with a house number) on the stated street, or a complex named
+     after the school's patron, in the record's district. Streets compare after
+     dropping generic prefixes (ul., al., pl.); numbers must agree ("1 Maja" is
+     not "3 Maja").
+  3. `"street"` (approximate): the centroid of the stated street's OSM segments
+     in the district if they lie within 1000 m.
+  Otherwise `unknown` (the UI says "brak współrzędnych"). The approximation is
+  always visible in `geocode_precision`; coordinates given by the source
+  (`"source"`) are never replaced. When the school's own POI (`"poi"`) has a house number on the stated
+  street and the record has neither `number` nor `postcode`, both are copied from
+  OSM with `address_source: "geocoder"`. Offline tests use a fake fetcher. Manual run:
   `docker compose --profile jobs run --rm school-data` does it as part of the local
   publication (see the school-details brief); standalone, from a container on the
   compose network with the geocoder running:
   `python geocode_schools.py schools.json --photon http://geocoder:2322` (updates
-  the file in place; `--force` redoes matched schools). Queries are not logged.
+  the file in place; `--force` redoes matched schools, `--upgrade` retries only the
+  approximate ones and keeps them unless a finer match is found). Queries are not
+  logged.
 - Tests: `python3 -m unittest discover -s components/school-discovery -p 'test_*.py'`.
 
 ## Implementation round

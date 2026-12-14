@@ -82,9 +82,24 @@ class BuildTest(unittest.TestCase):
     def test_points_only_school_with_several_classes_is_not_flagged_against_itself(self):
         self.assertEqual(self.schools["ursynow-liceum-tylko-w-punktach"]["flags"], [])
 
-    def test_match_without_address_is_flagged_ambiguous_key(self):
-        self.assertEqual(self.schools["wola-testowe-liceum-nr-1"]["flags"], ["ambiguous_key"])
+    def test_unique_name_match_without_address_is_not_flagged(self):
+        self.assertEqual(self.schools["wola-testowe-liceum-nr-1"]["flags"], [])
         self.assertEqual(self.schools["ursynow-liceum-tylko-w-planie"]["flags"], [])
+
+    def test_stale_ambiguous_key_from_the_previous_publication_is_dropped(self):
+        stale = [dict(s, flags=["ambiguous_key"]) for s in self.schools_doc["records"]]
+        schools_doc, _, report = build(previous_schools=stale, previous_classes=self.classes)
+        self.assertEqual({s["school_id"]: s["flags"] for s in schools_doc["records"]}["wola-testowe-liceum-nr-1"], [])
+        self.assertEqual(report["ambiguous_key"], [])
+
+    def test_stale_ambiguous_key_of_a_carried_forward_school_is_dropped(self):
+        gone = dict(self.schools["wola-testowe-liceum-nr-1"], school_id="wola-zamknieta-szkola", name="Zamknięta Szkoła",
+                    source="warsaw-plan-2025-2026", flags=["ambiguous_key", "possible_rename"])
+        other = dict(gone, school_id="piaseczno-szkola", source="omikron-powiat-piaseczynski-2026-2027")
+        schools_doc, _, _ = build(previous_schools=[gone, other])
+        flags = {s["school_id"]: s["flags"] for s in schools_doc["records"]}
+        self.assertEqual(flags["wola-zamknieta-szkola"], ["possible_rename"])
+        self.assertEqual(flags["piaseczno-szkola"], ["ambiguous_key", "possible_rename"])
 
     def test_points_record_values_and_kind(self):
         first = next(c for c in self.classes if c["class_label_raw"].startswith("1A - (O) - mat"))
@@ -135,10 +150,10 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(kucharz["profession_raw"], "Kucharz")
         self.assertIsNone(kucharz["profession"])
 
-    def test_provisional_when_school_has_no_address_or_is_ambiguous(self):
+    def test_provisional_only_when_school_has_no_address_or_is_ambiguous(self):
         status = {c["school_id"] + ":" + c["source"]: c["id_status"] for c in self.classes}
         self.assertEqual(status["wola-testowe-liceum-nr-1:warsaw-plan-2026-2027"], "confirmed")
-        self.assertEqual(status["wola-testowe-liceum-nr-1:warsaw-min-points-2026-2027"], "provisional")
+        self.assertEqual(status["wola-testowe-liceum-nr-1:warsaw-min-points-2026-2027"], "confirmed")
         self.assertEqual(status["ursynow-liceum-tylko-w-punktach:warsaw-min-points-2026-2027"], "provisional")
 
     def test_branzowa_without_street_gets_provisional_status(self):

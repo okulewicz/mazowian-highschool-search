@@ -67,8 +67,10 @@ always kept next to parsed values.
   `schools.json`; it is never recomputed. Collision handling happens before an
   id is frozen: if the key already exists and the incoming record has a
   different street or school type, it gets a new id with a numeric suffix
-  (`-2`); if the address of either record is unknown, the match is kept but
-  flagged `ambiguous_key` for review, never merged silently. A name not found in
+  (`-2`); if the address of either record is unknown, a single candidate with
+  the same district and name is the same school (name fallback, no flag); two or
+  more such candidates are flagged `ambiguous_key` for review, never merged
+  silently. A name not found in
   the registry creates a new id flagged `possible_rename` for review. Confirmed
   renames and mergers are aliases of the existing id (`aliases` list on the
   school).
@@ -87,6 +89,8 @@ always kept next to parsed values.
 | `public_status`, `operator` | public/private; organ prowadzacy |
 | `street`, `number`, `postcode`, `city`, `district`, `gmina`, `powiat` | `district` only for Warsaw; the Warsaw plan file has the street but no number |
 | `lat`, `lon`, `geocode_status` | WGS84; status unknown / matched / ambiguous; never invented |
+| `geocode_precision`, `geocode_source`, `geocode_osm_id` | how coarse a match is: `poi` (the school's own OSM object), `poi_street` (approximate: another school or the school complex on the stated street, or the complex named after the patron), `street` (approximate: centroid of the stated street), `source` (coordinates given by the source); attribution and OSM object of the match; `null` without coordinates |
+| `address_source` | `geocoder` when an empty `number`/`postcode` was filled from the matched OSM object (same attribution as `geocode_source`); `null` when they come from the source |
 | `website_url` | validated before it is fetched |
 | `flags` | for example `possible_rename`, `ambiguous_key` |
 | `source`, `retrieved_at`, `source_year` | provenance |

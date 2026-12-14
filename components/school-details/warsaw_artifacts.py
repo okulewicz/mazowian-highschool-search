@@ -71,8 +71,13 @@ def new_school(district, name, source, cycle, retrieved_at, city=CITY, powiat=No
 
 
 class Builder:
-    def __init__(self, previous_schools, previous_classes, city=CITY, powiat=None):
+    def __init__(self, previous_schools, previous_classes, city=CITY, powiat=None, rebuilt=lambda source: False):
+        """``rebuilt(source_id)`` tells which sources this run derives anew: their schools' ``ambiguous_key``
+        comes from this run only, so a stale one carried forward from the previous publication is dropped."""
         self.schools = {s["school_id"]: copy.deepcopy(s) for s in previous_schools}
+        for record in self.schools.values():
+            if any(rebuilt(s) for s in (record.get("source") or "").split("; ")):
+                record["flags"] = [f for f in record.get("flags") or [] if f != "ambiguous_key"]
         self.previous_classes = list(previous_classes)
         # Outside Warsaw the id's district slot is the city (the record's district stays empty).
         self.registry = IdRegistry({**s, "district": s.get("district") or s.get("city")} for s in self.schools.values())
@@ -115,6 +120,10 @@ class Builder:
         return self.sequence[key]
 
 
+def id_status(record, resolution):
+    return "confirmed" if record.get("street") and record.get("school_type") and not resolution.flags else "provisional"
+
+
 def plan_class(builder, row, cycle, source, meta):
     record, resolution = builder.school(row, row["name"], source, cycle, meta.get("retrieved_at"))
     detail = row.get("profession_or_language_raw")
@@ -126,7 +135,7 @@ def plan_class(builder, row, cycle, source, meta):
     return {
         "class_id": "%s-%s-%s%s" % (record["school_id"], cycle.replace("/", "-"), key, "" if number == 1 else "-%d" % number),
         "school_id": record["school_id"], "school_year": cycle,
-        "id_status": "confirmed" if record.get("street") and record.get("school_type") and not resolution.flags else "provisional",
+        "id_status": id_status(record, resolution),
         "class_label_raw": "%s - %s" % (code, detail) if detail else code,
         "class_code": None, "class_type": class_type, "class_type_code": code,
         "extended_subjects": None, "language_track_raw": row.get("language_track_raw"), "languages": None,
@@ -141,7 +150,7 @@ def plan_class(builder, row, cycle, source, meta):
 
 
 def points_class(builder, row, cycle, source, meta):
-    record, _ = builder.school(row, row["school"], source, cycle, meta.get("retrieved_at"))
+    record, resolution = builder.school(row, row["school"], source, cycle, meta.get("retrieved_at"))
     year = cycle.replace("/", "-")
     code = row["class_code"]
     number = builder.next_number(record["school_id"], cycle, "points:" + code)
@@ -153,7 +162,7 @@ def points_class(builder, row, cycle, source, meta):
                 and all(v is not None for v in values.values()) and not note)
     return {
         "class_id": "%s-%s-%s%s" % (record["school_id"], year, code, "" if number == 1 else "-%d" % number),
-        "school_id": record["school_id"], "school_year": cycle, "id_status": "provisional",
+        "school_id": record["school_id"], "school_year": cycle, "id_status": id_status(record, resolution),
         "class_label_raw": row["class_label"], "class_code": code, "class_type": class_type,
         "extended_subjects": row.get("extended_subjects"), "language_track_raw": languages,
         "languages": languages.split(" - ") if languages else None,
@@ -170,7 +179,7 @@ def build(plan, points, previous_schools=(), previous_classes=(), generated_at=N
     """Return (schools_doc, classes_doc, report) from parser outputs (either may be None)."""
     if plan is None and points is None:
         raise ValueError("need the plan, the points table or both")
-    builder = Builder(previous_schools, previous_classes)
+    builder = Builder(previous_schools, previous_classes, rebuilt=lambda source: source.startswith("warsaw-"))
     sources, classes, report = [], [], {"plan_unparsed": [], "points_unparsed": []}
     if plan is not None:
         cycle = plan["metadata"].get("admission_cycle")

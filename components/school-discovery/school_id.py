@@ -6,8 +6,9 @@ the school-discovery and school-data-format briefs):
 
 * same district and name, both street and school type known and equal: the same school;
 * same key but a different known street or school type: a new id with a numeric suffix;
-* same key but the street or type of either side unknown: the match is kept and
-  flagged ``ambiguous_key`` for review (never merged silently);
+* same key but the street or type of either side unknown: a single such candidate is
+  the same school (name fallback); two or more are flagged ``ambiguous_key`` for
+  review and the first is kept (never merged silently);
 * a name missing from a non-empty registry: a new id flagged ``possible_rename``;
 * aliases (former names) of an existing school resolve to its id.
 
@@ -91,6 +92,8 @@ class IdRegistry:
             if street_known and type_known:
                 return Resolution(entry["id"])
             uncertain.append(entry["id"])
+        if len(uncertain) == 1:
+            return Resolution(uncertain[0])
         if uncertain:
             return Resolution(uncertain[0], ["ambiguous_key"], candidates=uncertain)
         return self._create(district, name, street, school_type, [])
