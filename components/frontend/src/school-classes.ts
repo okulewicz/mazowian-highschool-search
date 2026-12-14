@@ -211,10 +211,10 @@ export function locationNote(school: SchoolView): string | null {
 const plural = (count: number, one: string, few: string, many: string) =>
   count === 1 ? one : count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 12 || count % 100 > 14) ? few : many;
 
-// How demanding the commute is: transfers and walking count, not only the total time.
+// How demanding the commute is: transfers and walking count, not only the total time. Unknown walking: no label.
 export function travelBurden(travel: Travel | undefined): "łatwy" | "średni" | "uciążliwy" | null {
-  if (!travel || !("minutes" in travel) || travel.transfers == null) return null;
-  const walk = travel.walkMinutes ?? 0;
+  if (!travel || !("minutes" in travel) || travel.transfers == null || travel.walkMinutes == null) return null;
+  const walk = travel.walkMinutes;
   if (travel.transfers === 0 && walk <= 12 && travel.minutes <= 45) return "łatwy";
   if (travel.transfers <= 1 && walk <= 18 && travel.minutes <= 60) return "średni";
   return "uciążliwy";

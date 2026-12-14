@@ -106,6 +106,7 @@ test("approximate school locations are labelled; commute details describe how de
   assert.equal(travelBurden({ minutes: 50, transfers: 1, walkMinutes: 10, waitMinutes: 5 }), "średni");
   assert.equal(travelBurden({ minutes: 70, transfers: 2, walkMinutes: 10, waitMinutes: 5 }), "uciążliwy");
   assert.equal(travelBurden({ minutes: 40 }), null);
+  assert.equal(travelBurden({ minutes: 30, transfers: 0, walkMinutes: null, waitMinutes: null }), null);
   assert.equal(travelText(school, { minutes: 40 }), "Dojazd (szacunek OTP): 40 min. Lokalizacja szkoły przybliżona.");
 });
 

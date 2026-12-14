@@ -117,16 +117,18 @@ export function parseResponse(value: unknown, preferredMode?: Mode, earliestDepa
   return { start: node.start, end: node.end, legs };
 }
 
-// Transfers, walking and waiting of an itinerary (minutes); walking/waiting are null without leg durations.
+// Transfers, walking and waiting of an itinerary (minutes). Only WALK legs count as walking (a bike leg is
+// not walking); walking is null without walking legs or leg durations, waiting null without durations.
 export function itineraryStats(itinerary: Itinerary): { transfers: number; walkMinutes: number | null; waitMinutes: number | null } {
   const rides = itinerary.legs.filter((leg) => leg.transit).length;
   const known = itinerary.legs.every((leg) => leg.duration !== null);
-  const walk = itinerary.legs.filter((leg) => !leg.transit).reduce((sum, leg) => sum + (leg.duration ?? 0), 0);
+  const walking = itinerary.legs.filter((leg) => leg.mode === "WALK");
+  const walk = walking.reduce((sum, leg) => sum + (leg.duration ?? 0), 0);
   const moving = itinerary.legs.reduce((sum, leg) => sum + (leg.duration ?? 0), 0);
   const total = (Date.parse(itinerary.end) - Date.parse(itinerary.start)) / 1000;
   return {
     transfers: Math.max(0, rides - 1),
-    walkMinutes: known ? Math.round(walk / 60) : null,
+    walkMinutes: known && walking.length ? Math.round(walk / 60) : null,
     waitMinutes: known && Number.isFinite(total) ? Math.max(0, Math.round((total - moving) / 60)) : null,
   };
 }

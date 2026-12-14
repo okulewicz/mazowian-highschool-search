@@ -199,6 +199,8 @@ setupSearch("from", "A");
 setupSearch("to", "B");
 
 map.on("click", (event) => {
+  // A click on a catalog school opens its popup and must not move the route points.
+  if (map.getLayer("catalog") && map.queryRenderedFeatures(event.point, { layers: ["catalog"] }).length) return;
   const prefix = validPoint(point("from")) && !validPoint(point("to")) ? "to" : "from";
   if (prefix === "from") {
     input("to-lat").value = "";

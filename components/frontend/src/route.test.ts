@@ -98,4 +98,6 @@ test("itinerary stats count transfers, walking and waiting", () => {
   const itinerary = { start: "2026-12-14T07:30:00+01:00", end: "2026-12-14T08:10:00+01:00", legs: [leg(false, 300), leg(true, 900), leg(true, 600), leg(false, 240)] };
   assert.deepEqual(itineraryStats(itinerary), { transfers: 1, walkMinutes: 9, waitMinutes: 6 });
   assert.deepEqual(itineraryStats({ ...itinerary, legs: [leg(false, null)] }), { transfers: 0, walkMinutes: null, waitMinutes: null });
+  const bike = { ...leg(false, 1800), mode: "BICYCLE" };
+  assert.deepEqual(itineraryStats({ ...itinerary, legs: [bike] }), { transfers: 0, walkMinutes: null, waitMinutes: 10 });
 });
