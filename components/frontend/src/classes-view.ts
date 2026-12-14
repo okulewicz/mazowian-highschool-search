@@ -507,7 +507,11 @@ export async function setupClassesView(context: Context) {
     const school = byId.get(id);
     if (!school) return;
     open.add(id);
-    if (!list.querySelector(`[data-id="${CSS.escape(id)}"]`)) el<HTMLInputElement>("f-name").value = school.name;
+    // The catalog layer holds only the filtered schools; a row can still be missing past MAX_RENDERED.
+    if (!list.querySelector(`[data-id="${CSS.escape(id)}"]`)) {
+      el<HTMLInputElement>("f-name").value = school.name;
+      render();
+    }
     setView("list");
     const row = list.querySelector<HTMLDetailsElement>(`[data-id="${CSS.escape(id)}"]`);
     if (row) { row.open = true; row.scrollIntoView({ behavior: "smooth", block: "start" }); row.querySelector("summary")?.focus(); }

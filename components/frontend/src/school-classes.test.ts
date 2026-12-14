@@ -78,6 +78,8 @@ test("shows profile, language and bilingual information", () => {
   assert.equal(bilingual.bilingualLanguage, "hiszpański");
   assert.equal(general.bilingual, false);
   assert.equal(bilingual.groups, 0.5);
+  const [arrayOnly] = buildSchools([], [{ school_id: "x", class_id: "c", school_year: "2026/2027", languages: ["ang", "niem"] }], tagConfig);
+  assert.equal(arrayOnly.classes[0].languages, "angielski, niemiecki");
 });
 
 test("per-class rows replace the aggregate plan rows of the same year, which are summarised", () => {

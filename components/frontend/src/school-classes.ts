@@ -118,7 +118,8 @@ function classView(record: Record<string, unknown>, type: SchoolType | null, ind
   const profile = vocational
     ? str(record.profession) ?? str(record.profession_raw)
     : str(record.profile_name) ?? (names?.length ? names.join(", ") : null);
-  const languages = languageText(config, str(record.language_track_raw)) ?? (strings(record.languages).join(", ") || null) ?? bilingualLanguage;
+  const languages = languageText(config, str(record.language_track_raw))
+    ?? languageText(config, strings(record.languages).join(", ") || null) ?? bilingualLanguage;
   return {
     id: str(record.class_id) ?? `${record.school_id}#${index}`,
     label: str(record.class_label_raw) ?? str(record.class_code) ?? "oddział bez nazwy",
