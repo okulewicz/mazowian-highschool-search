@@ -66,8 +66,10 @@ The full file format is in the [data contract](../school-data-format/ARCHITECTUR
      number in Arabic ("41 Liceum Ogólnokształcące", "Liceum Ogólnokształcące nr
      41"), "<type> <patron surname>". It matches by name, or by school type plus
      number/patron without conflict; a POI addressed (with a house number) on
-     another street counts only if none is on the stated street. Several places
-     give `ambiguous` without coordinates.
+     another street counts only if none is on the stated street, one without such
+     an address only if none is addressed there; while every candidate is
+     addressed on another street, variants are asked too (results combined).
+     Several places give `ambiguous` without coordinates.
   2. `"poi_street"` (approximate): one other secondary school or "Zespół Szkół"
      addressed (with a house number) on the stated street, or a complex named
      after the school's patron, in the record's district. Streets compare after
@@ -77,7 +79,7 @@ The full file format is in the [data contract](../school-data-format/ARCHITECTUR
      in the district if they lie within 1000 m.
   Otherwise `unknown` (the UI says "brak współrzędnych"). The approximation is
   always visible in `geocode_precision`; coordinates given by the source
-  (`"source"`) are never replaced. When the POI has a house number on the stated
+  (`"source"`) are never replaced. When the school's own POI (`"poi"`) has a house number on the stated
   street and the record has neither `number` nor `postcode`, both are copied from
   OSM with `address_source: "geocoder"`. Offline tests use a fake fetcher. Manual run:
   `docker compose --profile jobs run --rm school-data` does it as part of the local

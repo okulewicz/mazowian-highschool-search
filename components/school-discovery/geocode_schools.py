@@ -15,7 +15,9 @@ stop at the first one giving one place:
    other) or when the school type agrees and number and patron agree (both sides
    state at least one of them, none conflicts). A POI whose address (a street with a
    house number) is on another street counts only if no candidate is on the stated
-   street. Several places here give ``ambiguous`` and stop the search.
+   street; one without such an address only if none is addressed there. While every
+   candidate is addressed on another street, all variants are asked and the results
+   are combined. Several places here give ``ambiguous`` and stop the search.
 2. Street POI (``"poi_street"``, approximate): in the record's district, one
    secondary-school POI of another type addressed (with a house number) on the
    stated street, or one "Zespół Szkół" complex addressed on that street or with the
@@ -25,7 +27,7 @@ stop at the first one giving one place:
 
 Otherwise ``unknown`` without coordinates. Coordinates are never invented: anything
 coarser than the school's own POI is labelled by ``geocode_precision``. When the
-accepted POI has a house number on the stated street and the record has neither
+school's own POI (``"poi"``) has a house number on the stated street and the record has neither
 ``number`` nor ``postcode``, both are copied from OSM and ``address_source`` is
 ``"geocoder"`` (same attribution as ``geocode_source``); source values are never
 overwritten.
@@ -236,10 +238,18 @@ def name_candidates(school, features):
         if is_school_poi(feature, school) and same_school(name, theirs) and (
                 in_district(feature, school) or names_match(name, theirs)):
             accepted.append(feature)
-    on_street = [f for f in accepted if streets_compatible(school.get("street"), address_street(f["properties"]))]
-    found = places(on_street or accepted)
+    street = school.get("street")
+    on_street = [f for f in accepted if same_street(street, address_street(f["properties"]))]
+    unknown_address = [f for f in accepted if not street_key(street) or not street_key(address_street(f["properties"]))]
+    found = places(on_street or unknown_address or accepted)
     local = [p for p in found if in_district(p[2], school)]
     return local if len(found) > 1 and local else found
+
+
+def off_street(school, feature):
+    """The POI is addressed (with a house number) on a street other than the stated one."""
+    theirs = address_street(feature["properties"])
+    return bool(street_key(school.get("street")) and street_key(theirs)) and not same_street(school.get("street"), theirs)
 
 
 def variant_queries(school, city):
@@ -292,7 +302,8 @@ def matched(school, lat, lon, precision, props=None):
     result = {"lat": lat, "lon": lon, "geocode_status": "matched", "geocode_precision": precision,
               "geocode_source": SOURCE, "geocode_osm_id": osm_ref(props) if props else None}
     own_address = not (school.get("number") or school.get("postcode")) or school.get("address_source") == "geocoder"
-    if props and props.get("housenumber") and own_address and same_street(school.get("street"), props.get("street")):
+    own_poi = precision == "poi" and props and props.get("housenumber")
+    if own_poi and own_address and same_street(school.get("street"), props.get("street")):
         result.update(number=props["housenumber"], postcode=props.get("postcode"), address_source="geocoder")
     return result
 
@@ -314,7 +325,7 @@ def geocode_school(school, fetch):
 
     ask("%s %s" % (school["name"], city))
     found = name_candidates(school, features)
-    if not found:
+    if not found or all(off_street(school, p[2]) for p in found):
         for query in variant_queries(school, city):
             ask(query)
         found = name_candidates(school, features)

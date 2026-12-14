@@ -110,7 +110,27 @@ class FallbackTest(unittest.TestCase):
             feature("Szkoła Podstawowa nr 5", 20.98, 52.24, street="Ogrodowa", osm_id=1),
             feature("Technikum nr 3", 20.97, 52.25, street="Ogrodowa", osm_id=2),
             feature("Zespół Szkół nr 9", 20.99, 52.24, street="Ogrodowa", housenumber="1", osm_id=3)]}))
-        self.assertEqual((result["geocode_precision"], result["geocode_osm_id"], result["number"]), ("poi_street", "N3", "1"))
+        self.assertEqual((result["geocode_precision"], result["geocode_osm_id"]), ("poi_street", "N3"))
+        self.assertNotIn("number", result, "another school's building gives no address")
+
+    def test_unknown_address_poi_does_not_compete_with_an_on_street_one(self):
+        result = gs.geocode_school(SCHOOL, fake([
+            feature("Liceum Testowe nr 1", 20.95, 52.23, street="Przykładowa", housenumber="5", osm_id=1),
+            feature("Liceum Testowe nr 1", 21.10, 52.20, osm_id=2)]))
+        self.assertEqual((result["geocode_status"], result["geocode_osm_id"]), ("matched", "N1"))
+        result = gs.geocode_school(SCHOOL, fake([
+            feature("Liceum Testowe nr 1", 21.10, 52.20, osm_id=2),
+            feature("Liceum Testowe nr 1", 20.95, 52.23, street="Inna", housenumber="9", osm_id=1)]))
+        self.assertEqual((result["geocode_status"], result["geocode_osm_id"]), ("matched", "N2"))
+
+    def test_variants_are_tried_when_the_first_match_is_on_another_street(self):
+        fetch = fake({
+            "XLI Liceum Ogólnokształcące im. Joachima Lelewela Warszawa": [
+                feature("XLI Liceum Ogólnokształcące", 21.10, 52.20, street="Inna", housenumber="9", osm_id=1)],
+            "41 Liceum Ogólnokształcące Warszawa": [
+                feature("41 Liceum Ogólnokształcące", 20.97, 52.28, street="Kiwerska", housenumber="3", osm_id=2)]})
+        result = gs.geocode_school(FallbackTest.LELEWEL, fetch)
+        self.assertEqual((result["geocode_status"], result["geocode_osm_id"]), ("matched", "N2"))
 
     def test_poi_without_its_own_address_is_not_a_street_poi(self):
         school = dict(SCHOOL, name="Technikum nr 29", street="Ogrodowa")
