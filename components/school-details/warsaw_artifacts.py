@@ -163,13 +163,17 @@ def points_class(builder, row, cycle, source, meta):
         note = "; ".join(filter(None, (note, "powyżej %d pkt: skala nieznana" % POINTS_SCALE)))
     class_type = class_type_from_text(row.get("class_type"))
     languages = row.get("languages")
-    complete = (row.get("extended_subjects") is not None and class_type is not None
+    # The contract allows at most three extended subjects; a longer list is a pool to choose from,
+    # which stays readable in class_label_raw but is not a set of extended subjects.
+    subjects = row.get("extended_subjects")
+    subjects = subjects if isinstance(subjects, list) and len(subjects) <= 3 else None
+    complete = (subjects is not None and class_type is not None
                 and all(v is not None for v in values.values()) and not note)
     return {
         "class_id": "%s-%s-%s%s" % (record["school_id"], year, code, "" if number == 1 else "-%d" % number),
         "school_id": record["school_id"], "school_year": cycle, "id_status": id_status(record, resolution),
         "class_label_raw": row["class_label"], "class_code": code, "class_type": class_type,
-        "extended_subjects": row.get("extended_subjects"), "language_track_raw": languages,
+        "extended_subjects": subjects, "language_track_raw": languages,
         "languages": languages.split(" - ") if languages else None,
         "groups_count": None, "seats": None, "profession": None, "profession_raw": row.get("profession"),
         "min_points": values["min"], "max_points": values["max"], "median_points": values["median"],

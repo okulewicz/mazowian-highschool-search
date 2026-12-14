@@ -155,6 +155,15 @@ class BuildTest(unittest.TestCase):
         self.assertEqual((first["max_points"], first["points_scale"]), (250.5, None))
         self.assertEqual(first["points_note"], "powyżej 200 pkt: skala nieznana")
 
+    def test_more_than_three_listed_subjects_are_a_pool_not_extended_subjects(self):
+        points = parsed_points()
+        points["records"][0]["extended_subjects"] = ["pol", "biol", "fra", "hisz", "niem"]
+        _, classes, _ = wa.build(parsed_plan(), points, generated_at=NOW)
+        self.assertEqual(schema_check.validate(classes, schema_check.load_schema("classes")), [])
+        first = next(c for c in classes["records"] if c["class_label_raw"].startswith("1A - (O) - mat"))
+        self.assertIsNone(first["extended_subjects"])
+        self.assertEqual(first["parse_status"], "partial")
+
     def test_plan_record_values(self):
         plan = [c for c in self.classes if c["source"] == "warsaw-plan-2026-2027"]
         self.assertEqual(len(plan), 6)
