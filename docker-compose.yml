@@ -2,9 +2,12 @@ name: mazowian-highschool-local
 
 services:
   frontend:
+    image: ${COMPOSE_PROJECT_NAME}-frontend:${FRONTEND_VERSION:-latest}
     build:
       context: .
       dockerfile: components/frontend/Dockerfile
+      args:
+        REVISION: ${FRONTEND_REVISION:-unknown}
     ports:
       - "${FRONTEND_BIND_ADDRESS:-127.0.0.1}:${FRONTEND_PORT:-8088}:8080"
     volumes:

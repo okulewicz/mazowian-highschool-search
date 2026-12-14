@@ -137,8 +137,7 @@ browsing, a short readable comparison once chosen.
   punkt B", the website, the plan summary and a class table: "Porównaj"
   checkbox, code and label, directions, extended subjects (readable names) or
   profession, languages ("angielski (kontynuacja), niemiecki (od podstaw)"),
-  threshold "min · mediana · max" (the full labelled text in the tooltip and the
-  comparison), a "wyraźnie wyżej niż reszta szkoły" badge, the margin to "my points", seats and the
+  threshold "min · mediana · max" (the full labelled text in the tooltip), a "wyraźnie wyżej niż reszta szkoły" badge, the margin to "my points", seats and the
   source link. Records with a provisional id or the `ambiguous_key` flag carry a
   visible "niezweryfikowane" warning.
 - Locations: `geocode_precision` `poi` and `source` are exact; `poi_street`
@@ -198,8 +197,21 @@ browsing, a short readable comparison once chosen.
   the map markers and the route lines; the selection survives filtering).
   "Porównaj obok siebie" opens the "Porównanie" tab: `src/compare.ts` builds rows school,
   district, class, direction, extended subjects/profession, class type,
-  language, bilingual, seats, labelled threshold, "your points vs threshold"
-  (when entered), school profile, commute, school year and source. It warns
+  language, bilingual, seats, three threshold rows "Próg <rok> min/med/max",
+  "your points vs threshold" (when entered), school profile, commute, school
+  year and source. The threshold rows hold numbers only (Polish decimal comma):
+  "—" when a value is missing (never 0) and "*" when a footnote below the table
+  explains it. The year is the newest threshold year among the compared classes
+  with numbers; a class with another or unknown year shows "—*" and its full
+  threshold text in a footnote, never under that year. Source notes go to the
+  footnotes too (a note prefixed `min:`/`median:`/`max:` marks only that row).
+  Footnotes also list the threshold kind per column and the missing-threshold
+  notice with the issue #121 link; a visible legend explains the colours, so
+  nothing depends on hover. Colours (`scoreStyle`): black text below 100 points;
+  from 100 to 200 a soft background with dark text, green (100) - yellow (150) -
+  red (200), clamped above 200 on the 200-point scale; values above 200 without
+  a known 200-point scale (`points_scale: null`, e.g. extra tests) keep their raw
+  numbers and note but stay uncoloured. It warns
   when the thresholds are of different kinds or years and when data is
   unverified. "Pokaż na mapie i policz dojazd" routes from point A to each
   compared school (one request at a time), draws the routes in the tray colours
@@ -218,6 +230,40 @@ browsing, a short readable comparison once chosen.
   "średni" (at most 1 transfer, 18 min walking, 60 min) or "uciążliwy". The
   maximum-time filter hides only schools whose computed time is higher. Changing
   point A, date or mode clears the estimates.
+## Versioned image and rollout
+
+Compose names the frontend image
+`${COMPOSE_PROJECT_NAME}-frontend:${FRONTEND_VERSION:-latest}` (by default
+`mazowian-highschool-local-frontend:latest`, as before) and passes
+`FRONTEND_REVISION` (default `unknown`) as the build argument `REVISION`, which
+the final nginx stage stores as the `org.opencontainers.image.revision` label.
+The demo stack is unchanged. For a versioned local rollout, run the frontend
+tests, then tag the exact commit in Git and build the image with the same tag
+from a clean committed tree, without moving or overwriting an existing tag:
+
+```sh
+set -eu
+test -z "$(git status --porcelain)"
+export FRONTEND_REVISION="$(git rev-parse HEAD)"
+export FRONTEND_VERSION="frontend-$FRONTEND_REVISION"
+image="mazowian-highschool-local-frontend:$FRONTEND_VERSION"
+if git rev-parse -q --verify "refs/tags/$FRONTEND_VERSION" >/dev/null; then echo "Git tag already exists: $FRONTEND_VERSION" >&2; exit 1; fi
+if docker image inspect "$image" >/dev/null 2>&1; then echo "Image already exists: $image" >&2; exit 1; fi
+git tag "$FRONTEND_VERSION" "$FRONTEND_REVISION"
+test "$(git rev-parse "$FRONTEND_VERSION^{commit}")" = "$FRONTEND_REVISION"
+docker compose build frontend
+test "$(docker image inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")" = "$FRONTEND_REVISION"
+docker compose up -d --no-build --no-deps frontend
+test "$(docker inspect -f '{{.Config.Image}}' "$(docker compose ps -q frontend)")" = "$image"
+```
+
+Keep both variables exported for later restarts; without them Compose uses
+`:latest` and revision `unknown` (development). The Git tag names the exact
+deployed commit; publishing it requires authorization and existing tags are
+never moved. Roll back by exporting the
+previous `FRONTEND_VERSION` and running the same `up -d --no-build --no-deps
+frontend`. Volumes, binds and OTP are untouched.
+
 ## Implementation round
 
 1. The TypeScript client renders locally generated tiles, lets the user choose

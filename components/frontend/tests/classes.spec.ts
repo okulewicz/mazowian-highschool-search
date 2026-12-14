@@ -96,9 +96,14 @@ test("filters by profile tags and subjects, compares classes side by side and se
   await page.locator("#compare-open").click();
   const table = page.locator("#compare-table");
   await expect(page.locator("#compare-status")).toContainText("Porównanie: 2 z 6");
-  await expect(table).toContainText("Próg zakwalifikowanych 2026: min 150,5, mediana 171,25, max 190");
-  await expect(table).toContainText("Oficjalnych progów nie ma - nie znaleziono źródła oficjalnych progów. Znasz je? Zgłoś w issue");
-  await expect(table.getByRole("link", { name: "Zgłoś w issue" })).toHaveAttribute("href", /issues\/121$/);
+  await expect(table.getByRole("row", { name: /^Próg 2026 min/ })).toContainText("150,5");
+  await expect(table.getByRole("row", { name: /^Próg 2026 med/ })).toContainText("171,25");
+  await expect(table.getByRole("row", { name: /^Próg 2026 max/ })).toContainText("190");
+  await expect(table.getByRole("rowheader", { name: "Próg", exact: true })).toHaveCount(0);
+  const notes = page.locator("#compare-notes");
+  await expect(notes).toContainText("Rodzaj progu: zakwalifikowanych (kolumna 1).");
+  await expect(notes).toContainText("Oficjalnych progów nie ma - nie znaleziono źródła oficjalnych progów. Znasz je? Zgłoś w issue");
+  await expect(notes.getByRole("link", { name: "Zgłoś w issue" })).toHaveAttribute("href", /issues\/121$/);
   await expect(table).toContainText("Źródło: synthetic-fixture (dane syntetyczne)");
   await expect(table).toContainText("Technik programista");
   await expect(page.locator("#compare-warnings")).toContainText("niezweryfikowana");
@@ -117,4 +122,50 @@ test("filters by profile tags and subjects, compares classes side by side and se
   await page.getByRole("button", { name: "Wyznacz trasę" }).click();
   await expect(page.locator("#status")).toContainText("Czas podróży: 40 min.");
   expect(queries.at(-1)).toContain("52.24");
+});
+
+test("comparison splits the threshold into coloured min, med and max rows with notes", async ({ page }) => {
+  const data = JSON.parse(await fixture("classes"));
+  const patch = (id: string, values: Record<string, unknown>) => Object.assign(data.records.find((r: { class_id: string }) => r.class_id === id), values);
+  patch("c-1a-2026", { min_points: 99.5, median_points: 150, max_points: 200 });
+  patch("c-orphan-2026", { min_points: 100 });
+  patch("c-tech-2026", { min_points: 590, median_points: 670, max_points: 830, points_scale: null, points_note: "powyżej 200 pkt: skala nieznana" });
+  await page.route("**/data/classes.json", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(data) }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
+  await page.goto("/");
+  await expect(page.locator("#schools-status")).toContainText("Szkoły: 4 z 4");
+  for (const name of ["1A - (O) - mat, geo, ang (ang - niem)", "1A - (O) - pol, hist", "1C - (S) - mat, fiz, ang", "Technik programista - mat (ang - niem)"]) {
+    await page.getByLabel(`Porównaj: ${name}`, { exact: true }).check();
+  }
+  await page.locator("#compare-open").click();
+  const table = page.locator("#compare-table");
+  const cells = (label: string) => table.getByRole("row", { name: new RegExp(`^${label}`) }).getByRole("cell");
+  await expect(cells("Próg 2026 min")).toHaveText(["99,5", "100", "—*", "590*"]);
+  await expect(cells("Próg 2026 med")).toHaveText(["150", "—", "—*", "670*"]);
+  await expect(cells("Próg 2026 max")).toHaveText(["200", "—", "—*", "830*"]);
+
+  const colour = (css: string) => page.evaluate((value) => {
+    const probe = document.createElement("div");
+    probe.style.background = value;
+    document.body.append(probe);
+    const result = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return result;
+  }, css);
+  const transparent = "rgba(0, 0, 0, 0)";
+  await expect(cells("Próg 2026 min").nth(0)).toHaveCSS("color", "rgb(0, 0, 0)");
+  await expect(cells("Próg 2026 min").nth(0)).toHaveCSS("background-color", transparent);
+  await expect(cells("Próg 2026 min").nth(1)).toHaveCSS("background-color", await colour("hsl(130 75% 87%)"));
+  await expect(cells("Próg 2026 med").nth(0)).toHaveCSS("background-color", await colour("hsl(50 75% 87%)"));
+  await expect(cells("Próg 2026 max").nth(0)).toHaveCSS("background-color", await colour("hsl(0 75% 87%)"));
+  await expect(cells("Próg 2026 med").nth(1)).toHaveCSS("background-color", transparent);
+  await expect(cells("Próg 2026 max").nth(3)).toHaveCSS("background-color", transparent);
+  await expect(cells("Próg 2026 max").nth(3)).toHaveAttribute("aria-describedby", "compare-notes");
+
+  const notes = page.locator("#compare-notes");
+  await expect(notes).toContainText("Rodzaj progu: zakwalifikowanych (kolumny 1, 2); przyjętych (kolumna 4).");
+  await expect(notes).toContainText("Kolumna 3 (Liceum Testowe nr 1: 1C - (S) - mat, fiz, ang): uwaga ze źródła: Laureat.");
+  await expect(notes).toContainText("uwaga ze źródła: powyżej 200 pkt: skala nieznana.");
+  await expect(page.locator("#compare-legend")).toBeVisible();
+  await expect(page.locator("#compare-warnings")).toContainText("zakwalifikowanych i przyjętych");
 });
