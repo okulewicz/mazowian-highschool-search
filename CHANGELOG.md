@@ -11,7 +11,6 @@ All notable changes to this project are documented here, following
   `${COMPOSE_PROJECT_NAME}-frontend:${FRONTEND_VERSION:-latest}` and the image
   carries `org.opencontainers.image.revision` from `FRONTEND_REVISION` (default
   `unknown`); see the frontend brief for a clean build and rollout.
-
 - Geocoding fallbacks (`school-discovery/geocode_schools.py`): Photon name variants
   (Arabic numbers, "nr N", without patron or "z Oddziałami ...", type + patron), POIs
   matched by type with number/patron, named school buildings, then labelled approximations
@@ -208,7 +207,12 @@ All notable changes to this project are documented here, following
   missing-threshold notice). Values below 100 points are black, 100-200 points get
   a soft green - yellow - red background; values above 200 without a known
   200-point scale stay uncoloured.
-
+- README: Getting started rewritten as two paths, a synthetic UI demo and a full
+  local build (transport update, Photon index, fetching and parsing the Warsaw plan
+  and minimum points and the powiat piaseczyński Omikron offer, local-only school
+  data publication, frontend), with a feed table noting that WKD alone has no Warsaw
+  bus, tram or metro. Removed the outdated claim that school discovery and comparison
+  are not implemented; the README separates the code from the local-only school data.
 - Recorded the owner's acceptance of ODbL share-alike for redistributing
   OSM-derived tiles and data.
 - An expired GTFS feed no longer fails the data update: the latest available
