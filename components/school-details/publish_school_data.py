@@ -76,12 +76,57 @@ def replace_link(base, name, target):
     os.replace(temporary, os.path.join(base, name))
 
 
-def publish(source_dir, data_root, local_use_only=False, now=None):
-    """Publish ``schools.json``/``classes.json`` from ``source_dir``; returns the version id."""
+SYNTHETIC_SOURCE = "synthetic-fixture"
+DEMO_NOTICE = "Dane demonstracyjne: syntetyczne, nieprawdziwe szkoły i progi. Służą tylko do obejrzenia interfejsu."
+KNOWN_SOURCES = (
+    ("warsaw-plan-", "Plan naboru do klas pierwszych szkół ponadpodstawowych", "planu naboru m.st. Warszawy"),
+    ("warsaw-min-points-", "Minimalna liczba punktów (progi zakwalifikowanych)", "progów minimalnych m.st. Warszawy"),
+)
+
+
+def short_edition(edition):
+    """``2026/2027`` -> ``2026/27`` (a label for people)."""
+    return edition[:5] + edition[7:] if edition and len(edition) == 9 and edition[4] == "/" else (edition or "")
+
+
+def describe_sources(classes_document, demo=False):
+    """One entry per source id of the classes file, built only from the records' own metadata."""
+    details = []
+    for source in classes_document.get("sources", []):
+        rows = [r for r in classes_document["records"] if r.get("source") == source]
+        editions = sorted({r["school_year"] for r in rows if r.get("school_year")})
+        edition = editions[-1] if editions else None
+        title, label = next(((t, l) for prefix, t, l in KNOWN_SOURCES if source.startswith(prefix)), (source, source))
+        pick = lambda key: next((r[key] for r in rows if r.get(key)), None)  # noqa: E731
+        details.append({
+            "id": source,
+            "title": "Syntetyczne dane demonstracyjne" if demo else title,
+            "publisher": "brak (dane syntetyczne)" if demo else ("m.st. Warszawa" if source.startswith("warsaw-") else None),
+            "label": ("dane demonstracyjne (syntetyczne)" if demo else
+                      ("%s %s" % (label, short_edition(edition))).strip()),
+            "kind": "synthetic" if demo else pick("source_kind"),
+            "source_url": None if demo else pick("source_url"),
+            "retrieved_at": None if demo else max((r["retrieved_at"] for r in rows if r.get("retrieved_at")), default=None),
+            "edition": edition,
+            "points_kind": pick("points_kind"),
+            "terms_status": "synthetic" if demo else "unconfirmed",
+            "distribution": "local-only",
+        })
+    return details
+
+
+def publish(source_dir, data_root, local_use_only=False, now=None, demo=False):
+    """Publish ``schools.json``/``classes.json`` from ``source_dir``; returns the version id.
+
+    ``demo`` marks synthetic data: the manifest gets ``demo: true`` and the frontend shows a notice."""
     if not local_use_only:
         raise PermissionError("only local use is allowed: the reuse terms of the Warsaw files are not confirmed")
     documents = read_documents(source_dir)
+    if demo and {r.get("source") for r in documents["classes.json"]["records"]} != {SYNTHETIC_SOURCE}:
+        raise ValueError("--demo accepts only synthetic data (every class record needs source %r)" % SYNTHETIC_SOURCE)
     digest = content_hash(documents)
+    if demo:
+        digest = hashlib.sha256((digest + "demo").encode("utf-8")).hexdigest()
     base = os.path.join(data_root, "school-data")
     versions = os.path.join(base, "versions")
     os.makedirs(versions, exist_ok=True)
@@ -98,10 +143,14 @@ def publish(source_dir, data_root, local_use_only=False, now=None):
             "version": version, "published_at": moment.strftime("%Y-%m-%dT%H:%M:%SZ"), "content_sha256": digest,
             "schema_version": 1, "distribution": "local-only", "notice": NOTICE,
             "sources": documents["classes.json"].get("sources", []),
+            "source_details": describe_sources(documents["classes.json"], demo),
             "files": {name: {"records": len(documents[name]["records"]), "sha256": file_sha256(os.path.join(staging, name))}
                       for name in FILES},
             "attribution": "Geocoding: OpenStreetMap contributors (ODbL).",
         }
+        if demo:
+            manifest["demo"] = True
+            manifest["notice"] = DEMO_NOTICE
         with open(os.path.join(staging, "manifest.json"), "w", encoding="utf-8") as out:
             json.dump(manifest, out, ensure_ascii=False, indent=1)
         os.chmod(staging, 0o755)  # mkdtemp is 0700; the frontend container reads it as another user
@@ -141,7 +190,9 @@ def run_local(input_dir, data_root, fetch=None, local_use_only=True):
 
 def main(argv):
     parser = argparse.ArgumentParser(description="Build and publish Warsaw school data for local use.")
-    parser.add_argument("--input", required=True, help="directory with plan.json and/or points.json (parser output)")
+    parser.add_argument("--input", help="directory with plan.json and/or points.json (parser output)")
+    parser.add_argument("--artifacts", help="directory with ready schools.json and classes.json (needs --demo)")
+    parser.add_argument("--demo", action="store_true", help="mark the data as synthetic demo data (with --artifacts)")
     parser.add_argument("--data-root", required=True, help="data volume root (contains school-data/)")
     parser.add_argument("--photon", help="Photon base URL; without it no coordinates are looked up")
     parser.add_argument("--local-use-only", action="store_true",
@@ -149,6 +200,13 @@ def main(argv):
     args = parser.parse_args(argv)
     if not args.local_use_only:
         parser.error("--local-use-only is required (public publication stays gated until the terms are confirmed)")
+    if bool(args.input) == bool(args.artifacts):
+        parser.error("give exactly one of --input and --artifacts")
+    if args.artifacts:
+        if not args.demo:
+            parser.error("--artifacts publishes ready files and is allowed only with --demo (synthetic data)")
+        print("published demo version", publish(args.artifacts, args.data_root, local_use_only=True, demo=True))
+        return
     fetch = geocode_schools.photon_fetch(args.photon) if args.photon else None
     try:
         print("published version", run_local(args.input, args.data_root, fetch=fetch))

@@ -110,16 +110,28 @@ No project backend, accounts, or server-side project storage.
   (and reports how many), ignores unknown fields and lists only the newest
   school year per school. A missing `classes.json` shows "Brak opublikowanych
   danych"; a missing `schools.json` shows `school_id` instead of names.
-  No publisher exists yet: development and e2e use the synthetic fixtures in
-  `tests/fixtures/` (fictional schools, no real data).
+  The publisher is `school-details/publish_school_data.py` (local use only); the
+  demo stack (`docker-compose.demo.yml`, see the README) publishes the synthetic
+  files from `school-details/demo/`. Development and e2e use the synthetic
+  fixtures in `tests/fixtures/` (fictional schools, no real data).
+- Transparency: a prototype banner, a permanent data label from
+  `/data/manifest.json` (`demo: true` = "Dane demonstracyjne (syntetyczne)";
+  `distribution: local-only` = real data for local use only), a "Źródła danych"
+  panel (one card per `source_details` entry: publisher, source URL, retrieval
+  date, edition, kind, terms status, distribution; plus the transport feeds and
+  OSM) and per-class "Źródło: ..., pobrano ..." in the class view and the
+  comparison (`src/provenance.ts`, `src/provenance-view.ts`). Unknown values read
+  "brak danych".
 - Each class shows type, profile/profession (technikum: `profession` or
   `profession_raw`; liceum: `profile_name` or extended subjects), language,
   bilingual flag and language, groups, seats, school year, retrieval time and
   an http(s)-only source link. Records with a provisional id or the
   `ambiguous_key` flag carry a visible "niezweryfikowane" warning.
 - Thresholds (owner decisions, issue #38): a missing threshold is `null` and
-  reads "brak danych - oficjalnych progów nie ma"; a published `0` is treated
-  as missing, never shown. "Zakwalifikowanych" and "przyjętych" thresholds
+  reads "Oficjalnych progów nie ma - nie znaleziono źródła oficjalnych progów.
+  Znasz je? Zgłoś w issue" with a link (new tab, `rel=noopener`) to issue #121,
+  in the class view, the comparison and the sources panel; a published `0` is
+  treated as missing, never shown. "Zakwalifikowanych" and "przyjętych" thresholds
   (`points_kind`) are labelled separately; an unknown kind says so. Texts such as
   `Laureat` are shown as a source note. Thresholds are context, not a
   prediction.
@@ -157,7 +169,7 @@ No project backend, accounts, or server-side project storage.
   categories, language, bilingual, groups, seats, threshold, commute, school
   year). The threshold row reuses the labelled threshold text, so
   "zakwalifikowanych" and "przyjętych" stay separate, a missing threshold reads
-  "brak danych - oficjalnych progów nie ma" and unknown values read
+  the "Oficjalnych progów nie ma ... Zgłoś w issue" notice and unknown values read
   "brak danych", never 0. The table warns when the compared thresholds are of
   different kinds (or unknown kind) or years, and when data is unverified.
   The commute row shows the OTP estimate if computed (see travel time).

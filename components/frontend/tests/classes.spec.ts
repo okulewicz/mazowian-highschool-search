@@ -19,7 +19,11 @@ test("lists classes, labels thresholds and filters; travel time comes from the r
   await expect(page.locator("#schools-status")).toContainText("Szkoły: 4 z 4");
   await expect(list).toContainText("Liceum Testowe nr 1");
   await expect(list).toContainText("Próg zakwalifikowanych 2026: min 150,5, mediana 171,25, max 190");
-  await expect(list).toContainText("brak danych - oficjalnych progów nie ma");
+  await expect(list).toContainText("Oficjalnych progów nie ma - nie znaleziono źródła oficjalnych progów. Znasz je? Zgłoś w issue");
+  const report = list.getByRole("link", { name: "Zgłoś w issue" }).first();
+  await expect(report).toHaveAttribute("href", "https://github.com/okulewicz/mazowian-highschool-search/issues/121");
+  await expect(report).toHaveAttribute("target", "_blank");
+  await expect(report).toHaveAttribute("rel", /noopener/);
   await expect(list).toContainText("Identyfikator wstępny");
   await expect(list.locator("a[href^='javascript']")).toHaveCount(0);
 
@@ -88,7 +92,9 @@ test("filters by profile tags and subjects, compares classes side by side and se
   const table = page.locator("#compare-table");
   await expect(page.locator("#compare-status")).toContainText("Porównanie: 2 z 4");
   await expect(table).toContainText("Próg zakwalifikowanych 2026: min 150,5, mediana 171,25, max 190");
-  await expect(table).toContainText("brak danych - oficjalnych progów nie ma");
+  await expect(table).toContainText("Oficjalnych progów nie ma - nie znaleziono źródła oficjalnych progów. Znasz je? Zgłoś w issue");
+  await expect(table.getByRole("link", { name: "Zgłoś w issue" })).toHaveAttribute("href", /issues\/121$/);
+  await expect(table).toContainText("Źródło: synthetic-fixture (dane syntetyczne)");
   await expect(table).toContainText("Technik programista");
   await expect(page.locator("#compare-warnings")).toContainText("niezweryfikowana");
   await page.getByRole("button", { name: "Usuń z porównania: Technikum Testowe nr 2: Technik programista - mat (ang - niem)" }).click();

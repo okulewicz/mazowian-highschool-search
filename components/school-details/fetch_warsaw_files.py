@@ -25,10 +25,14 @@ NOTICE = (
 )
 
 
+# The page links its files on the city's own document CDN, not on the page host.
+ALLOWED_HOSTS = (urlsplit(PAGE_URL).hostname, "cdn.um.warszawa.pl")
+
+
 def is_allowed_url(url):
-    """True only for https URLs on the page host (used for links and redirects)."""
+    """True only for https URLs on the page host or the official document CDN (links and redirects)."""
     parts = urlsplit(url or "")
-    return parts.scheme == "https" and parts.hostname == urlsplit(PAGE_URL).hostname
+    return parts.scheme == "https" and parts.hostname in ALLOWED_HOSTS
 
 
 def pick_xlsx_links(hrefs):
@@ -37,7 +41,7 @@ def pick_xlsx_links(hrefs):
     for href in hrefs:
         if not href:
             continue
-        if is_allowed_url(href) and urlsplit(href).path.lower().endswith(".xlsx") and href not in found:
+        if is_allowed_url(href) and any(s.lower().endswith(".xlsx") for s in urlsplit(href).path.split("/")) and href not in found:
             found.append(href)
     return found
 
@@ -61,7 +65,10 @@ def main(argv):
 
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        context = browser.new_context(accept_downloads=True)
+        context = browser.new_context(
+            accept_downloads=True, locale="pl-PL",
+            extra_http_headers={"Accept-Language": "pl-PL,pl;q=0.9,en;q=0.5"},
+        )
         # Navigations (including redirects and the download itself) off the page host are blocked.
         context.route(
             "**/*",

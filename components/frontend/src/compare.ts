@@ -1,5 +1,6 @@
 // Side-by-side comparison of selected classes (issue #38). Pure model; the DOM is in classes-view.ts.
 import { thresholdText, travelText, type ClassView, type SchoolView, type Travel } from "./school-classes.ts";
+import { recordSourceText } from "./provenance.ts";
 
 export const MAX_COMPARED = 4;
 export type CompareEntry = { school: SchoolView; item: ClassView; travel?: Travel };
@@ -30,6 +31,7 @@ export function compareTable(entries: CompareEntry[]): CompareTable {
     ["Próg", ({ item }) => thresholdText(item.threshold)],
     ["Dojazd", ({ school, travel }) => travelText(school, travel)],
     ["Nabór", ({ item }) => item.schoolYear ?? unknown],
+    ["Źródło danych", ({ item }) => recordSourceText(item)],
   ];
   // Entries that carry any threshold information, also a kind without a usable number.
   const numeric = entries.filter(({ item: { threshold } }) =>

@@ -6,6 +6,8 @@
     <title>Mapa dojazdu</title>
   </head>
   <body>
+    <p id="prototype-banner" class="prototype-banner" role="note">Projekt pokazujący możliwości (prototyp). Dane mogą być niekompletne lub nieaktualne. To nie jest oficjalny serwis naboru - informacje sprawdzaj w szkole lub u organu prowadzącego.</p>
+    <p id="data-label" class="data-label" role="status" hidden></p>
     <main>
       <section class="panel" aria-labelledby="title">
         <h1 id="title">Mapa dojazdu</h1>
@@ -121,8 +123,9 @@
           <ul id="schools-list"></ul>
         </section>        <p id="schedule-validity" class="warning" aria-live="polite">Sprawdzam ważność rozkładów…</p>
         <p class="privacy">Współrzędne są wysyłane do lokalnego serwera wyznaczania tras.</p>
-        <details>
+        <details id="sources-panel">
           <summary>Źródła i atrybucje danych</summary>
+          <div id="data-sources"></div>
           <p>Dane zostały przetworzone na potrzeby wyznaczania tras i mapy.</p>
           <p>Katalog i opracowanie danych GTFS: <a href="https://mkuran.pl/gtfs/">Mikołaj Kuranowski</a>. Szczegółowe atrybucje znajdują się poniżej.</p>
           <pre id="sources">Wczytywanie źródeł…</pre>
@@ -131,6 +134,7 @@
       </section>
       <div id="map" aria-label="Mapa. Możesz też wpisać współrzędne w formularzu."></div>
     </main>
+    <footer class="site-footer"><a id="sources-link" href="#sources-panel">Źródła danych</a> · prototyp, nie oficjalny serwis naboru · © OpenStreetMap contributors</footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

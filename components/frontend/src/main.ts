@@ -5,6 +5,7 @@ import { scheduleSummary } from "./sources";
 import { MIN_QUERY_LENGTH, normalizeQuery, searchAddress, type Candidate } from "./geocode";
 import { mapStyle } from "./map-style";
 import { setupClassesView } from "./classes-view";
+import { loadSchoolManifest, renderProvenance } from "./provenance-view";
 import "./style.css";
 
 const byId = <T extends HTMLElement>(id: string): T => {
@@ -19,6 +20,7 @@ const legs = byId<HTMLOListElement>("legs");
 const mode = byId<HTMLSelectElement>("mode");
 const departure = input("departure");
 let scheduleSources: Record<string, unknown>[] | undefined;
+let transportManifest: unknown = null;
 const now = new Date();
 departure.value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
@@ -37,6 +39,7 @@ async function showSources() {
       return source as Record<string, unknown>;
     });
     scheduleSources = sources;
+    transportManifest = manifest;
     output.textContent = sources.map((fields) =>
       ["id", "attribution", "source_url", "retrieved_at", "source_last_modified", "license", "terms_url", "approval_note", "service_valid_from", "service_valid_to", "feed_attributions"]
         .flatMap((key) => typeof fields[key] === "string" ? [`${key}: ${fields[key]}`] : [])
@@ -48,7 +51,7 @@ async function showSources() {
     validity.textContent = "Nie można sprawdzić ważności rozkładów.";
   }
 }
-void showSources();
+void showSources().then(async () => renderProvenance(await loadSchoolManifest(), transportManifest));
 
 const tileUrl = fetch("/tiles/manifest.json", { cache: "no-cache" })
   .then(async (response) => {

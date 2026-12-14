@@ -1,9 +1,11 @@
 import tagConfigFile from "../config/profile-tags.json";
 import { MAX_COMPARED, compareKey, compareTable, toggleCompare } from "./compare";
+import { missingThresholdNotice } from "./missing-threshold";
+import { recordSourceText } from "./provenance";
 import { parseTagConfig, subjectCode, type TagConfig } from "./profile-tags";
 import { parseResponse, routeQuery, validPoint, type Mode, type Point } from "./route";
 import {
-  NO_FILTERS, buildSchools, filterSchools, parseEnvelope, thresholdText, travelMinutes, travelText,
+  NO_FILTERS, buildSchools, filterSchools, isMissingThreshold, parseEnvelope, thresholdText, travelMinutes, travelText,
   type ClassView, type Filters, type SchoolType, type SchoolView, type Travel,
 } from "./school-classes";
 
@@ -53,9 +55,10 @@ function classItem(item: ClassView, compare: { checked: boolean; onChange: (chec
     ["Miejsca", item.seats === null ? "brak danych" : String(item.seats)],
   ];
   for (const [term, value] of rows) dl.append(text("dt", term), text("dd", value));
-  li.append(dl, text("p", thresholdText(item.threshold), item.threshold.min === null ? "warning" : "threshold"));
-  const meta = [item.schoolYear ? `nabór ${item.schoolYear}` : null, item.retrievedAt ? `pobrano ${item.retrievedAt}` : null]
-    .filter((part) => part !== null).join(", ");
+  li.append(dl, isMissingThreshold(item.threshold) ? missingThresholdNotice("p", "warning")
+    : text("p", thresholdText(item.threshold), item.threshold.min === null ? "warning" : "threshold"));
+  const meta = [item.schoolYear ? `nabór ${item.schoolYear}` : null, recordSourceText(item)]
+    .filter((part) => part !== null).join(". ");
   const note = text("p", meta, "privacy");
   if (item.sourceUrl) {
     const link = document.createElement("a");
@@ -138,8 +141,9 @@ function compareView(entries: Parameters<typeof compareTable>[0], onRemove: (ind
     const tr = document.createElement("tr");
     const th = text("th", row.label);
     th.setAttribute("scope", "row");
-    tr.append(th, ...row.cells.map((cell, index) =>
-      text("td", cell, row.label === "Próg" && entries[index].item.threshold.min === null ? "warning" : undefined)));
+    tr.append(th, ...row.cells.map((cell, index) => row.label === "Próg" && isMissingThreshold(entries[index].item.threshold)
+      ? missingThresholdNotice("td", "warning")
+      : text("td", cell, row.label === "Próg" && entries[index].item.threshold.min === null ? "warning" : undefined)));
     return tr;
   });
   return { head, body, warnings: table.warnings };

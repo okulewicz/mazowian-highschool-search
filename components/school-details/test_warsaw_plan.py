@@ -164,13 +164,14 @@ class FetchGuardTest(unittest.TestCase):
         links = fetch.pick_xlsx_links([
             host + "/a/plan.xlsx?x=1", host + "/a/plan.xlsx?x=1", "https://evil.test/p.xlsx",
             "http://edukacja.um.warszawa.pl/p.xlsx", "/relative.xlsx", "file:///c:/p.xlsx",
-            host + "/doc.pdf", None,
+            host + "/doc.pdf", None, "https://cdn.um.warszawa.pl/documents/1/Plan+naboru.xlsx/uuid?t=1",
         ])
-        self.assertEqual(links, [host + "/a/plan.xlsx?x=1"])
+        self.assertEqual(links, [host + "/a/plan.xlsx?x=1", "https://cdn.um.warszawa.pl/documents/1/Plan+naboru.xlsx/uuid?t=1"])
 
     def test_redirect_targets_must_be_https_on_page_host(self):
         self.assertTrue(fetch.is_allowed_url("https://edukacja.um.warszawa.pl/x"))
-        for url in ("https://evil.test/x", "http://edukacja.um.warszawa.pl/x", "https://127.0.0.1/x", None):
+        self.assertTrue(fetch.is_allowed_url("https://cdn.um.warszawa.pl/documents/1/plan.xlsx"))
+        for url in ("https://evil.test/x", "https://cdn.um.warszawa.pl.evil.test/x", "http://cdn.um.warszawa.pl/x", "http://edukacja.um.warszawa.pl/x", "https://127.0.0.1/x", None):
             self.assertFalse(fetch.is_allowed_url(url))
 
     def test_refuses_without_terms_flag(self):

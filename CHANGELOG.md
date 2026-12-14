@@ -7,6 +7,15 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- Local UI demo: `docker-compose.demo.yml` (frontend + OTP stub, `http://127.0.0.1:8090`)
+  with synthetic school data (`school-details/demo/`, `publish_school_data.py --artifacts
+  DIR --demo`) or, for local use only, the Warsaw parser output. Frontend transparency:
+  prototype banner, permanent synthetic/local-only data label, "Źródła danych" panel from
+  `manifest.json` (`source_details`), per-class source and retrieval date. A missing
+  threshold now reads "Oficjalnych progów nie ma - nie znaleziono źródła oficjalnych
+  progów. Znasz je? Zgłoś w issue" with a link to issue #121 (class view, comparison,
+  sources panel); `source` and `source_kind` added to the classes schema (optional).
+
 - Mazovia admission sources survey (`components/school-discovery/MAZOVIA-SOURCES.md`): recruitment systems, schools, offers, thresholds and reuse terms per county and city with county rights.
 - Frontend (issues #38, #45, #103): side-by-side comparison of up to 4 classes
   (thresholds labelled "zakwalifikowanych"/"przyjętych", missing = "brak danych",

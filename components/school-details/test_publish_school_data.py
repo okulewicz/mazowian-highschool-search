@@ -83,6 +83,54 @@ class PublishTest(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             pub.publish(self.source, self.root, local_use_only=True)
 
+    def test_manifest_describes_every_source(self):
+        pub.publish(self.source, self.root, local_use_only=True)
+        with open(os.path.join(self.current, "manifest.json"), encoding="utf-8") as f:
+            details = {d["id"]: d for d in json.load(f)["source_details"]}
+        plan, points = details["warsaw-plan-2026-2027"], details["warsaw-min-points-2026-2027"]
+        self.assertEqual(plan["publisher"], "m.st. Warszawa")
+        self.assertEqual(plan["edition"], "2026/2027")
+        self.assertEqual(plan["kind"], "official_public")
+        self.assertEqual(plan["terms_status"], "unconfirmed")
+        self.assertEqual(plan["distribution"], "local-only")
+        self.assertEqual(plan["label"], "planu naboru m.st. Warszawy 2026/27")
+        self.assertEqual(points["points_kind"], "zakwalifikowani")
+        self.assertIn("source_url", plan)
+        self.assertIn("retrieved_at", plan)
+
+    def demo_dir(self):
+        return os.path.join(os.path.dirname(os.path.abspath(__file__)), "demo")
+
+    def test_demo_sources_are_marked_synthetic(self):
+        pub.publish(self.demo_dir(), self.root, local_use_only=True, demo=True)
+        with open(os.path.join(self.current, "manifest.json"), encoding="utf-8") as f:
+            details = json.load(f)["source_details"]
+        self.assertTrue(details)
+        self.assertEqual({d["terms_status"] for d in details}, {"synthetic"})
+
+    def test_demo_publication_is_flagged_in_the_manifest(self):
+        pub.publish(self.demo_dir(), self.root, local_use_only=True, demo=True)
+        with open(os.path.join(self.current, "manifest.json"), encoding="utf-8") as f:
+            manifest = json.load(f)
+        self.assertIs(manifest["demo"], True)
+        self.assertIn("syntetyczne", manifest["notice"])
+
+    def test_demo_refuses_non_synthetic_records(self):
+        with self.assertRaises(ValueError):
+            pub.publish(self.source, self.root, local_use_only=True, demo=True)
+        self.assertFalse(os.path.exists(self.current))
+
+    def test_real_publication_has_no_demo_flag(self):
+        pub.publish(self.source, self.root, local_use_only=True)
+        with open(os.path.join(self.current, "manifest.json"), encoding="utf-8") as f:
+            self.assertNotIn("demo", json.load(f))
+
+    def test_cli_publishes_ready_artifacts_only_as_demo(self):
+        with self.assertRaises(SystemExit):
+            pub.main(["--artifacts", self.demo_dir(), "--data-root", self.root, "--local-use-only"])
+        pub.main(["--artifacts", self.demo_dir(), "--demo", "--data-root", self.root, "--local-use-only"])
+        self.assertTrue(os.path.exists(os.path.join(self.current, "manifest.json")))
+
 
 class RunLocalTest(unittest.TestCase):
     def test_builds_from_parser_output_geocodes_and_publishes(self):

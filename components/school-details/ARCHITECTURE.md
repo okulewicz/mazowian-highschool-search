@@ -187,6 +187,18 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   one visit to the page, downloads exactly one
   XLSX with an ordinary Chromium, stops if the page does not offer exactly one,
   and writes the sidecar `plan.xlsx.meta.json` (`source_url`, `retrieved_at`).
+  Browser mode is the recommended way to fetch by hand and locally: the plain
+  `urllib` connectors may get HTTP 403 from the same public pages that an ordinary
+  browser opens without trouble (confirmed for the Warsaw page, which links the file
+  on `cdn.um.warszawa.pl`). The Playwright connectors use a regular Chromium
+  context with browser headers (`Accept-Language: pl-PL`), enter like a person (the
+  list page first, then the click on the file link), make one visit and no parallel
+  requests, and do not retry. A 403, CAPTCHA or other challenge is never worked
+  around: stop and report the status and response headers. Run them manually,
+  never in CI or a loop; keep the files outside the repository.
+  The page links the file on the city's document CDN, so https links on the page
+  host and on `cdn.um.warszawa.pl` are accepted (nothing else, also after redirects);
+  the XLSX path ends with a uuid segment after `.xlsx`.
 - On the 2026/2027 file it parsed 325 rows and 0 unparsed.
 
 ## Source adapter: VULCAN Nabor style offer pages (shared, issue #85)
