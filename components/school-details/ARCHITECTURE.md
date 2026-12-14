@@ -75,7 +75,10 @@ records. It must not create a separate school identity scheme or scrape rankings
   Bilingual, sports and preparatory classes add aptitude/fitness test points, so
   values above 200 occur (36 rows in 2026); such a record gets `points_scale: null`
   and the note `powyżej 200 pkt: skala nieznana`. The profession parsed from a
-  vocational label goes to `profession_raw` (`profession` stays `null`).
+  vocational label goes to `profession_raw` (`profession` stays `null`). A label
+  listing more than three subjects (12 rows in 2026: bilingual classes or a pool to
+  choose from) gets `extended_subjects: null` and `parse_status: partial`; the list
+  stays readable in `class_label_raw` (the contract allows at most three).
 - Points-table school names often add the school complex (`... w Zespole Szkół nr
   35`, `... w Centrum Kształcenia ...`) or move the patron. Before ids are resolved,
   a points name is mapped onto the plan name of the same district when its short key

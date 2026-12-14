@@ -198,6 +198,9 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- Warsaw writer: classes whose points-table label lists more than three subjects
+  (a pool to choose from) broke the classes schema and stopped publication; they now
+  get `extended_subjects: null` and `parse_status: partial`, with the list kept in the label.
 - Warsaw points parser: rows of `Praga Południe`/`Praga Północ` written with a space
   were merged into the previous row (839 instead of 966 rows), multi-word class codes
   ended up in school names, line-end hyphens were kept, and professions of technikum
