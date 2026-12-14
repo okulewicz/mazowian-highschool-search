@@ -80,7 +80,7 @@ export function languageText(config: TagConfig, raw: string | null): string | nu
   if (!raw) return null;
   return raw.split(/\s+-\s+|,\s*/).map((token) => {
     const clean = token.trim().replace(/^jęz(?:yk\b|\.)\s*/i, "");
-    const match = /^(\S+?)\s*(\([A-Z]\)|\*[A-Z])?$/.exec(clean);
+    const match = /^(\S+?)\.?\s*(\([A-Z]\)|\*[A-Z])?$/.exec(clean);
     if (!match) return clean;
     const name = config.languages[fold(match[1])];
     const marker = match[2] ? config.markers[match[2]] : undefined;
