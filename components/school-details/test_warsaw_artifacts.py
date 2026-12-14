@@ -122,10 +122,38 @@ class BuildTest(unittest.TestCase):
         self.assertIsNone(technikum["min_points"])
         self.assertEqual(technikum["max_points"], 130)
         self.assertEqual(technikum["parse_status"], "partial")
-        self.assertIsNone(technikum["extended_subjects"])
+        self.assertEqual(technikum["extended_subjects"], ["mat"])
+        self.assertEqual((technikum["profession_raw"], technikum["language_track_raw"]), ("Technik programista", "ang - niem"))
         for record in self.classes:
             for name in ("min_points", "max_points", "median_points", "seats", "groups_count"):
                 self.assertNotEqual(record.get(name), 0)
+
+    def test_points_name_with_complex_and_patron_matches_the_plan_school(self):
+        points = parsed_points()
+        points["records"][2]["school"] = "Technikum Testowe nr 2 w Zespole Szkół nr 7 im. Jana Testowego"
+        points["records"][3]["school"] = points["records"][4]["school"] = "Liceum Tylko w Planie w Zespole Szkół nr 8"
+        schools, classes, report = wa.build(parsed_plan(), points, generated_at=NOW)
+        technikum = next(c for c in classes["records"] if c["class_label_raw"].startswith("1T - (T)"))
+        self.assertEqual(technikum["school_id"], "wola-technikum-testowe-nr-2")
+        self.assertEqual(report["points_names_matched"], [
+            ["Ursynów", "Liceum Tylko w Planie w Zespole Szkół nr 8", "Liceum Tylko w Planie"],
+            ["Wola", "Technikum Testowe nr 2 w Zespole Szkół nr 7 im. Jana Testowego", "Technikum Testowe nr 2"],
+        ])
+        self.assertEqual(len(schools["records"]), 4)
+
+    def test_points_name_is_not_mapped_when_two_plan_schools_share_the_short_name(self):
+        plan = {"records": [{"district": "Wola", "name": "Liceum im. A"}, {"district": "Wola", "name": "Liceum im. B"}]}
+        points = [{"district": "Wola", "school": "Liceum w Zespole Szkół nr 1"}]
+        self.assertEqual(wa.points_names(points, plan["records"]), {})
+        self.assertEqual(wa.points_names(points, plan["records"][:1]), {("Wola", "Liceum w Zespole Szkół nr 1"): "Liceum im. A"})
+
+    def test_points_above_200_have_no_scale(self):
+        points = parsed_points()
+        points["records"][0]["max_points"] = 250.5
+        _, classes, _ = wa.build(parsed_plan(), points, generated_at=NOW)
+        first = next(c for c in classes["records"] if c["class_label_raw"].startswith("1A - (O) - mat"))
+        self.assertEqual((first["max_points"], first["points_scale"]), (250.5, None))
+        self.assertEqual(first["points_note"], "powyżej 200 pkt: skala nieznana")
 
     def test_plan_record_values(self):
         plan = [c for c in self.classes if c["source"] == "warsaw-plan-2026-2027"]

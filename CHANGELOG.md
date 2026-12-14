@@ -17,7 +17,10 @@ All notable changes to this project are documented here, following
   The Warsaw writer matches a points-table school to the single plan school with the same
   district and name without `ambiguous_key` (name fallback, issue #41), confirms its points
   class ids, and drops stale `ambiguous_key` flags on republication.
-
+- Warsaw minimum points in the local data: `fetch_warsaw_files.py --points` fetches the
+  "Minimalna liczba punktów" PDF from its article (one visit, one click, provenance
+  sidecar read by `warsaw_thresholds.py`); the writer maps points-table school names
+  with the school complex onto plan names and gives classes above 200 points no scale.
 - Powiat piaseczynski (Omikron) next to Warsaw in the local demo: shared writer
   `school-details/source_artifacts.py` for sources outside Warsaw (`school_id`s from the
   common id function, `null` never 0, `unparsed` with a reason, per-record source and date,
@@ -195,6 +198,10 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- Warsaw points parser: rows of `Praga Południe`/`Praga Północ` written with a space
+  were merged into the previous row (839 instead of 966 rows), multi-word class codes
+  ended up in school names, line-end hyphens were kept, and professions of technikum
+  labels landed in the languages.
 - Serialized geocoder index builds and made the serving work copy writable;
   added geocoder tests to CI and commit-versioned deployment image instructions.
 - Linux integration runner now forwards custom fixture image names to the

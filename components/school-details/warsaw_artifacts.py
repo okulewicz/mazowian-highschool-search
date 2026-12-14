@@ -17,6 +17,7 @@ import copy
 import datetime
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "school-discovery"))
@@ -156,6 +157,10 @@ def points_class(builder, row, cycle, source, meta):
     number = builder.next_number(record["school_id"], cycle, "points:" + code)
     values = {name: clean_points(row.get(name + "_points")) for name in ("min", "max", "median")}
     note = points_note(row)
+    # Bilingual, sports and preparatory classes add test points: values above 200 have no known scale.
+    above_scale = any(v is not None and v > POINTS_SCALE for v in values.values())
+    if above_scale:
+        note = "; ".join(filter(None, (note, "powyżej %d pkt: skala nieznana" % POINTS_SCALE)))
     class_type = class_type_from_text(row.get("class_type"))
     languages = row.get("languages")
     complete = (row.get("extended_subjects") is not None and class_type is not None
@@ -166,13 +171,42 @@ def points_class(builder, row, cycle, source, meta):
         "class_label_raw": row["class_label"], "class_code": code, "class_type": class_type,
         "extended_subjects": row.get("extended_subjects"), "language_track_raw": languages,
         "languages": languages.split(" - ") if languages else None,
-        "groups_count": None, "seats": None,
+        "groups_count": None, "seats": None, "profession": None, "profession_raw": row.get("profession"),
         "min_points": values["min"], "max_points": values["max"], "median_points": values["median"],
         "points_kind": "zakwalifikowani", "points_note": note, "points_year": int(cycle[:4]),
-        "points_scale": POINTS_SCALE,
+        "points_scale": None if above_scale else POINTS_SCALE,
         "source": source, "source_kind": SOURCE_KIND, "source_url": meta.get("source_url"),
         "retrieved_at": meta.get("retrieved_at"), "parse_status": "parsed" if complete else "partial",
     }
+
+
+def short_key(name):
+    """Name without patron and school complex, spaces ignored (``XLIVLiceum`` = ``XLIV Liceum``)."""
+    short = re.split(r"\s(?:w\s+(?:zespole|centrum)|im\.)\s", name, maxsplit=1, flags=re.IGNORECASE)[0]
+    return name_key(short).replace(" ", "")
+
+
+def points_names(points_rows, plan_rows):
+    """Map points-table school names onto plan names of the same district; returns {(district, name): plan name}.
+
+    The points table often appends the school complex (``... w Zespole Szkół nr 35``) and moves the
+    patron; the plan uses the short name. A name is mapped only when its short key equals exactly one
+    plan school's in the district and no other points name maps there; anything else stays as written.
+    """
+    plan_names = {(r["district"], r["name"]) for r in plan_rows}
+    by_key = {}
+    for district, name in plan_names:
+        by_key.setdefault((name_key(district), short_key(name)), set()).add(name)
+    candidates = {}
+    for district, name in {(r["district"], r["school"]) for r in points_rows}:
+        if (district, name) in plan_names:
+            continue
+        found = by_key.get((name_key(district), short_key(name)), set())
+        if len(found) == 1:
+            candidates[(district, name)] = (district, next(iter(found)))
+    targets = [target for target in candidates.values()]
+    return {key: target[1] for key, target in candidates.items()
+            if targets.count(target) == 1 and target not in {(r["district"], r["school"]) for r in points_rows}}
 
 
 def build(plan, points, previous_schools=(), previous_classes=(), generated_at=None):
@@ -195,8 +229,11 @@ def build(plan, points, previous_schools=(), previous_classes=(), generated_at=N
             raise ValueError("points table needs exactly one admission cycle, found %d" % len(cycles))
         source = source_id("warsaw-min-points", cycles[0])
         sources.append(source)
-        classes += [points_class(builder, r, cycles[0], source, points["metadata"]) for r in points["records"]]
+        renamed = points_names(points["records"], plan["records"] if plan is not None else [])
+        rows = [dict(r, school=renamed.get((r["district"], r["school"]), r["school"])) for r in points["records"]]
+        classes += [points_class(builder, r, cycles[0], source, points["metadata"]) for r in rows]
         report["points_unparsed"] = points["unparsed"]
+        report["points_names_matched"] = sorted([d, n, p] for (d, n), p in renamed.items())
     replaced = {(c["school_year"], c["source"]) for c in classes}
     kept = [c for c in builder.previous_classes if (c.get("school_year"), c.get("source")) not in replaced]
     envelope = {
