@@ -178,8 +178,12 @@ def publish(source_dir, data_root, local_use_only=False, now=None, demo=False):
 
 
 def seed_documents(work, previous_dir):
-    """Documents to merge offers into: this run's Warsaw build, else the currently published ones, else none."""
+    """Documents to merge offers into: this run's Warsaw build, else the currently published real ones, else none.
+
+    Published synthetic demo data is never carried into a real snapshot."""
     for directory in (work, previous_dir):
+        if directory == previous_dir and (warsaw_artifacts.read_json(os.path.join(directory, "manifest.json")) or {}).get("demo"):
+            continue
         schools = warsaw_artifacts.read_json(os.path.join(directory, "schools.json"))
         classes = warsaw_artifacts.read_json(os.path.join(directory, "classes.json"))
         if schools is not None and classes is not None:

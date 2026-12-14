@@ -171,24 +171,23 @@ def main(argv):
         context = browser.new_context(
             locale="pl-PL", extra_http_headers={"Accept-Language": "pl-PL,pl;q=0.9,en;q=0.5"},
         )
-        # Navigations (including redirects) off the area host are blocked; the page's own scripts,
-        # styles and data requests may come from its CDN or API hosts, which are only listed below.
-        hosts = set()
+        # Every request (navigation, script, XHR, font, image) off the area host is aborted. The real
+        # page was observed to need only the area host; list the blocked hosts so a new need is visible.
+        blocked = set()
 
         def guard(route):
-            request = route.request
-            hosts.add(urlsplit(request.url).hostname)
-            if request.is_navigation_request() and not is_allowed_url(area, request.url):
-                route.abort()
-            else:
+            if is_allowed_url(area, route.request.url):
                 route.continue_()
+            else:
+                blocked.add(urlsplit(route.request.url).hostname)
+                route.abort()
 
         context.route("**/*", guard)
         page = context.new_page()
         response = page.goto(area.page_url, wait_until="networkidle")
         status = response.status if response else None
         print("status %s, headers %s" % (status, json.dumps(response.headers if response else {})))
-        print("request hosts:", ", ".join(sorted(h for h in hosts if h)))
+        print("blocked hosts:", ", ".join(sorted(h for h in blocked if h)) or "none")
         if status is not None and not 200 <= status < 300:
             browser.close()
         check_status(status)

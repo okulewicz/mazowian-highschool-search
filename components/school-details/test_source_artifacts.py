@@ -86,7 +86,25 @@ class ParseApiTest(unittest.TestCase):
             om.parse_api(area, search(1), {}, None)
 
 
+    def test_malformed_nested_values_are_unparsed_not_fatal(self):
+        bad = point("bad")
+        bad["admissionPointOffersForPublic"] = 5
+        worse = point("worse")
+        worse["admissionPointOffersForPublic"] = ["text"]
+        document = offer(by_school={1: details(point("a"), bad, worse)})
+        self.assertEqual(len(document["records"]), 1)
+        self.assertEqual(len(document["unparsed"]), 2)
+
+
 class WriterTest(unittest.TestCase):
+    def test_extra_cannot_overwrite_contract_fields(self):
+        document = offer()
+        document["records"][0]["class"]["extra"].update({"class_id": "x", "source": "y", "parse_status": "z", "free_field": 1})
+        row = sa.build(document)[1]["records"][0]
+        self.assertNotEqual(row["class_id"], "x")
+        self.assertEqual(row["source"], "omikron-powiat-piaseczynski-2026-2027")
+        self.assertIn(row["parse_status"], ("parsed", "partial"))
+        self.assertEqual(row["free_field"], 1)
     def test_outputs_follow_the_schemas(self):
         schools, classes, report = sa.build(offer())
         self.assertEqual(schema_check.validate(schools, schema_check.load_schema("schools")), [])
@@ -133,6 +151,19 @@ class PublishOffersTest(unittest.TestCase):
                                 for label in labels), labels)
             self.assertEqual(len(labels), 3)
             self.assertTrue(all(s["distribution"] == "local-only" for s in manifest["source_details"]))
+
+    def test_offers_alone_never_seed_from_published_demo_data(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            current, work = os.path.join(tmp, "current"), os.path.join(tmp, "work")
+            os.makedirs(current)
+            os.makedirs(work)
+            schools, classes, _ = pubfx.fx.build()
+            wa.write_json(os.path.join(current, "schools.json"), schools)
+            wa.write_json(os.path.join(current, "classes.json"), classes)
+            wa.write_json(os.path.join(current, "manifest.json"), {"demo": True})
+            self.assertEqual(pub.seed_documents(work, current), (None, None))
+            wa.write_json(os.path.join(current, "manifest.json"), {"demo": False})
+            self.assertIsNotNone(pub.seed_documents(work, current)[0])
 
     def test_offers_alone_publish_without_warsaw_files(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -346,7 +346,11 @@ def parse_api(area, search, details_by_school, school_year):
         if not isinstance(details, dict) or not isinstance(details.get("admissionPointList"), list):
             unparsed.append({"school_id": school_id, "reason": "no usable schoolDetails answer"})
             continue
-        school = api_school(entry, details)
+        try:
+            school = api_school(entry, details)
+        except (AttributeError, TypeError, ValueError):
+            unparsed.append({"school_id": school_id, "reason": "unexpected school structure"})
+            continue
         if not school["name"] or not school["city"]:
             unparsed.append({"school_id": school_id, "reason": "missing school name or city"})
             continue
@@ -354,7 +358,10 @@ def parse_api(area, search, details_by_school, school_year):
             if not isinstance(point, dict) or not api_text(point.get("name")):
                 unparsed.append({"school_id": school_id, "reason": "admission point without name"})
                 continue
-            records.append({"school": school, "class": api_class(point)})
+            try:
+                records.append({"school": school, "class": api_class(point)})
+            except (AttributeError, TypeError, ValueError):
+                unparsed.append({"school_id": school_id, "reason": "unexpected structure of admission point %s" % point.get("id")})
     return {
         "metadata": {
             "schema_version": 1, "area": area.key, "source_kind": area.source_kind,

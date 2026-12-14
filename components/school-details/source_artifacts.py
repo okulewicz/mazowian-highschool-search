@@ -88,7 +88,8 @@ def class_record(builder, row, metadata):
         "source_publisher": metadata.get("source_publisher"),
         "parse_status": source_class.get("parse_status") if source_class.get("parse_status") in ("parsed", "partial") else "partial",
     }
-    result.update(source_class.get("extra") or {})
+    # Extra keys only extend the record; they never overwrite a contract field.
+    result.update({k: v for k, v in (source_class.get("extra") or {}).items() if k not in result})
     return result
 
 
