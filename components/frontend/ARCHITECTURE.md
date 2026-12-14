@@ -238,8 +238,8 @@ Compose names the frontend image
 `FRONTEND_REVISION` (default `unknown`) as the build argument `REVISION`, which
 the final nginx stage stores as the `org.opencontainers.image.revision` label.
 The demo stack is unchanged. For a versioned local rollout, run the frontend
-tests, then build from a clean committed tree without overwriting an existing
-tag:
+tests, then tag the exact commit in Git and build the image with the same tag
+from a clean committed tree, without moving or overwriting an existing tag:
 
 ```sh
 set -eu
@@ -247,7 +247,10 @@ test -z "$(git status --porcelain)"
 export FRONTEND_REVISION="$(git rev-parse HEAD)"
 export FRONTEND_VERSION="frontend-$FRONTEND_REVISION"
 image="mazowian-highschool-local-frontend:$FRONTEND_VERSION"
+if git rev-parse -q --verify "refs/tags/$FRONTEND_VERSION" >/dev/null; then echo "Git tag already exists: $FRONTEND_VERSION" >&2; exit 1; fi
 if docker image inspect "$image" >/dev/null 2>&1; then echo "Image already exists: $image" >&2; exit 1; fi
+git tag "$FRONTEND_VERSION" "$FRONTEND_REVISION"
+test "$(git rev-parse "$FRONTEND_VERSION^{commit}")" = "$FRONTEND_REVISION"
 docker compose build frontend
 test "$(docker image inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")" = "$FRONTEND_REVISION"
 docker compose up -d --no-build --no-deps frontend
@@ -255,7 +258,9 @@ test "$(docker inspect -f '{{.Config.Image}}' "$(docker compose ps -q frontend)"
 ```
 
 Keep both variables exported for later restarts; without them Compose uses
-`:latest` and revision `unknown` (development). Roll back by exporting the
+`:latest` and revision `unknown` (development). The Git tag names the exact
+deployed commit; publishing it requires authorization and existing tags are
+never moved. Roll back by exporting the
 previous `FRONTEND_VERSION` and running the same `up -d --no-build --no-deps
 frontend`. Volumes, binds and OTP are untouched.
 
