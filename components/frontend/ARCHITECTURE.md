@@ -95,102 +95,129 @@ No project backend, accounts, or server-side project storage.
 - Display source years/editions, stale data, and unknown fields. Historical
   cutoffs and rankings are context, not admission predictions.
 
-## School classes view (issue #38, first slice)
+## School classes view (issues #38, #39, #45, #103)
 
-- Scope: the school details/classes list for the published data (Warsaw and
-  other sources such as Omikron, powiat piaseczynski) in the side panel
-  ("Szkoły i klasy"); the "Dzielnica" filter lists districts of Warsaw schools
-  and the city of schools elsewhere; `src/school-classes.ts` is the pure model
-  (validation, join, filters, threshold text), `src/classes-view.ts` the DOM.
-  Also: side-by-side comparison, selecting a school as point B and the profile
-  filters (see below). Not yet: EWD, a map layer of catalog schools, saving a
-  comparison in a project.
+Designed for a teenager choosing a school on a desktop: many options while
+browsing, a short readable comparison once chosen.
+
+- Layout (`index.html`, `src/style.css`): header with the app title, "Skąd
+  dojeżdżasz?" (point A search), mode and departure; three columns that scroll
+  independently: filters (left), schools (middle, tabs "Lista szkół" and
+  "Porównanie"), and the side column (right) with the auxiliary map, the
+  comparison tray, the point-to-point route panel (collapsed `#route-panel`
+  with the point B search and the coordinate fields), route legs, privacy notes,
+  schedule validity and sources. "Powiększ mapę" expands the map to a full
+  overlay (`body.map-expanded`, Escape closes it). Below 1100 px the side column
+  moves under the list; below 760 px everything is one column.
+- Scope: `src/school-classes.ts` is the pure model (validation, join, plan/points
+  deduplication, filters, sorting, threshold and travel text),
+  `src/profile-tags.ts` the classification, `src/specialization.ts` the school
+  profile, `src/compare.ts` the comparison table, `src/classes-view.ts` the DOM.
+  Not yet: EWD, saving a comparison in a project.
 - Input: `/data/schools.json` and `/data/classes.json` (envelope and fields in
   the [data contract](../school-data-format/ARCHITECTURE.md); nginx serves them
   from `/data/school-data/current/` of the data volume with `no-cache`). The
   client rejects other `schema_version`s, skips records without `school_id`
   (and reports how many), ignores unknown fields and lists only the newest
-  school year per school. A missing `classes.json` shows "Brak opublikowanych
-  danych"; a missing `schools.json` shows `school_id` instead of names.
-  The publisher is `school-details/publish_school_data.py` (local use only); the
-  demo stack (`docker-compose.demo.yml`, see the README) publishes the synthetic
-  files from `school-details/demo/`. Development and e2e use the synthetic
-  fixtures in `tests/fixtures/` (fictional schools, no real data).
-- Transparency: a prototype banner, a permanent data label from
-  `/data/manifest.json` (`demo: true` = "Dane demonstracyjne (syntetyczne)";
-  `distribution: local-only` = real data for local use only), a "Źródła danych"
-  panel (one card per `source_details` entry: publisher, source URL, retrieval
-  date, edition, kind, terms status, distribution; plus the transport feeds and
-  OSM) and per-class "Źródło: ..., pobrano ..." in the class view and the
-  comparison (`src/provenance.ts`, `src/provenance-view.ts`). Unknown values read
-  "brak danych".
-- Each class shows type, profile/profession (technikum: `profession` or
-  `profession_raw`; liceum: `profile_name` or extended subjects), language,
-  bilingual flag and language, groups, seats, school year, retrieval time and
-  an http(s)-only source link. Records with a provisional id or the
-  `ambiguous_key` flag carry a visible "niezweryfikowane" warning.
+  school year per school. When rows of that year carry a `class_code` (the
+  Warsaw points table, Omikron offers), only those per-class rows are shown and
+  the aggregate plan rows (no `class_code`) are summed into "Plan naboru: N
+  miejsc, M oddziałów"; otherwise the plan rows are the classes. A missing
+  `classes.json` shows "Brak opublikowanych danych"; a missing `schools.json`
+  shows `school_id` instead of names. The publisher is
+  `school-details/publish_school_data.py` (local use only); development and e2e
+  use the synthetic fixtures in `tests/fixtures/` (fictional schools).
+- School list: one row per school (`details`), a table-like summary with name,
+  type, district and address, school profile with direction chips, threshold
+  range ("min-max pkt", plus a bar on the 0-200 scale with one dot per class and
+  the user's points; values above 200 from extra tests are clamped to the end of
+  the bar), class count and commute. Sort by name, highest or lowest threshold, or
+  commute time (unknown values last). Rows open automatically when at most 5
+  schools match; at most 60 rows are rendered. The opened row shows "Ustaw jako
+  punkt B", the website, the plan summary and a class table: "Porównaj"
+  checkbox, code and label, directions, extended subjects (readable names) or
+  profession, languages ("angielski (kontynuacja), niemiecki (od podstaw)"),
+  threshold "min · mediana · max" (the full labelled text in the tooltip and the
+  comparison), a "wyraźnie wyżej niż reszta szkoły" badge, the margin to "my points", seats and the
+  source link. Records with a provisional id or the `ambiguous_key` flag carry a
+  visible "niezweryfikowane" warning.
+- Locations: `geocode_precision` `poi` and `source` are exact; `poi_street`
+  (school complex building on the same street) and `street` (street centre) show
+  "lokalizacja przybliżona" with an explanation, also in the commute text. An
+  address whose number/postcode came from OpenStreetMap (`address_source:
+  geocoder`) says so in its tooltip. Schools without coordinates read "brak
+  lokalizacji".
 - Thresholds (owner decisions, issue #38): a missing threshold is `null` and
   reads "Oficjalnych progów nie ma - nie znaleziono źródła oficjalnych progów.
-  Znasz je? Zgłoś w issue" with a link (new tab, `rel=noopener`) to issue #121,
-  in the class view, the comparison and the sources panel; a published `0` is
-  treated as missing, never shown. "Zakwalifikowanych" and "przyjętych" thresholds
-  (`points_kind`) are labelled separately; an unknown kind says so. Texts such as
-  `Laureat` are shown as a source note. Thresholds are context, not a
+  Znasz je? Zgłoś w issue" with a link (new tab, `rel=noopener`) to issue #121; a
+  published `0` is treated as missing, never shown. "Zakwalifikowanych" and
+  "przyjętych" thresholds (`points_kind`) are labelled separately; `Laureat` is
+  a source note. Thresholds are context, not a prediction.
+- Directions (issue #45, classification v2; a proposal awaiting the owner, see
+  the open-questions table). `config/profile-tags.json` (version 2, bundled by
+  Vite, reviewed like data) holds:
+  - `subjects`: canonical codes with names and aliases, so the Warsaw
+    abbreviations (`mat`, `hszt`, `wło`, `hisz` = hiszpański) and Omikron full
+    names (`język angielski`) resolve to the same code. The abbreviation
+    dictionary was drafted with a small LLM from the real vocabulary and
+    reviewed by hand; no model is called at run time.
+  - `directions` in display order, each with rules over subject combinations
+    (`all`, `any`, `none`, `min_any`) and class types: politechniczny (mat+fiz),
+    informatyczny (mat+inf), medyczny (biol+chem), przyrodniczy, ekonomiczny,
+    matematyczny, humanistyczny, społeczno-prawny (his+wos), językowy (two
+    foreign languages extended, bilingual and international classes),
+    artystyczny, sportowy, mundurowy, usługi i turystyka. Directions marked
+    `fallback` (przyrodniczy, matematyczny) apply only when no specific rule
+    matched.
+  - `professions_map` (exact profession -> directions) plus keywords per
+    direction for professions not in the map (each comma-separated part is
+    matched).
+  - `languages` and `language_markers` ("(K)" kontynuacja, "(P)" od podstaw).
+  A class with known but unmatched subjects or profession gets "inny / ogólny";
+  a class with no subjects, profession or type gets no direction and is never
+  excluded by direction or subject filters (null is not a mismatch). Several
+  selected directions or subjects combine with "any" (default) or "all".
+  "Typ oddziału" (`class_type`; `null` is not excluded), bilingual only,
+  language and "Zawód" (technikum and branżowa classes only) are separate
+  filters. `src/profile-tags.test.ts` validates the shipped file.
+- School profile (`src/specialization.ts`), from last round's class minimums,
+  needs at least two classes with a threshold: spread below 15 points reads
+  "Progi wyrównane"; otherwise the direction whose classes average at least 10
+  points above the other classes (largest gap) is the "Specjalność"; otherwise
+  "Duży rozrzut progów" names the highest class. Classes at least 10 points
+  above the school median get the "wyraźnie wyżej niż reszta szkoły" badge. Context, not a
   prediction.
-- Filters (owner decision): school type, profile/profession and language
-  (case- and diacritics-insensitive substring over the shown profile/language
-  and raw label), bilingual only, district, name/street, "my points" (shows
-  classes with a threshold up to that value; classes without a threshold stay
-  unless "hide classes without an official threshold" is ticked) and maximum
-  travel time. The profile/profession filter stays a plain text search; the
-  tag filters below are separate controls.
-- Profile tags (issue #45; the model follows the recommendations in the issue,
-  the owner has not yet confirmed them - see the open-questions table in the
-  main architecture). A flat filter by extended subjects plus category tags
-  (`humanistyczne`, `ścisłe`, `przyrodnicze`, `językowe`, `sportowe`,
-  `artystyczne`, `inne`); a class can have several tags. The mapping subject ->
-  tags and class type -> tags is configuration, not code:
-  `config/profile-tags.json` (bundled by Vite; keys are `extended_subjects`
-  codes compared without case and diacritics; maintained in the repository by
-  the owner, changes are reviewed like data). An extended subject missing from the
-  mapping gets the tag `inne`. `src/profile-tags.ts` is the pure model and
-  `src/profile-tags.test.ts` validates the shipped file. Several selected tags or
-  subjects combine with "any" (LUB, default) or "all" (I). A class whose
-  `extended_subjects` is `null` is never excluded by the tag/subject filters
-  (null is not a mismatch) and shows "brak danych". Sport classes come from
-  `class_type` (`sportowy`, `mistrzostwa sportowego`) through the same mapping;
-  a separate "Typ oddziału" filter selects any `class_type` (a `null` type is
-  not excluded; bilingual stays its own checkbox). Technika have a separate
-  "Zawód" filter over `profession`/`profession_raw` (technikum and branżowa
-  classes; liceum classes are skipped when it is set). The data contract is
-  unchanged: no new fields were needed. Real profile counts are not stored in
-  the repository.
-- Comparison: each class has a "Porównaj" checkbox (up to 4 classes, also from
-  different schools; the selection survives filtering). `src/compare.ts` builds
-  the table (rows: school, district, class, type, profile/profession, profile
-  categories, language, bilingual, groups, seats, threshold, commute, school
-  year). The threshold row reuses the labelled threshold text, so
-  "zakwalifikowanych" and "przyjętych" stay separate, a missing threshold reads
-  the "Oficjalnych progów nie ma ... Zgłoś w issue" notice and unknown values read
-  "brak danych", never 0. The table warns when the compared thresholds are of
-  different kinds (or unknown kind) or years, and when data is unverified.
-  The commute row shows the OTP estimate if computed (see travel time).
-- Point B: a school with coordinates has "Ustaw jako punkt B"; it fills the
-  existing point B fields of the route form, sets the marker and flies the map
-  there (same code path as picking a search result), after which "Wyznacz trasę"
-  uses the existing routing query and UI. Schools without coordinates have no
-  button (the travel line already says so).
-- Travel time (issue #39, first slice): the button sends one existing
-  `planConnection` request (`route.ts`, same mode/departure as the route form)
-  from point A to each visible school that has coordinates, one at a time
-  (250 ms gap, at most 20 schools per click, within the proxy rate limit) and
-  shows the OTP duration. The maximum-time filter hides only schools whose
-  computed time is higher; schools without coordinates, without a route or not
-  yet computed stay visible and say so. Changing point A, date or mode clears
-  the estimates. No transfers/margin ranking, EWD or combined comparison yet.
-  School coordinates need `lat`/`lon` in `schools.json` (the Warsaw files have
-  none; geocoding is `school-discovery` work).
-
+- Filters: name/street, district (city outside Warsaw), school type, "my
+  points" (shows classes with a threshold up to that value; classes without one
+  stay unless "hide classes without an official threshold" is ticked), maximum
+  travel time, directions; "Więcej filtrów" holds subjects and any/all,
+  language, bilingual, class type, profession and a free-text profile search
+  (case- and diacritics-insensitive).
+- Tray and comparison: "Porównaj" adds a class to the tray in the side column
+  (up to 6, also from different schools; numbered colours shared by the tray,
+  the map markers and the route lines; the selection survives filtering).
+  "Porównaj obok siebie" opens the "Porównanie" tab: `src/compare.ts` builds rows school,
+  district, class, direction, extended subjects/profession, class type,
+  language, bilingual, seats, labelled threshold, "your points vs threshold"
+  (when entered), school profile, commute, school year and source. It warns
+  when the thresholds are of different kinds or years and when data is
+  unverified. "Pokaż na mapie i policz dojazd" routes from point A to each
+  compared school (one request at a time), draws the routes in the tray colours
+  and fits the map.
+- Map: a catalog layer of the filtered schools with coordinates (popup with
+  "Pokaż w tabeli", which opens and scrolls to the school row), numbered markers
+  of compared schools and the compared routes.
+- Point B: a school with coordinates has "Ustaw jako punkt B"; it opens the
+  route panel, fills the point B fields, sets the marker and flies the map there
+  (same path as a search result); "Wyznacz trasę" uses the existing routing.
+- Travel time (issue #39): "Oblicz dojazd" sends one `planConnection` request
+  (`route.ts`, same mode/departure) from point A to each visible school with
+  coordinates, one at a time (250 ms gap, at most 20 per click). OTP leg
+  durations (seconds) give transfers, walking and waiting (`itineraryStats`); the
+  burden reads "łatwy" (no transfer, at most 12 min walking, 45 min total),
+  "średni" (at most 1 transfer, 18 min walking, 60 min) or "uciążliwy". The
+  maximum-time filter hides only schools whose computed time is higher. Changing
+  point A, date or mode clears the estimates.
 ## Implementation round
 
 1. The TypeScript client renders locally generated tiles, lets the user choose

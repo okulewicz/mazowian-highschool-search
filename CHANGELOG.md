@@ -21,6 +21,22 @@ All notable changes to this project are documented here, following
   "Minimalna liczba punktów" PDF from its article (one visit, one click, provenance
   sidecar read by `warsaw_thresholds.py`); the writer maps points-table school names
   with the school complex onto plan names and gives classes above 200 points no scale.
+- Frontend desktop redesign for choosing a school (issues #38, #39, #45, #103):
+  three columns (filters, school table, map with comparison tray); schools as
+  table rows with direction chips, threshold range and bar, class count and
+  commute; sorting by threshold or commute; a tray of up to 6 classes with
+  "Porównaj obok siebie" and "Pokaż na mapie i policz dojazd" (routes from point
+  A drawn in tray colours); commute burden (łatwy/średni/uciążliwy) from
+  transfers and walking (OTP leg durations); a map layer of the filtered schools
+  with "Pokaż w tabeli"; an expandable map; school profile from threshold
+  differences ("Progi wyrównane", "Specjalność: ...", "Duży rozrzut") and a badge
+  for classes clearly above the rest; per-class rows replace aggregate plan rows
+  of the same year (plan summarised); approximate locations and OpenStreetMap
+  house numbers are labelled.
+- Classification v2 of profiles (issue #45, proposal awaiting the owner):
+  directions from subject combinations, a subject dictionary that maps the
+  Warsaw abbreviations and Omikron full names to the same codes, a profession ->
+  direction map, readable subject and language names.
 - Powiat piaseczynski (Omikron) next to Warsaw in the local demo: shared writer
   `school-details/source_artifacts.py` for sources outside Warsaw (`school_id`s from the
   common id function, `null` never 0, `unparsed` with a reason, per-record source and date,

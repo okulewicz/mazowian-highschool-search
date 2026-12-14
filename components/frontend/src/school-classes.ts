@@ -1,6 +1,6 @@
 // Pure model of the school classes view: validates the published artifacts
 // (components/school-data-format), joins them by school_id and filters them.
-import { EMPTY_TAG_CONFIG, classTags, matchesSubjects, matchesTags, type TagConfig } from "./profile-tags.ts";
+import { EMPTY_TAG_CONFIG, canonicalSubjects, classTags, languageText, matchesSubjects, matchesTags, subjectName, type TagConfig } from "./profile-tags.ts";
 
 export const SCHEMA_VERSION = 1;
 export const NO_THRESHOLD_TEXT = "Oficjalnych progów nie ma - nie znaleziono źródła oficjalnych progów.";
@@ -19,16 +19,23 @@ export type Threshold = {
 export type ClassView = {
   id: string; label: string; code: string | null; schoolYear: string | null; classType: string | null;
   profile: string | null; profession: string | null; languages: string | null; bilingual: boolean; bilingualLanguage: string | null;
-  subjects: string[] | null; tags: string[];
+  // Raw extended subjects as published, their canonical codes and readable names (null = unknown).
+  subjects: string[] | null; subjectCodes: string[] | null; subjectNames: string[] | null; tags: string[];
   groups: number | null; seats: number | null; threshold: Threshold;
   sourceUrl: string | null; retrievedAt: string | null; source: string | null; sourceKind: string | null;
 };
 export type SchoolView = {
   id: string; name: string; knownSchool: boolean; district: string | null; street: string | null;
-  schoolType: SchoolType | null; lat: number | null; lon: number | null; provisional: boolean;
+  // addressFromOsm: the house number/postcode were filled from OpenStreetMap, not the official source.
+  address: string | null; addressFromOsm: boolean; schoolType: SchoolType | null; lat: number | null; lon: number | null;
+  // geocode_precision of the coordinates ("poi", "source", or an approximate value such as "street").
+  precision: string | null; provisional: boolean; website: string | null;
+  // Aggregate admission-plan rows hidden because per-class rows exist for the same year.
+  plan: { seats: number | null; groups: number | null } | null;
   classes: ClassView[];
 };
-export type Travel = { minutes: number } | { status: "noroute" | "error" | "nocoords" };
+export type TravelStats = { transfers: number | null; walkMinutes: number | null; waitMinutes: number | null };
+export type Travel = ({ minutes: number } & Partial<TravelStats>) | { status: "noroute" | "error" | "nocoords" };
 export type Filters = {
   name: string; district: string; schoolType: "" | SchoolType; profile: string; language: string;
   bilingualOnly: boolean; myPoints: number | null; hideNoThreshold: boolean; maxTravel: number | null;
@@ -40,6 +47,7 @@ export const NO_FILTERS: Filters = {
   myPoints: null, hideNoThreshold: false, maxTravel: null,
   tags: [], subjects: [], matchAll: false, classType: "", profession: "",
 };
+export type SortKey = "name" | "threshold-desc" | "threshold-asc" | "travel";
 
 const str = (value: unknown): string | null =>
   typeof value === "string" && value.trim() ? value.trim() : null;
@@ -97,23 +105,28 @@ function threshold(record: Record<string, unknown>): Threshold {
   };
 }
 
+const shortName = (name: string) => name.replace(/^język /, "j. ").replace("wiedza o społeczeństwie", "WOS");
+
 function classView(record: Record<string, unknown>, type: SchoolType | null, index: number, config: TagConfig): ClassView {
   const subjects = strings(record.extended_subjects);
   const known = Array.isArray(record.extended_subjects) ? subjects : null;
+  const codes = canonicalSubjects(config, known);
+  const names = codes === null ? null : codes.map((code) => shortName(subjectName(config, code)));
   const bilingualLanguage = str(record.bilingual_language);
   const bilingual = str(record.class_type)?.startsWith("dwuj") === true || bilingualLanguage !== null;
   const vocational = type === "technikum" || type === "branzowa";
   const profile = vocational
     ? str(record.profession) ?? str(record.profession_raw)
-    : str(record.profile_name) ?? (subjects.length ? subjects.join(", ") : null);
-  const languages = str(record.language_track_raw) ?? (strings(record.languages).join(", ") || null) ?? bilingualLanguage;
+    : str(record.profile_name) ?? (names?.length ? names.join(", ") : null);
+  const languages = languageText(config, str(record.language_track_raw)) ?? (strings(record.languages).join(", ") || null) ?? bilingualLanguage;
   return {
     id: str(record.class_id) ?? `${record.school_id}#${index}`,
     label: str(record.class_label_raw) ?? str(record.class_code) ?? "oddział bez nazwy",
     code: str(record.class_code), schoolYear: str(record.school_year), classType: str(record.class_type),
     profile, languages, bilingual, bilingualLanguage,
     profession: vocational ? str(record.profession) ?? str(record.profession_raw) : null,
-    subjects: known, tags: classTags(config, known, str(record.class_type)),
+    subjects: known, subjectCodes: codes, subjectNames: names,
+    tags: classTags(config, known, str(record.class_type), vocational ? str(record.profession) ?? str(record.profession_raw) : null),
     groups: positive(record.groups_count), seats: positive(record.seats), threshold: threshold(record),
     sourceUrl: safeUrl(record.source_url), retrievedAt: str(record.retrieved_at),
     source: str(record.source), sourceKind: str(record.source_kind),
@@ -139,14 +152,28 @@ export function buildSchools(
     const type = schoolTypeOf(school?.school_type);
     const newest = rows.map((row) => str(row.school_year) ?? "").sort().at(-1) ?? "";
     const current = rows.filter((row) => (str(row.school_year) ?? "") === newest);
+    // Per-class rows (with a class code, e.g. the Warsaw points table) describe the same classes as
+    // the aggregate admission plan rows of that year; show the detailed ones and summarise the plan.
+    const detailed = current.filter((row) => str(row.class_code) !== null);
+    const aggregate = detailed.length ? current.filter((row) => str(row.class_code) === null) : [];
+    const shown = detailed.length ? detailed : current;
+    const sum = (key: string) => aggregate.some((row) => positive(row[key]) !== null)
+      ? aggregate.reduce((total, row) => total + (positive(row[key]) ?? 0), 0) : null;
     const flags = strings(school?.flags);
     const lat = typeof school?.lat === "number" && Math.abs(school.lat) <= 90 ? school.lat : null;
     const lon = typeof school?.lon === "number" && Math.abs(school.lon) <= 180 ? school.lon : null;
+    const street = str(school?.street);
+    const city = str(school?.city);
+    const address = street ? [street, str(school?.number)].filter((part) => part).join(" ") + (city ? `, ${city}` : "") : null;
     return {
-      id, name: str(school?.name) ?? id, knownSchool: !!school, district: districtOf(school), street: str(school?.street),
+      id, name: str(school?.name) ?? id, knownSchool: !!school, district: districtOf(school), street, address,
+      addressFromOsm: address !== null && school?.address_source === "geocoder",
       schoolType: type, lat: lat !== null && lon !== null ? lat : null, lon: lat !== null && lon !== null ? lon : null,
-      provisional: flags.includes("ambiguous_key") || current.some((row) => row.id_status !== "confirmed"),
-      classes: current.map((row, index) => classView(row, type, index, config)),
+      precision: lat !== null && lon !== null ? str(school?.geocode_precision) : null,
+      provisional: flags.includes("ambiguous_key") || shown.some((row) => row.id_status !== "confirmed"),
+      website: safeUrl(school?.website_url),
+      plan: aggregate.length ? { seats: sum("seats"), groups: sum("groups_count") } : null,
+      classes: shown.map((row, index) => classView(row, type, index, config)),
     };
   }).sort((a, b) => a.name.localeCompare(b.name, "pl"));
 }
@@ -172,9 +199,44 @@ export function thresholdText(value: Threshold): string {
   return `Próg ${kind}${year}: ${parts.length ? parts.join(", ") : "brak liczbowego progu"}${scale}.${note}`;
 }
 
+// Approximate locations (e.g. the middle of the street) are labelled wherever coordinates are used.
+export const APPROXIMATE_PRECISIONS = new Set(["street", "poi_street", "approximate"]);
+export const isApproximate = (school: SchoolView) => school.precision !== null && APPROXIMATE_PRECISIONS.has(school.precision);
+export function locationNote(school: SchoolView): string | null {
+  if (school.precision === "poi_street") return "Przybliżona: budynek zespołu szkół na tej ulicy (OpenStreetMap).";
+  if (isApproximate(school)) return "Przybliżona: środek ulicy - czas dojazdu jest szacunkiem.";
+  return null;
+}
+
+const plural = (count: number, one: string, few: string, many: string) =>
+  count === 1 ? one : count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 12 || count % 100 > 14) ? few : many;
+
+// How demanding the commute is: transfers and walking count, not only the total time.
+export function travelBurden(travel: Travel | undefined): "łatwy" | "średni" | "uciążliwy" | null {
+  if (!travel || !("minutes" in travel) || travel.transfers == null) return null;
+  const walk = travel.walkMinutes ?? 0;
+  if (travel.transfers === 0 && walk <= 12 && travel.minutes <= 45) return "łatwy";
+  if (travel.transfers <= 1 && walk <= 18 && travel.minutes <= 60) return "średni";
+  return "uciążliwy";
+}
+
+export function travelDetails(travel: Travel | undefined): string {
+  if (!travel || !("minutes" in travel)) return "";
+  const parts = [
+    travel.transfers != null ? `${travel.transfers} ${plural(travel.transfers, "przesiadka", "przesiadki", "przesiadek")}` : null,
+    travel.walkMinutes != null ? `${travel.walkMinutes} min pieszo` : null,
+    travel.waitMinutes != null && travel.waitMinutes > 0 ? `${travel.waitMinutes} min czekania` : null,
+  ].filter((part) => part !== null);
+  const burden = travelBurden(travel);
+  return parts.length ? `${parts.join(", ")}${burden ? ` - ${burden}` : ""}` : "";
+}
+
 export function travelText(school: SchoolView, travel?: Travel): string {
   if (!travel) return school.lat === null ? "Dojazd: brak współrzędnych szkoły." : "Dojazd: nie obliczono.";
-  if ("minutes" in travel) return `Dojazd (szacunek OTP): ${travel.minutes} min.`;
+  if ("minutes" in travel) {
+    const details = travelDetails(travel);
+    return `Dojazd (szacunek OTP): ${travel.minutes} min.${details ? ` ${details}.` : ""}${isApproximate(school) ? " Lokalizacja szkoły przybliżona." : ""}`;
+  }
   return travel.status === "nocoords" ? "Dojazd: brak współrzędnych szkoły."
     : travel.status === "noroute" ? "Dojazd: nie znaleziono trasy." : "Dojazd: błąd usługi tras.";
 }
@@ -198,8 +260,8 @@ function matchesClass(item: ClassView, filters: Filters, type: SchoolType | null
   if (filters.bilingualOnly && !item.bilingual) return false;
   if (filters.classType && item.classType !== null && fold(item.classType) !== fold(filters.classType)) return false;
   if (!matchesProfession(item, type, fold(filters.profession))) return false;
-  if (!matchesTags(filters.tags, item.tags, item.subjects !== null, filters.matchAll)) return false;
-  if (!matchesSubjects(filters.subjects, item.subjects, filters.matchAll)) return false;
+  if (!matchesTags(filters.tags, item.tags, item.tags.length > 0, filters.matchAll)) return false;
+  if (!matchesSubjects(filters.subjects, item.subjectCodes, filters.matchAll)) return false;
   if (item.threshold.min === null) return !filters.hideNoThreshold;
   return filters.myPoints === null || item.threshold.min <= filters.myPoints;
 }
@@ -215,5 +277,29 @@ export function filterSchools(schools: SchoolView[], filters: Filters, travel: M
     if (filters.maxTravel !== null && time && "minutes" in time && time.minutes > filters.maxTravel) return [];
     const classes = school.classes.filter((item) => matchesClass(item, filters, school.schoolType));
     return classes.length ? [{ ...school, classes }] : [];
+  });
+}
+
+// Lowest and highest class minimum among the given classes (null when none has a threshold).
+export function thresholdRange(classes: ClassView[]): { lo: number; hi: number } | null {
+  const mins = classes.flatMap((item) => item.threshold.min ?? []);
+  return mins.length ? { lo: Math.min(...mins), hi: Math.max(...mins) } : null;
+}
+
+// Unknown values sort last in every order.
+export function sortSchools(schools: SchoolView[], key: SortKey, travel: Map<string, Travel> = new Map()): SchoolView[] {
+  const value = (school: SchoolView): number | null => {
+    if (key === "travel") {
+      const time = travel.get(school.id);
+      return time && "minutes" in time ? time.minutes : null;
+    }
+    const range = thresholdRange(school.classes);
+    return range === null ? null : key === "threshold-asc" ? range.lo : -range.hi;
+  };
+  if (key === "name") return [...schools];
+  return [...schools].sort((a, b) => {
+    const x = value(a), y = value(b);
+    if (x === null || y === null) return x === null ? (y === null ? 0 : 1) : -1;
+    return x - y;
   });
 }

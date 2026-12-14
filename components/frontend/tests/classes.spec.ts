@@ -18,7 +18,8 @@ test("lists classes, labels thresholds and filters; travel time comes from the r
   const list = page.locator("#schools-list");
   await expect(page.locator("#schools-status")).toContainText("Szkoły: 4 z 4");
   await expect(list).toContainText("Liceum Testowe nr 1");
-  await expect(list).toContainText("Próg zakwalifikowanych 2026: min 150,5, mediana 171,25, max 190");
+  await expect(list).toContainText("150,5 · 171,25 · 190");
+  await expect(list.locator('[title^="Próg zakwalifikowanych 2026: min 150,5, mediana 171,25, max 190"]')).toHaveCount(1);
   await expect(list).toContainText("Oficjalnych progów nie ma - nie znaleziono źródła oficjalnych progów. Znasz je? Zgłoś w issue");
   const report = list.getByRole("link", { name: "Zgłoś w issue" }).first();
   await expect(report).toHaveAttribute("href", "https://github.com/okulewicz/mazowian-highschool-search/issues/121");
@@ -31,11 +32,14 @@ test("lists classes, labels thresholds and filters; travel time comes from the r
   await expect(page.locator("#schools-status")).toContainText("Szkoły: 1 z 4");
   await expect(list).toContainText("Technik programista");
   await page.locator("#f-type").selectOption("");
+  await page.locator("#more-filters summary").click();
   await page.locator("#f-bilingual").check();
-  await expect(list).toContainText("tak (hiszpański)");
+  await expect(list).toContainText("1B - (D)");
+  await expect(list).not.toContainText("1A - (O)");
   await expect(list).not.toContainText("Technik programista");
   await page.locator("#f-bilingual").uncheck();
 
+  await page.locator("#route-panel summary").click();
   await page.locator("#from-lat").fill("52.23");
   await page.locator("#from-lon").fill("21.0");
   await page.locator("#departure").fill("2026-12-14T07:55");
@@ -72,25 +76,26 @@ test("filters by profile tags and subjects, compares classes side by side and se
   const list = page.locator("#schools-list");
   await expect(page.locator("#schools-status")).toContainText("Szkoły: 4 z 4");
 
-  await page.getByLabel("ścisłe", { exact: true }).check();
-  await expect(page.locator("#schools-status")).toContainText("Szkoły: 3 z 4");
-  await expect(list).not.toContainText("1A - (O) - pol, hist");
+  await page.getByLabel("informatyczny", { exact: true }).check();
+  await expect(page.locator("#schools-status")).toContainText("Szkoły: 1 z 4");
   await expect(list).toContainText("Technik programista");
-  await page.getByLabel("ścisłe", { exact: true }).uncheck();
-  await page.locator("#schools-filters summary").click();
+  await page.getByLabel("informatyczny", { exact: true }).uncheck();
+  await page.locator("#more-filters summary").click();
   await page.getByLabel("fizyka (fiz)").check();
   await expect(list).toContainText("1C - (S) - mat, fiz, ang");
   await expect(list).not.toContainText("1A - (O) - mat, geo, ang");
   await page.getByLabel("fizyka (fiz)").uncheck();
   await page.locator("#f-class-type").selectOption("sportowy");
-  await expect(list).toContainText("Kategorie profilu");
+  await expect(list).toContainText("1C - (S)");
   await expect(list).not.toContainText("1B - (D)");
   await page.locator("#f-class-type").selectOption("");
 
   await page.getByLabel("Porównaj: 1A - (O) - mat, geo, ang (ang - niem)", { exact: true }).check();
   await page.getByLabel("Porównaj: Technik programista - mat (ang - niem)", { exact: true }).check();
+  await expect(page.locator("#tray-list")).toContainText("Technik programista");
+  await page.locator("#compare-open").click();
   const table = page.locator("#compare-table");
-  await expect(page.locator("#compare-status")).toContainText("Porównanie: 2 z 4");
+  await expect(page.locator("#compare-status")).toContainText("Porównanie: 2 z 6");
   await expect(table).toContainText("Próg zakwalifikowanych 2026: min 150,5, mediana 171,25, max 190");
   await expect(table).toContainText("Oficjalnych progów nie ma - nie znaleziono źródła oficjalnych progów. Znasz je? Zgłoś w issue");
   await expect(table.getByRole("link", { name: "Zgłoś w issue" })).toHaveAttribute("href", /issues\/121$/);
@@ -98,8 +103,9 @@ test("filters by profile tags and subjects, compares classes side by side and se
   await expect(table).toContainText("Technik programista");
   await expect(page.locator("#compare-warnings")).toContainText("niezweryfikowana");
   await page.getByRole("button", { name: "Usuń z porównania: Technikum Testowe nr 2: Technik programista - mat (ang - niem)" }).click();
-  await expect(page.locator("#compare-status")).toContainText("Porównanie: 1 z 4");
+  await expect(page.locator("#compare-status")).toContainText("Porównanie: 1 z 6");
 
+  await page.locator("#tab-list").click();
   await page.getByRole("button", { name: "Ustaw jako punkt B: Liceum Testowe nr 1" }).click();
   await expect(page.locator("#to-lat")).toHaveValue("52.240000");
   await expect(page.locator("#to-lon")).toHaveValue("20.980000");

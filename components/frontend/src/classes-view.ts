@@ -1,24 +1,39 @@
 import tagConfigFile from "../config/profile-tags.json";
-import { MAX_COMPARED, compareKey, compareTable, toggleCompare } from "./compare";
+import { MAX_COMPARED, compareKey, compareTable, pointsMargin, toggleCompare } from "./compare";
 import { missingThresholdNotice } from "./missing-threshold";
 import { recordSourceText } from "./provenance";
-import { parseTagConfig, subjectCode, type TagConfig } from "./profile-tags";
-import { parseResponse, routeQuery, validPoint, type Mode, type Point } from "./route";
+import { parseTagConfig, type TagConfig } from "./profile-tags";
+import { itineraryStats, parseResponse, routeQuery, validPoint, type Mode, type Point } from "./route";
 import {
-  NO_FILTERS, buildSchools, filterSchools, isMissingThreshold, parseEnvelope, thresholdText, travelMinutes, travelText,
-  type ClassView, type Filters, type SchoolType, type SchoolView, type Travel,
+  NO_FILTERS, buildSchools, filterSchools, isApproximate, isMissingThreshold, locationNote, parseEnvelope, sortSchools, thresholdRange,
+  thresholdText, travelBurden, travelDetails, travelMinutes, travelText,
+  type ClassView, type Filters, type SchoolType, type SchoolView, type SortKey, type Travel,
 } from "./school-classes";
+import { schoolSpecialization, type Specialization } from "./specialization";
 
+type MapApi = {
+  setCatalog: (points: { id: string; name: string; detail: string; latitude: number; longitude: number }[]) => void;
+  onCatalogClick: (handler: (id: string) => void) => void;
+  setCompared: (points: { label: string; title: string; color: string; latitude: number; longitude: number }[]) => void;
+  setRoutes: (lines: { color: string; coordinates: [number, number][] }[]) => void;
+  fit: (points: Point[]) => void;
+};
 type Context = {
   origin: () => Point; departure: () => string; mode: () => Mode;
   // Sets the route destination (point B) of the existing route form.
   setDestination: (point: Point, label: string) => void;
+  map: MapApi;
 };
 
 const TYPE_LABELS: Record<SchoolType, string> = { liceum: "liceum", technikum: "technikum", branzowa: "szkoła branżowa I stopnia" };
-const MAX_RENDERED = 50;
+const MAX_RENDERED = 60;
+const AUTO_OPEN = 5;
 const MAX_TRAVEL_REQUESTS = 20;
 const REQUEST_GAP_MS = 250;
+const SCALE = 200;
+// Some classes add extra tests above 200 points; the bar clamps them to its end.
+const pct = (value: number) => (Math.min(Math.max(value, 0), SCALE) / SCALE) * 100;
+const COLORS = ["#c2410c", "#1d4ed8", "#15803d", "#a21caf", "#b45309", "#0e7490"];
 
 const el = <T extends HTMLElement>(id: string) => {
   const element = document.getElementById(id);
@@ -33,104 +48,239 @@ function text(tag: string, content: string, className?: string): HTMLElement {
   return element;
 }
 
-function classItem(item: ClassView, compare: { checked: boolean; onChange: (checked: boolean) => void }): HTMLElement {
-  const li = document.createElement("li");
-  li.append(text("strong", item.label));
-  const toggle = document.createElement("input");
-  toggle.type = "checkbox";
-  toggle.checked = compare.checked;
-  toggle.addEventListener("change", () => compare.onChange(toggle.checked));
-  const toggleLabel = document.createElement("label");
-  toggleLabel.className = "inline compare-toggle";
-  toggleLabel.append(toggle, `Porównaj: ${item.label}`);
-  li.append(toggleLabel);
-  const dl = document.createElement("dl");
-  const rows: [string, string][] = [
-    ["Typ oddziału", item.classType ?? "brak danych"],
-    ["Profil / zawód", item.profile ?? "brak danych"],
-    ["Kategorie profilu", item.subjects === null && !item.tags.length ? "brak danych" : item.tags.join(", ") || "brak kategorii"],
-    ["Język", item.languages ?? "brak danych"],
-    ["Klasa dwujęzyczna", item.bilingual ? `tak${item.bilingualLanguage ? ` (${item.bilingualLanguage})` : ""}` : "nie"],
-    ["Grupy", item.groups === null ? "brak danych" : String(item.groups).replace(".", ",")],
-    ["Miejsca", item.seats === null ? "brak danych" : String(item.seats)],
-  ];
-  for (const [term, value] of rows) dl.append(text("dt", term), text("dd", value));
-  li.append(dl, isMissingThreshold(item.threshold) ? missingThresholdNotice("p", "warning")
-    : text("p", thresholdText(item.threshold), item.threshold.min === null ? "warning" : "threshold"));
-  const meta = [item.schoolYear ? `nabór ${item.schoolYear}` : null, recordSourceText(item)]
-    .filter((part) => part !== null).join(". ");
-  const note = text("p", meta, "privacy");
-  if (item.sourceUrl) {
-    const link = document.createElement("a");
-    link.href = item.sourceUrl;
-    link.rel = "noopener noreferrer";
-    link.target = "_blank";
-    link.textContent = "źródło";
-    note.append(meta ? " · " : "", link);
+const pl = (value: number) => String(Math.round(value * 100) / 100).replace(".", ",");
+
+function chips(ids: string[], config: TagConfig): HTMLElement {
+  const box = document.createElement("span");
+  box.className = "chips";
+  for (const id of ids) {
+    const chip = text("span", config.labels[id] ?? id, "chip");
+    chip.dataset.direction = id;
+    if (config.hints[id]) chip.title = config.hints[id];
+    box.append(chip);
   }
-  li.append(note);
-  return li;
+  return box;
+}
+
+// Threshold range of a school on the 0-200 scale, one dot per class, plus the user's points.
+function thresholdBar(classes: ClassView[], myPoints: number | null): HTMLElement {
+  const bar = document.createElement("div");
+  bar.className = "bar";
+  bar.setAttribute("aria-hidden", "true");
+  const range = thresholdRange(classes);
+  if (range) {
+    const span = document.createElement("span");
+    span.className = "range";
+    span.style.left = `${pct(range.lo)}%`;
+    span.style.width = `${Math.max(0.8, pct(range.hi) - pct(range.lo))}%`;
+    bar.append(span);
+    for (const item of classes) {
+      if (item.threshold.min === null) continue;
+      const dot = document.createElement("span");
+      dot.className = "dot";
+      dot.style.left = `${pct(item.threshold.min)}%`;
+      bar.append(dot);
+    }
+  }
+  if (myPoints !== null) {
+    const mine = document.createElement("span");
+    mine.className = "mine";
+    mine.style.left = `${pct(myPoints)}%`;
+    bar.append(mine);
+  }
+  return bar;
+}
+
+function travelCell(school: SchoolView, travel?: Travel): HTMLElement {
+  const cell = document.createElement("span");
+  if (travel && "minutes" in travel) {
+    cell.append(text("strong", `${travel.minutes} min`));
+    const burden = travelBurden(travel);
+    if (burden) cell.append(text("span", burden, `burden ${burden === "łatwy" ? "easy" : burden === "średni" ? "medium" : "hard"}`));
+  } else {
+    cell.append(text("span", travelText(school, travel).replace("Dojazd: ", ""), "muted"));
+  }
+  return cell;
 }
 
 type Handlers = {
   isCompared: (school: SchoolView, item: ClassView) => boolean;
   onCompare: (school: SchoolView, item: ClassView, checked: boolean) => void;
   onDestination: (school: SchoolView) => void;
+  onToggle: (school: SchoolView, open: boolean) => void;
 };
 
-function schoolItem(school: SchoolView, handlers: Handlers, travel?: Travel): HTMLElement {
-  const article = document.createElement("li");
-  article.append(text("h3", school.name));
-  const place = [school.schoolType ? TYPE_LABELS[school.schoolType] : "rodzaj szkoły nieznany", school.district, school.street]
-    .filter((part) => part).join(" · ");
-  article.append(text("p", place, "privacy"));
-  if (!school.knownSchool) article.append(text("p", "Szkoły nie ma w schools.json - dane tylko z klas.", "warning"));
-  if (school.provisional) {
-    article.append(text("p", "Identyfikator wstępny lub niejednoznaczny - dane niezweryfikowane.", "warning"));
+function classTable(
+  school: SchoolView, total: SchoolView | undefined, handlers: Handlers, config: TagConfig,
+  myPoints: number | null, specialization: Specialization | null,
+): HTMLElement {
+  const table = document.createElement("table");
+  table.className = "classes";
+  const head = document.createElement("tr");
+  for (const name of ["Porównaj", "Oddział", "Kierunek", "Przedmioty rozszerzone / zawód", "Języki", "Próg (min · mediana · max)", "Miejsca", "Źródło"]) {
+    const th = text("th", name);
+    th.setAttribute("scope", "col");
+    head.append(th);
   }
-  article.append(text("p", travelText(school, travel), "privacy"));
+  table.createTHead().append(head);
+  const body = table.createTBody();
+  for (const item of school.classes) {
+    const tr = document.createElement("tr");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = handlers.isCompared(school, item);
+    box.setAttribute("aria-label", `Porównaj: ${item.label}`);
+    box.addEventListener("change", () => handlers.onCompare(school, item, box.checked));
+    const pick = document.createElement("td");
+    pick.append(box);
+    const label = document.createElement("td");
+    label.append(text("strong", item.code ?? item.label));
+    if (item.code) label.append(text("span", item.label, "muted small"));
+    if (item.classType && item.classType !== "ogolnodostepny") label.append(text("span", item.classType, "badge"));
+    const direction = document.createElement("td");
+    direction.append(item.tags.length ? chips(item.tags, config) : text("span", "brak danych", "muted"));
+    const profile = text("td", item.profile ?? "brak danych", item.profile ? undefined : "muted");
+    const languages = text("td", item.languages ?? "brak danych", item.languages ? "small" : "muted");
+    const threshold = document.createElement("td");
+    if (isMissingThreshold(item.threshold)) {
+      threshold.append(text("span", "brak oficjalnego progu", "muted"));
+    } else {
+      const t = item.threshold;
+      const numbers = [t.min, t.median, t.max].map((value) => (value === null ? "-" : pl(value))).join(" · ");
+      threshold.append(text("span", t.min === null && t.median === null && t.max === null ? "brak liczby" : numbers, t.min === null ? "warning" : "points"));
+      threshold.title = thresholdText(t);
+      if (t.note) threshold.append(text("span", `uwaga: ${t.note}`, "muted small"));
+      if (specialization?.standout.includes(item.id)) threshold.append(text("span", "wyraźnie wyżej niż reszta szkoły", "badge hot"));
+      const margin = pointsMargin(myPoints, item);
+      if (margin && t.min !== null) threshold.append(text("span", margin, myPoints! >= t.min ? "margin ok" : "margin no"));
+    }
+    const seats = text("td", item.seats === null ? "-" : String(item.seats), item.seats === null ? "muted" : undefined);
+    const source = document.createElement("td");
+    source.className = "small";
+    source.append(text("span", recordSourceText(item), "muted"));
+    if (item.sourceUrl) {
+      const link = document.createElement("a");
+      link.href = item.sourceUrl;
+      link.rel = "noopener noreferrer";
+      link.target = "_blank";
+      link.textContent = "źródło";
+      source.append(" ", link);
+    }
+    tr.append(pick, label, direction, profile, languages, threshold, seats, source);
+    body.append(tr);
+  }
+  const wrap = document.createElement("div");
+  wrap.className = "classes-wrap";
+  wrap.append(table);
+  if (total && total.classes.length > school.classes.length) {
+    wrap.append(text("p", `Filtry ukrywają ${total.classes.length - school.classes.length} z ${total.classes.length} klas tej szkoły.`, "muted small"));
+  }
+  return wrap;
+}
+
+function schoolRow(
+  school: SchoolView, total: SchoolView | undefined, handlers: Handlers, config: TagConfig,
+  options: { open: boolean; myPoints: number | null; travel?: Travel; specialization: Specialization | null },
+): HTMLElement {
+  const row = document.createElement("details");
+  row.className = "school-row";
+  row.dataset.id = school.id;
+  row.open = options.open;
+  row.addEventListener("toggle", () => handlers.onToggle(school, row.open));
+  const summary = document.createElement("summary");
+  const name = document.createElement("div");
+  name.className = "col-name";
+  name.append(text("h3", school.name));
+  const place = [school.schoolType ? TYPE_LABELS[school.schoolType] : "rodzaj nieznany", school.district, school.address ?? school.street]
+    .filter((part) => part).join(" · ");
+  name.append(text("span", place, "muted small"));
+  if (school.addressFromOsm) name.lastElementChild!.setAttribute("title", "Numer i kod pocztowy z OpenStreetMap (© współtwórcy OpenStreetMap) - źródło urzędowe podaje tylko ulicę.");
+  if (isApproximate(school)) name.append(text("span", "lokalizacja przybliżona", "badge"));
+  if (isApproximate(school)) name.lastElementChild!.setAttribute("title", locationNote(school)!);
+  if (school.lat === null) name.append(text("span", "brak lokalizacji", "badge warn"));
+  if (school.provisional) name.append(text("span", "Identyfikator wstępny lub niejednoznaczny - dane niezweryfikowane.", "badge warn"));
+  if (!school.knownSchool) name.append(text("span", "Szkoły nie ma w schools.json - dane tylko z klas.", "badge warn"));
+  const profile = document.createElement("div");
+  profile.className = "col-profile";
+  const directions = new Map<string, number>();
+  for (const item of (total ?? school).classes) for (const tag of item.tags) directions.set(tag, (directions.get(tag) ?? 0) + 1);
+  const top = [...directions].sort((a, b) => b[1] - a[1] || config.tags.indexOf(a[0]) - config.tags.indexOf(b[0])).slice(0, 4).map(([id]) => id);
+  if (options.specialization) profile.append(text("span", options.specialization.text, `spec ${options.specialization.kind}`));
+  if (top.length) profile.append(chips(top, config));
+  if (!options.specialization && !top.length) profile.append(text("span", "profil klas nieznany", "muted"));
+  const points = document.createElement("div");
+  points.className = "col-points";
+  const range = thresholdRange((total ?? school).classes);
+  points.append(text("span", range ? (range.lo === range.hi ? `${pl(range.lo)} pkt` : `${pl(range.lo)}-${pl(range.hi)} pkt`) : "brak progów", range ? "points" : "muted"));
+  points.append(thresholdBar((total ?? school).classes, options.myPoints));
+  const count = text("div", `${school.classes.length}${total && total.classes.length !== school.classes.length ? ` z ${total.classes.length}` : ""} ${school.classes.length === 1 ? "klasa" : "klas"}`, "col-count");
+  const travel = document.createElement("div");
+  travel.className = "col-travel";
+  travel.append(travelCell(school, options.travel));
+  summary.append(name, profile, points, count, travel);
+  row.append(summary);
+
+  const body = document.createElement("div");
+  body.className = "row-body";
+  const actions = document.createElement("div");
+  actions.className = "row-actions";
   if (school.lat !== null && school.lon !== null) {
     const destination = document.createElement("button");
     destination.type = "button";
     destination.className = "secondary set-destination";
     destination.textContent = `Ustaw jako punkt B: ${school.name}`;
     destination.addEventListener("click", () => handlers.onDestination(school));
-    article.append(destination);
+    actions.append(destination);
   }
-  const list = document.createElement("ul");
-  list.className = "classes";
-  list.append(...school.classes.map((item) => classItem(item, {
-    checked: handlers.isCompared(school, item), onChange: (checked) => handlers.onCompare(school, item, checked),
-  })));
-  article.append(list);
-  return article;
+  if (school.website) {
+    const site = document.createElement("a");
+    site.href = school.website;
+    site.rel = "noopener noreferrer";
+    site.target = "_blank";
+    site.textContent = "strona szkoły";
+    actions.append(site);
+  }
+  actions.append(text("span", travelText(school, options.travel), "muted small"));
+  body.append(actions);
+  if (school.plan) {
+    body.append(text("p", `Plan naboru: ${school.plan.seats ?? "?"} miejsc w ${school.plan.groups === null ? "?" : pl(school.plan.groups)} oddziałach (łącznie).`, "muted small"));
+  }
+  if (school.classes.every((item) => isMissingThreshold(item.threshold))) body.append(missingThresholdNotice("p", "warning"));
+  body.append(classTable(school, total, handlers, config, options.myPoints, options.specialization));
+  row.append(body);
+  return row;
 }
 
 const checked = (id: string) =>
   Array.from(el<HTMLElement>(id).querySelectorAll<HTMLInputElement>("input:checked"), (box) => box.value);
 
-function checkboxes(id: string, options: { value: string; label: string }[]) {
-  el<HTMLElement>(id).append(...options.map(({ value, label }) => {
+function checkboxes(id: string, options: { value: string; label: string; title?: string }[]) {
+  el<HTMLElement>(id).append(...options.map(({ value, label, title }) => {
     const box = document.createElement("input");
     box.type = "checkbox";
     box.value = value;
     const wrapper = document.createElement("label");
     wrapper.className = "inline";
+    if (title) wrapper.title = title;
     wrapper.append(box, label);
     return wrapper;
   }));
 }
 
-function compareView(entries: Parameters<typeof compareTable>[0], onRemove: (index: number) => void) {
-  const table = compareTable(entries);
+function compareView(
+  entries: Parameters<typeof compareTable>[0], options: Parameters<typeof compareTable>[1], onRemove: (index: number) => void,
+) {
+  const table = compareTable(entries, options);
   const head = document.createElement("tr");
   head.append(text("th", "Cecha"));
   for (const [index, header] of table.headers.entries()) {
-    const cell = text("th", header);
+    const cell = document.createElement("th");
     cell.setAttribute("scope", "col");
+    cell.append(text("span", String(index + 1), "num"), " ", header);
+    cell.style.borderTop = `4px solid ${COLORS[index % COLORS.length]}`;
     const remove = document.createElement("button");
     remove.type = "button";
-    remove.className = "secondary";
+    remove.className = "secondary small-button";
     remove.textContent = "Usuń z porównania";
     remove.setAttribute("aria-label", `Usuń z porównania: ${header}`);
     remove.addEventListener("click", () => onRemove(index));
@@ -180,62 +330,136 @@ async function loadFile(path: string, name: string) {
 }
 
 export async function setupClassesView(context: Context) {
-  const tagConfig: TagConfig = parseTagConfig(tagConfigFile);
+  const config: TagConfig = parseTagConfig(tagConfigFile);
   const compared: string[] = [];
   const status = el<HTMLElement>("schools-status");
-  const list = el<HTMLUListElement>("schools-list");
+  const list = el<HTMLElement>("schools-list");
   const travelStatus = el<HTMLElement>("travel-status");
+  const trayStatus = el<HTMLElement>("tray-status");
+  const comparePanel = el<HTMLElement>("compare");
   let schools: SchoolView[] = [];
+  const byId = new Map<string, SchoolView>();
+  const specializations = new Map<string, Specialization | null>();
   const travel = new Map<string, Travel>();
+  const routes = new Map<string, [number, number][]>();
+  const open = new Set<string>();
+  let view: "list" | "compare" = "list";
   let travelRun: AbortController | undefined;
 
-  const comparePanel = el<HTMLElement>("compare");
+  const entries = () => compared.flatMap((key) => {
+    const [schoolId, classId] = JSON.parse(key) as [string, string];
+    const school = byId.get(schoolId);
+    const item = school?.classes.find((candidate) => candidate.id === classId);
+    return school && item ? [{ school, item, travel: travel.get(school.id) }] : [];
+  });
+
   const handlers: Handlers = {
     isCompared: (school, item) => compared.includes(compareKey(school.id, item.id)),
     onCompare: (school, item, on) => {
       const key = compareKey(school.id, item.id);
-      if (on !== compared.includes(key)) {
-        const next = toggleCompare(compared, key);
-        compared.splice(0, compared.length, ...next);
-      }
+      if (on !== compared.includes(key)) compared.splice(0, compared.length, ...toggleCompare(compared, key));
+      trayStatus.textContent = on && !compared.includes(key)
+        ? `Można porównać najwyżej ${MAX_COMPARED} oddziałów naraz. Usuń któryś z porównania.` : "";
+      el<HTMLElement>("compare-status").textContent = trayStatus.textContent;
       render();
-      if (on && !compared.includes(key)) {
-        comparePanel.hidden = false;
-        el<HTMLElement>("compare-status").textContent = `Można porównać najwyżej ${MAX_COMPARED} oddziały naraz. Usuń któryś z porównania.`;
-      }
     },
     onDestination: (school) => {
       context.setDestination({ latitude: school.lat!, longitude: school.lon! }, school.name);
-      travelStatus.textContent = `Punkt B ustawiony na: ${school.name}. Wyznacz trasę w formularzu powyżej.`;
+      travelStatus.textContent = `Punkt B ustawiony na: ${school.name}. Wyznacz trasę w panelu „Trasa do dowolnego punktu”.`;
+      el<HTMLDetailsElement>("route-panel").open = true;
     },
+    onToggle: (school, isOpen) => { if (isOpen) open.add(school.id); else open.delete(school.id); },
   };
 
-  function renderCompare() {
-    const entries = compared.flatMap((key) => {
-      const [schoolId, classId] = JSON.parse(key) as [string, string];
-      const school = schools.find((candidate) => candidate.id === schoolId);
-      const item = school?.classes.find((candidate) => candidate.id === classId);
-      return school && item ? [{ school, item, travel: travel.get(school.id) }] : [];
-    });
-    comparePanel.hidden = entries.length === 0;
-    if (!entries.length) return;
-    const view = compareView(entries, (index) => {
+  function setView(next: "list" | "compare") {
+    view = next;
+    el<HTMLElement>("tab-list").setAttribute("aria-selected", String(view === "list"));
+    el<HTMLElement>("tab-compare").setAttribute("aria-selected", String(view === "compare"));
+    render();
+  }
+
+  // Distinct compared schools in tray order: map markers and route colours follow this numbering.
+  const comparedSchools = () => [...new Map(entries().map(({ school }) => [school.id, school])).values()];
+  const colorOf = (index: number) => COLORS[index % COLORS.length];
+
+  function renderTray() {
+    const current = entries();
+    el<HTMLElement>("tray-count").textContent = `(${current.length}/${MAX_COMPARED})`;
+    el<HTMLElement>("tab-compare").textContent = `Porównanie (${current.length})`;
+    el<HTMLElement>("tray-empty").hidden = current.length > 0;
+    const order = comparedSchools().map((school) => school.id);
+    el<HTMLElement>("tray-list").replaceChildren(...current.map(({ school, item }, index) => {
+      const li = document.createElement("li");
+      const number = order.indexOf(school.id);
+      const badge = text("span", String(number + 1), "num");
+      badge.style.background = colorOf(number);
+      li.append(badge, text("span", `${school.name} - ${item.code ?? item.label}`, "tray-name"));
+      if (item.tags.length) li.append(chips(item.tags.slice(0, 2), config));
+      const time = travel.get(school.id);
+      if (time && "minutes" in time) li.append(text("span", `${time.minutes} min${travelBurden(time) ? `, ${travelBurden(time)}` : ""}`, "small"));
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "secondary small-button";
+      remove.textContent = "×";
+      remove.setAttribute("aria-label", `Usuń: ${school.name} - ${item.label}`);
+      remove.addEventListener("click", () => { compared.splice(index, 1); render(); });
+      li.append(remove);
+      return li;
+    }));
+    for (const id of ["compare-open", "compare-travel", "tray-clear"]) el<HTMLButtonElement>(id).disabled = current.length === 0;
+    context.map.setCompared(comparedSchools().flatMap((school, index) => school.lat !== null && school.lon !== null
+      ? [{ label: String(index + 1), title: school.name, color: colorOf(index), latitude: school.lat, longitude: school.lon }] : []));
+    context.map.setRoutes(comparedSchools().flatMap((school, index) => routes.has(school.id)
+      ? [{ color: colorOf(index), coordinates: routes.get(school.id)! }] : []));
+  }
+
+  function renderCompare(myPoints: number | null) {
+    const current = entries();
+    comparePanel.hidden = view !== "compare";
+    if (!current.length) {
+      el<HTMLElement>("compare-status").textContent = "Nic nie wybrano. Zaznacz „Porównaj” przy klasach na liście.";
+      el<HTMLElement>("compare-warnings").replaceChildren();
+      el<HTMLTableSectionElement>("compare-head").replaceChildren();
+      el<HTMLTableSectionElement>("compare-body").replaceChildren();
+      return;
+    }
+    const profiles = new Map([...specializations].flatMap(([id, spec]) => (spec ? [[id, spec.text] as [string, string]] : [])));
+    const tableView = compareView(current, { labels: config.labels, profiles, myPoints }, (index) => {
       compared.splice(index, 1);
       render();
     });
-    el<HTMLElement>("compare-status").textContent =
-      `Porównanie: ${entries.length} z ${MAX_COMPARED} oddziałów. Progi z poprzedniego naboru to kontekst, nie prognoza przyjęcia.`;
-    el<HTMLElement>("compare-warnings").replaceChildren(...view.warnings.map((warning) => text("li", warning, "warning")));
-    el<HTMLTableSectionElement>("compare-head").replaceChildren(view.head);
-    el<HTMLTableSectionElement>("compare-body").replaceChildren(...view.body);
+    if (!trayStatus.textContent) {
+      el<HTMLElement>("compare-status").textContent =
+        `Porównanie: ${current.length} z ${MAX_COMPARED} oddziałów. Progi z poprzedniego naboru to kontekst, nie prognoza przyjęcia.`;
+    }
+    el<HTMLElement>("compare-warnings").replaceChildren(...tableView.warnings.map((warning) => text("li", warning, "warning")));
+    el<HTMLTableSectionElement>("compare-head").replaceChildren(tableView.head);
+    el<HTMLTableSectionElement>("compare-body").replaceChildren(...tableView.body);
   }
 
   function render() {
-    const shown = filterSchools(schools, readFilters(), travel);
+    const filters = readFilters();
+    const shown = sortSchools(filterSchools(schools, filters, travel), el<HTMLSelectElement>("f-sort").value as SortKey, travel);
     status.textContent = `Szkoły: ${shown.length} z ${schools.length}` +
       (shown.length > MAX_RENDERED ? ` (pokazano pierwsze ${MAX_RENDERED}, zawęź filtry).` : ".");
-    list.replaceChildren(...shown.slice(0, MAX_RENDERED).map((school) => schoolItem(school, handlers, travel.get(school.id))));
-    renderCompare();
+    list.hidden = view !== "list";
+    const head = document.createElement("div");
+    head.className = "list-head";
+    head.setAttribute("aria-hidden", "true");
+    const year = schools.flatMap((school) => school.classes.flatMap((item) => item.threshold.year ?? [])).sort().at(-1);
+    for (const name of ["Szkoła", "Profil szkoły", `Progi klas${year ? ` ${year}` : ""} (min. zakwalifikowanych)`, "Klasy", "Dojazd z A"]) head.append(text("span", name));
+    const autoOpen = shown.length <= AUTO_OPEN;
+    list.replaceChildren(head, ...shown.slice(0, MAX_RENDERED).map((school) => schoolRow(school, byId.get(school.id), handlers, config, {
+      open: autoOpen || open.has(school.id), myPoints: filters.myPoints, travel: travel.get(school.id),
+      specialization: specializations.get(school.id) ?? null,
+    })));
+    context.map.setCatalog(shown.flatMap((school) => school.lat !== null && school.lon !== null ? [{
+      id: school.id, name: school.name, latitude: school.lat, longitude: school.lon,
+      detail: [specializations.get(school.id)?.text, (() => { const r = thresholdRange(school.classes); return r ? `progi ${pl(r.lo)}-${pl(r.hi)} pkt` : null; })(),
+        isApproximate(school) ? "lokalizacja przybliżona" : null].filter((part) => part).join(" · "),
+    }] : []));
+    renderTray();
+    renderCompare(filters.myPoints);
   }
 
   try {
@@ -244,15 +468,16 @@ export async function setupClassesView(context: Context) {
       if (error instanceof Error && error.message === "missing") return null;
       throw error;
     });
-    schools = buildSchools(known?.records ?? [], classes.records, tagConfig);
-    const subjectCodes = new Map<string, string>();
-    for (const school of schools) for (const item of school.classes) for (const subject of item.subjects ?? []) {
-      subjectCodes.set(subjectCode(subject), subject);
+    schools = buildSchools(known?.records ?? [], classes.records, config);
+    for (const school of schools) {
+      byId.set(school.id, school);
+      specializations.set(school.id, schoolSpecialization(school.classes, config));
     }
-    checkboxes("f-tags", tagConfig.tags.map((tag) => ({ value: tag, label: tag })));
-    checkboxes("f-subjects", [...subjectCodes].sort(([, a], [, b]) => a.localeCompare(b, "pl")).map(([code, subject]) => ({
-      value: code, label: tagConfig.subjects[code] ? `${tagConfig.subjects[code].name} (${subject})` : subject,
-    })));
+    const present = new Set(schools.flatMap((school) => school.classes.flatMap((item) => item.tags)));
+    checkboxes("f-tags", config.tags.filter((id) => present.has(id)).map((id) => ({ value: id, label: config.labels[id] ?? id, title: config.hints[id] })));
+    const codes = new Set(schools.flatMap((school) => school.classes.flatMap((item) => item.subjectCodes ?? [])));
+    checkboxes("f-subjects", [...codes].sort((a, b) => (config.subjects[a]?.name ?? a).localeCompare(config.subjects[b]?.name ?? b, "pl"))
+      .map((code) => ({ value: code, label: config.subjects[code] ? `${config.subjects[code].name} (${code})` : code })));
     const districts = [...new Set(schools.flatMap((school) => school.district ?? []))].sort((a, b) => a.localeCompare(b, "pl"));
     el<HTMLSelectElement>("f-district").append(...districts.map((district) => {
       const option = document.createElement("option");
@@ -273,45 +498,88 @@ export async function setupClassesView(context: Context) {
 
   el<HTMLFormElement>("schools-filters").addEventListener("submit", (event) => event.preventDefault());
   el<HTMLFormElement>("schools-filters").addEventListener("input", render);
+  el<HTMLSelectElement>("f-sort").addEventListener("change", render);
+  el<HTMLButtonElement>("tab-list").addEventListener("click", () => setView("list"));
+  el<HTMLButtonElement>("tab-compare").addEventListener("click", () => setView("compare"));
+  el<HTMLButtonElement>("compare-open").addEventListener("click", () => setView("compare"));
+  el<HTMLButtonElement>("tray-clear").addEventListener("click", () => { compared.splice(0); trayStatus.textContent = ""; render(); });
+  context.map.onCatalogClick((id) => {
+    const school = byId.get(id);
+    if (!school) return;
+    open.add(id);
+    if (!list.querySelector(`[data-id="${CSS.escape(id)}"]`)) el<HTMLInputElement>("f-name").value = school.name;
+    setView("list");
+    const row = list.querySelector<HTMLDetailsElement>(`[data-id="${CSS.escape(id)}"]`);
+    if (row) { row.open = true; row.scrollIntoView({ behavior: "smooth", block: "start" }); row.querySelector("summary")?.focus(); }
+  });
 
-  async function computeTravel() {
+  // One routing request; keeps the geometry so compared schools can be drawn on the map.
+  async function routeTo(school: SchoolView, origin: Point, date: Date, signal: AbortSignal): Promise<Travel> {
+    try {
+      const query = routeQuery(origin, { latitude: school.lat!, longitude: school.lon! }, date.toISOString(), context.mode());
+      const response = await fetch("/otp/gtfs/v1", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query }), signal,
+      });
+      if (!response.ok) throw new Error("unavailable");
+      const itinerary = parseResponse(await response.json(), context.mode(), date.toISOString());
+      const minutes = itinerary ? travelMinutes(itinerary.start, itinerary.end) : null;
+      if (!itinerary || minutes === null) return { status: "noroute" };
+      routes.set(school.id, itinerary.legs.flatMap((leg) => leg.geometry));
+      return { minutes, ...itineraryStats(itinerary) };
+    } catch (error) {
+      if (signal.aborted) throw error;
+      return { status: "error" };
+    }
+  }
+
+  async function computeFor(targets: SchoolView[], line: HTMLElement, done: (count: number) => string) {
     travelRun?.abort();
     const controller = new AbortController();
     travelRun = controller;
     const origin = context.origin();
     const date = new Date(context.departure());
     if (!validPoint(origin) || Number.isNaN(date.getTime())) {
-      travelStatus.textContent = "Ustaw punkt A i datę wyjazdu, aby obliczyć dojazd.";
-      return;
+      line.textContent = "Ustaw punkt A (u góry: „Skąd dojeżdżasz?” albo kliknij na mapie) i datę wyjazdu, aby obliczyć dojazd.";
+      return false;
     }
-    const targets = filterSchools(schools, { ...readFilters(), maxTravel: null }, travel)
-      .filter((school) => school.lat !== null && school.lon !== null && !travel.has(school.id))
-      .slice(0, MAX_TRAVEL_REQUESTS);
     for (const [index, school] of targets.entries()) {
-      if (controller.signal.aborted) return;
-      travelStatus.textContent = `Obliczam dojazd: ${index + 1} z ${targets.length}…`;
+      if (controller.signal.aborted) return false;
+      line.textContent = `Obliczam dojazd: ${index + 1} z ${targets.length}…`;
       try {
-        const query = routeQuery(origin, { latitude: school.lat!, longitude: school.lon! }, date.toISOString(), context.mode());
-        const response = await fetch("/otp/gtfs/v1", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ query }), signal: controller.signal,
-        });
-        if (!response.ok) throw new Error("unavailable");
-        const itinerary = parseResponse(await response.json(), context.mode(), date.toISOString());
-        const minutes = itinerary ? travelMinutes(itinerary.start, itinerary.end) : null;
-        travel.set(school.id, minutes === null ? { status: "noroute" } : { minutes });
+        travel.set(school.id, await routeTo(school, origin, date, controller.signal));
       } catch {
-        if (controller.signal.aborted) return;
-        travel.set(school.id, { status: "error" });
+        return false;
       }
       render();
       await new Promise((resolve) => setTimeout(resolve, REQUEST_GAP_MS));
     }
-    travelStatus.textContent = targets.length
-      ? `Obliczono dojazd dla ${targets.length} szkół (maksymalnie ${MAX_TRAVEL_REQUESTS} naraz). Filtr czasu nie wyklucza szkół bez obliczonego dojazdu.`
-      : "Brak szkół ze współrzędnymi do obliczenia (albo wszystkie już obliczone).";
+    line.textContent = done(targets.length);
+    return true;
   }
-  el<HTMLButtonElement>("compute-travel").addEventListener("click", () => void computeTravel());
+
+  el<HTMLButtonElement>("compute-travel").addEventListener("click", () => {
+    const targets = filterSchools(schools, { ...readFilters(), maxTravel: null }, travel)
+      .filter((school) => school.lat !== null && school.lon !== null && !travel.has(school.id))
+      .slice(0, MAX_TRAVEL_REQUESTS);
+    void computeFor(targets, travelStatus, (count) => count
+      ? `Obliczono dojazd dla ${count} szkół (maksymalnie ${MAX_TRAVEL_REQUESTS} naraz). Filtr czasu nie wyklucza szkół bez obliczonego dojazdu.`
+      : "Brak szkół ze współrzędnymi do obliczenia (albo wszystkie już obliczone).");
+  });
+
+  el<HTMLButtonElement>("compare-travel").addEventListener("click", async () => {
+    const all = comparedSchools();
+    const targets = all.filter((school) => school.lat !== null && school.lon !== null);
+    const missing = all.length - targets.length;
+    const finished = await computeFor(targets.filter((school) => !travel.has(school.id) || !routes.has(school.id)), trayStatus, () => {
+      const times = targets.flatMap((school) => { const t = travel.get(school.id); return t && "minutes" in t ? [`${school.name}: ${t.minutes} min${travelDetails(t) ? ` (${travelDetails(t)})` : ""}`] : []; });
+      return `Dojazd z punktu A: ${times.join("; ") || "brak tras"}.${missing ? ` ${missing} szkół bez lokalizacji pominięto.` : ""}`;
+    });
+    if (finished) {
+      render();
+      context.map.fit([context.origin(), ...targets.map((school) => ({ latitude: school.lat!, longitude: school.lon! }))]);
+    }
+  });
+
   // A new origin, date or mode makes earlier estimates stale (main.ts announces changes, also programmatic ones).
   const travelKey = () => `${JSON.stringify(context.origin())}|${context.departure()}|${context.mode()}`;
   let lastKey = travelKey();
@@ -320,6 +588,7 @@ export async function setupClassesView(context: Context) {
     lastKey = travelKey();
     travelRun?.abort();
     travel.clear();
+    routes.clear();
     travelStatus.textContent = "";
     render();
   };
