@@ -6,7 +6,9 @@
 #
 # The data comes from one of two one-off jobs (run them before or after `up`; they swap school-data/current atomically):
 #   school-data-demo  synthetic fixtures (no real data), the UI says "Dane demonstracyjne (syntetyczne)"
-#   school-data-real  parser output from SCHOOL_DATA_INPUT_DIR (plan.json, points.json), local use only
+#   school-data-real  parser output from SCHOOL_DATA_INPUT_DIR (plan.json, points.json for Warsaw and/or offers/*.json
+#                     of other sources, e.g. Omikron powiat piaseczynski), local use only
+#   school-data-real-geocoded  the same plus Warsaw coordinates from the main stack's local Photon (needs it running)
 name: mazowian-demo
 
 services:
@@ -54,6 +56,21 @@ services:
     command: ["--input", "/input", "--data-root", "/data", "--local-use-only"]
     profiles: ["jobs"]
 
+  # Same as school-data-real plus coordinates for Warsaw schools from the local Photon of the main stack
+  # (docker-compose.yml, network "mazowian-highschool-local"); school data never leaves the machine.
+  school-data-real-geocoded:
+    build:
+      context: .
+      dockerfile: components/school-details/Dockerfile
+    volumes:
+      - demo-data:/data
+      - ${SCHOOL_DATA_INPUT_DIR:-./.data/school-input}:/input:ro
+    command: ["--input", "/input", "--data-root", "/data", "--local-use-only", "--photon", "http://geocoder:2322"]
+    networks:
+      - default
+      - geocoder
+    profiles: ["jobs"]
+
 configs:
   otp-stub:
     content: |
@@ -65,3 +82,8 @@ configs:
 volumes:
   demo-data:
     name: mazowian-demo-data
+
+networks:
+  geocoder:
+    name: ${GEOCODER_NETWORK:-mazowian-highschool-local}
+    external: true

@@ -60,24 +60,26 @@ def points_note(record):
     return "; ".join(notes) or None
 
 
-def new_school(district, name, source, cycle, retrieved_at):
+def new_school(district, name, source, cycle, retrieved_at, city=CITY, powiat=None):
     return {
         "school_id": None, "rspo_id": None, "name": name, "aliases": [], "school_type": None,
         "public_status": None, "operator": None, "street": None, "number": None, "postcode": None,
-        "city": CITY, "district": district, "gmina": None, "powiat": None,
+        "city": city, "district": district if city == CITY else None, "gmina": None, "powiat": powiat,
         "lat": None, "lon": None, "geocode_status": "unknown", "website_url": None, "flags": [],
         "source": source, "retrieved_at": retrieved_at, "source_year": cycle,
     }
 
 
 class Builder:
-    def __init__(self, previous_schools, previous_classes):
+    def __init__(self, previous_schools, previous_classes, city=CITY, powiat=None):
         self.schools = {s["school_id"]: copy.deepcopy(s) for s in previous_schools}
         self.previous_classes = list(previous_classes)
-        self.registry = IdRegistry(self.schools.values())
+        # Outside Warsaw the id's district slot is the city (the record's district stays empty).
+        self.registry = IdRegistry({**s, "district": s.get("district") or s.get("city")} for s in self.schools.values())
         self.created_flags = {}
         self.sequence = {}
         self.resolved = {}
+        self.city, self.powiat = city, powiat
 
     def resolve(self, row, name):
         """Rows with the same identity fields resolve once per run (no self-made ambiguity)."""
@@ -92,7 +94,7 @@ class Builder:
         resolution = self.resolve(row, name)
         record = self.schools.get(resolution.school_id)
         if record is None:
-            record = new_school(row["district"], name, source, cycle, retrieved_at)
+            record = new_school(row["district"], name, source, cycle, retrieved_at, self.city, self.powiat)
             record["school_id"] = resolution.school_id
             self.schools[resolution.school_id] = record
         for key in ("street", "school_type"):

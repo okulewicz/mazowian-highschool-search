@@ -298,7 +298,8 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   `OUTPUT.html.meta.json`. Any non-2xx status (for example 403) stops the run:
   no retry, no bypass. Disabled without `--terms-confirmed` (terms unconfirmed).
   `fetch_omikron_files.py --terms-confirmed powiat-piaseczynski OUT/oferta.html`.
-- Parser: `omikron_offer.py AREA INPUT.html OUTPUT.json`. Finds exactly one table
+- Parser (HTML tables, other Omikron areas; not verified on a real page):
+  `omikron_offer.py AREA INPUT.html OUTPUT.json`. Finds exactly one table
   whose header is `szkoła`, `oddział`, optional `zawód / profil`, `liczba miejsc`
   (aliases in `COLUMNS`); any other header raises. Records: `school_name`,
   `class_label_raw`, `profession_or_profile_raw`, `seats`, `school_year` (cycle
@@ -322,9 +323,39 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   no thresholds exist for this area (history unknown). The area lies in the WTP
   (incl. local lines) catchment, but which of its schools are served only by
   WTP/L cannot be checked offline: the repo has no per-school transport data.
-- Not verified: the real page layout (the header aliases are an assumption; the
-  site was not fetched because terms are unconfirmed). Historical XLS points
-  returned 403 and are out of scope.
+- Real layout of `powiat-piaseczynski` (fetched locally 14 Dec 2026, data not in the
+  repository): the offer page is a Nuxt SPA with no table. After a click on
+  "Wyszukaj" it posts `/omikron-public/api/offer/searchSubmit` (the schools with
+  official `latitude`/`longitude`) and a click on a school card posts
+  `/omikron-public/api/offer/schoolDetails` (its recruitment groups, `admissionPointList`).
+  A direct request to those endpoints without the page's own proof-of-work token
+  answers 403, which is not bypassed: the connector's `--offer-api` mode drives the
+  page like a person (one session, one click per school, 3 s pauses, no parallelism,
+  stops on any status >= 400, only the area host):
+  `fetch_omikron_files.py --terms-confirmed --offer-api powiat-piaseczynski OUT_DIR`
+  writes `search.json`, `school-<id>.json` and `offer.meta.json` (`source_url`, `retrieved_at`).
+  Parser: `omikron_offer.py api AREA OUT_DIR 2026/2027 offer.json`. The data has no
+  school year, so it is an operator choice (recorded in `admission_cycle_note`).
+  A group becomes a class: `name` = label, "Identyfikator grupy rekrutacyjnej" = class
+  code, type from `admissionPointType`, "Liczba oddziałów" = `groups_count` (`0,5` is
+  half a class), languages and extended subjects (more than 3 stay raw in
+  `extended_subjects_raw`, the class is `partial`). The source has no seats and no
+  thresholds (`treshold: 0` means none: `null` plus a note, never 0).
+- Shared writer for sources outside Warsaw: `source_artifacts.py` turns an offer
+  document (`metadata` + `records` of `{school, class}` + `unparsed`) into
+  `schools.json`/`classes.json` with the same `Builder` and id registry as Warsaw
+  (`school_id` slot for the district is the city outside Warsaw, so ids are
+  `piaseczno-<name>`); `merge_offer` adds a source to existing documents, replaces
+  only that source's classes of the same school year and keeps the others. Coordinates
+  given by the source are `geocode_status: matched`, `geocode_precision: source`.
+  Per record: `source`, `source_kind` (only `official_public`), `source_url`,
+  `retrieved_at`, `source_title`, `source_publisher`. `publish_school_data.py --input DIR`
+  reads `plan.json`/`points.json` (Warsaw) and every `DIR/offers/*.json` into one data set.
+  Compose service `school-data-real-geocoded` joins the main stack's network to reach
+  its local Photon (`--photon http://geocoder:2322`); nothing is sent outside the machine.
+- Not verified: the HTML-table layout for other areas (header aliases are an
+  assumption). Historical XLS points returned 403 and are out of scope. The reuse
+  terms of the Omikron data are unconfirmed, so the data stays local-only.
 
 ## Source adapter: Nabor PCSS (issues #54, #55)
 

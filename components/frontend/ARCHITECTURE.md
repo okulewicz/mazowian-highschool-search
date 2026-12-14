@@ -97,8 +97,10 @@ No project backend, accounts, or server-side project storage.
 
 ## School classes view (issue #38, first slice)
 
-- Scope: the school details/classes list for Warsaw data in the side panel
-  ("Szkoły i klasy (Warszawa)"); `src/school-classes.ts` is the pure model
+- Scope: the school details/classes list for the published data (Warsaw and
+  other sources such as Omikron, powiat piaseczynski) in the side panel
+  ("Szkoły i klasy"); the "Dzielnica" filter lists districts of Warsaw schools
+  and the city of schools elsewhere; `src/school-classes.ts` is the pure model
   (validation, join, filters, threshold text), `src/classes-view.ts` the DOM.
   Also: side-by-side comparison, selecting a school as point B and the profile
   filters (see below). Not yet: EWD, a map layer of catalog schools, saving a

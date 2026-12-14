@@ -121,6 +121,10 @@ function classView(record: Record<string, unknown>, type: SchoolType | null, ind
 }
 
 // One school per school_id; only its newest school year is listed.
+// A Warsaw school has a district; outside Warsaw the city stands in for it (filter and place line).
+const districtOf = (school: Record<string, unknown> | undefined): string | null =>
+  str(school?.district) ?? (str(school?.city) !== "Warszawa" ? str(school?.city) : null);
+
 export function buildSchools(
   schools: Record<string, unknown>[], classes: Record<string, unknown>[], config: TagConfig = EMPTY_TAG_CONFIG,
 ): SchoolView[] {
@@ -139,7 +143,7 @@ export function buildSchools(
     const lat = typeof school?.lat === "number" && Math.abs(school.lat) <= 90 ? school.lat : null;
     const lon = typeof school?.lon === "number" && Math.abs(school.lon) <= 180 ? school.lon : null;
     return {
-      id, name: str(school?.name) ?? id, knownSchool: !!school, district: str(school?.district), street: str(school?.street),
+      id, name: str(school?.name) ?? id, knownSchool: !!school, district: districtOf(school), street: str(school?.street),
       schoolType: type, lat: lat !== null && lon !== null ? lat : null, lon: lat !== null && lon !== null ? lon : null,
       provisional: flags.includes("ambiguous_key") || current.some((row) => row.id_status !== "confirmed"),
       classes: current.map((row, index) => classView(row, type, index, config)),

@@ -56,6 +56,16 @@ test("joins classes to schools, keeps only the newest school year and flags unve
   assert.equal(orphan.name, "unknown-school-9");
 });
 
+test("outside Warsaw the city stands in for the district", () => {
+  const classes = [{ class_id: "p-1", school_id: "piaseczno-lo", school_year: "2026/2027", id_status: "confirmed", class_label_raw: "a" }];
+  const [piaseczno] = buildSchools([{ school_id: "piaseczno-lo", name: "LO", city: "Piaseczno", district: null }], classes);
+  const [warszawa] = buildSchools([{ school_id: "wola-lo", name: "LO", city: "Warszawa", district: "Wola" }], [{ ...classes[0], school_id: "wola-lo" }]);
+  const [bare] = buildSchools([{ school_id: "x", name: "LO", city: "Warszawa", district: null }], [{ ...classes[0], school_id: "x" }]);
+  assert.equal(piaseczno.district, "Piaseczno");
+  assert.equal(warszawa.district, "Wola");
+  assert.equal(bare.district, null);
+});
+
 test("shows profile, language and bilingual information", () => {
   const wola = schools().find((school) => school.id === "wola-liceum-testowe-1")!;
   const [general, bilingual] = wola.classes;

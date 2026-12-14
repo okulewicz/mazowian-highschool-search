@@ -264,8 +264,11 @@ docker compose -f docker-compose.demo.yml down                                  
 ```
 
 For real Warsaw data (local use only, never committed; the terms of reuse are not
-confirmed), put the parser output (`plan.json`, `points.json`) in a directory and run
+confirmed), put the parser output (`plan.json`, `points.json`, and `offers/*.json` of
+other sources such as Omikron powiat piaseczynski) in a directory and run
 `SCHOOL_DATA_INPUT_DIR=<dir>` with `school-data-real` in place of `school-data-demo`.
+`school-data-real-geocoded` additionally adds coordinates from the main stack's local
+Photon (it must be running; the job joins its network `mazowian-highschool-local`).
 The page labels the data as synthetic or local-only, lists sources in "Źródła danych"
 and shows the source and retrieval date per class.
 
