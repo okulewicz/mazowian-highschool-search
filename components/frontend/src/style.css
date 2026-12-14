@@ -10,15 +10,15 @@ body { margin: 0; }
 .site-footer { padding: .5rem 1rem; text-align: center; background: white; }
 #data-sources dl { display: grid; grid-template-columns: max-content 1fr; gap: .15rem .75rem; }
 #data-sources dd { margin: 0; overflow-wrap: anywhere; }
-main { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; min-height: 100vh; }
-.panel { padding: 1.25rem; overflow: auto; background: white; }
+main { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; height: 100vh; }
+.panel { padding: 1.25rem; overflow: auto; background: white; min-height: 0; }
 h1 { margin-top: 0; }
 fieldset { margin: .75rem 0; border: 1px solid #cbd5db; }
 label { display: block; margin: .5rem 0; }
 input, select, button { display: block; width: 100%; padding: .5rem; font: inherit; }
 button { margin-top: .75rem; background: #175c78; color: white; border: 0; cursor: pointer; }
 .secondary { background: #e3eaed; color: #172033; }
-#map { min-height: 60vh; }
+#map { min-height: 60vh; height: 100%; }
 .privacy { font-size: .85rem; color: #53636b; }
 .legend { font-size: .85rem; }
 .swatch { display: inline-block; width: 10px; height: 10px; margin: 0 .3rem 0 .5rem; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #888; }
@@ -29,7 +29,7 @@ button { margin-top: .75rem; background: #175c78; color: white; border: 0; curso
 .warning { color: #8a4100; font-size: .9rem; }
 #sources { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; }
 .marker { border-radius: 50%; width: 28px; height: 28px; text-align: center; line-height: 28px; color: white; font-weight: bold; background: #175c78; border: 2px solid white; }
-@media (max-width: 700px) { main { display: flex; flex-direction: column-reverse; } #map { height: 55vh; } }
+@media (max-width: 700px) { main { display: flex; flex-direction: column-reverse; height: auto; } .panel { overflow: visible; } #map { height: 55vh; } }
 #schools-list, .classes { list-style: none; margin: 0; padding: 0; }
 #schools-list > li { margin: .75rem 0; padding: .5rem; border: 1px solid #cbd5db; }
 #schools-list h3 { margin: 0 0 .25rem; font-size: 1rem; }

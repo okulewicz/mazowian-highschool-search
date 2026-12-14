@@ -205,6 +205,8 @@ All notable changes to this project are documented here, following
   were merged into the previous row (839 instead of 966 rows), multi-word class codes
   ended up in school names, line-end hyphens were kept, and professions of technikum
   labels landed in the languages.
+- Desktop layout: the map no longer stretches to the height of the long school list
+  (and loads tiles for a huge area); the panel scrolls beside a viewport-high map.
 - Serialized geocoder index builds and made the serving work copy writable;
   added geocoder tests to CI and commit-versioned deployment image instructions.
 - Linux integration runner now forwards custom fixture image names to the
