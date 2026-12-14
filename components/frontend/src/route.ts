@@ -6,6 +6,8 @@ export type Leg = {
   to: string;
   route: string | null;
   transit: boolean;
+  // Leg duration in seconds when the server reports it.
+  duration: number | null;
   geometry: [number, number][];
 };
 export type Itinerary = { start: string; end: string; legs: Leg[] };
@@ -57,7 +59,7 @@ export function routeQuery(from: Point, to: Point, departure: string, mode: Mode
       modes: { ${modes} }
       ${preferences}
     ) {
-      edges { node { start end generalizedCost legs { mode from { name } to { name } route { shortName } legGeometry { points } } } }
+      edges { node { start end generalizedCost legs { mode duration from { name } to { name } route { shortName } legGeometry { points } } } }
     }
   }`;
 }
@@ -109,7 +111,24 @@ export function parseResponse(value: unknown, preferredMode?: Mode, earliestDepa
     const route = leg.route == null ? null : object(leg.route).shortName;
     return { mode: leg.mode, from: from.name, to: to.name, transit: leg.route != null,
       route: typeof route === "string" ? route : null,
+      duration: typeof leg.duration === "number" && Number.isFinite(leg.duration) && leg.duration >= 0 ? leg.duration : null,
       geometry: geometry ? decodePolyline(geometry) : [] };
   });
   return { start: node.start, end: node.end, legs };
+}
+
+// Transfers, walking and waiting of an itinerary (minutes). Only WALK legs count as walking (a bike leg is
+// not walking); walking is null without walking legs or leg durations, waiting null without durations.
+export function itineraryStats(itinerary: Itinerary): { transfers: number; walkMinutes: number | null; waitMinutes: number | null } {
+  const rides = itinerary.legs.filter((leg) => leg.transit).length;
+  const known = itinerary.legs.every((leg) => leg.duration !== null);
+  const walking = itinerary.legs.filter((leg) => leg.mode === "WALK");
+  const walk = walking.reduce((sum, leg) => sum + (leg.duration ?? 0), 0);
+  const moving = itinerary.legs.reduce((sum, leg) => sum + (leg.duration ?? 0), 0);
+  const total = (Date.parse(itinerary.end) - Date.parse(itinerary.start)) / 1000;
+  return {
+    transfers: Math.max(0, rides - 1),
+    walkMinutes: known && walking.length ? Math.round(walk / 60) : null,
+    waitMinutes: known && Number.isFinite(total) ? Math.max(0, Math.round((total - moving) / 60)) : null,
+  };
 }

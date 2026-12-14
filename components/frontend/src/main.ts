@@ -199,6 +199,8 @@ setupSearch("from", "A");
 setupSearch("to", "B");
 
 map.on("click", (event) => {
+  // A click on a catalog school opens its popup and must not move the route points.
+  if (map.getLayer("catalog") && map.queryRenderedFeatures(event.point, { layers: ["catalog"] }).length) return;
   const prefix = validPoint(point("from")) && !validPoint(point("to")) ? "to" : "from";
   if (prefix === "from") {
     input("to-lat").value = "";
@@ -282,9 +284,91 @@ function setDestination(position: Point, label: string) {
   status.textContent = validPoint(point("from")) ? "Punkty wybrane. Wyznacz trasę." : "Wybierz punkt A.";
 }
 
+// Map layers driven by the school list: catalog schools, numbered compared schools and their routes.
+const whenStyle = (action: () => void) => (map.isStyleLoaded() ? action() : map.once("load", action));
+const emptyCollection = (): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features: [] });
+let catalogClick: ((id: string) => void) | undefined;
+whenStyle(() => {
+  map.addSource("catalog", { type: "geojson", data: emptyCollection() });
+  map.addLayer({ id: "catalog", type: "circle", source: "catalog", paint: {
+    "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 4, 14, 8],
+    "circle-color": "#6a2c91", "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.5,
+  } });
+  map.addSource("compare-routes", { type: "geojson", data: emptyCollection() });
+  map.addLayer({ id: "compare-routes", type: "line", source: "compare-routes",
+    paint: { "line-color": ["get", "color"], "line-width": 4, "line-opacity": 0.85 } });
+  map.on("click", "catalog", (event) => {
+    const feature = event.features?.[0];
+    const id = feature?.properties?.id;
+    if (typeof id !== "string" || feature?.geometry.type !== "Point") return;
+    const box = document.createElement("div");
+    box.append(Object.assign(document.createElement("strong"), { textContent: String(feature.properties?.name ?? "") }));
+    const detail = String(feature.properties?.detail ?? "");
+    if (detail) box.append(Object.assign(document.createElement("p"), { textContent: detail }));
+    const show = Object.assign(document.createElement("button"), { type: "button", textContent: "Pokaż w tabeli", className: "secondary" });
+    show.addEventListener("click", () => catalogClick?.(id));
+    box.append(show);
+    new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(feature.geometry.coordinates as [number, number]).setDOMContent(box).addTo(map);
+  });
+  map.on("mouseenter", "catalog", () => { map.getCanvas().style.cursor = "pointer"; });
+  map.on("mouseleave", "catalog", () => { map.getCanvas().style.cursor = ""; });
+});
+
+let comparedMarkers: maplibregl.Marker[] = [];
+const schoolMap = {
+  setCatalog(points: { id: string; name: string; detail: string; latitude: number; longitude: number }[]) {
+    whenStyle(() => (map.getSource("catalog") as maplibregl.GeoJSONSource | undefined)?.setData({
+      type: "FeatureCollection",
+      features: points.map(({ id, name, detail, latitude, longitude }) => ({
+        type: "Feature", properties: { id, name, detail }, geometry: { type: "Point", coordinates: [longitude, latitude] },
+      })),
+    }));
+  },
+  onCatalogClick(handler: (id: string) => void) { catalogClick = handler; },
+  setCompared(points: { label: string; title: string; color: string; latitude: number; longitude: number }[]) {
+    comparedMarkers.forEach((marker) => marker.remove());
+    comparedMarkers = points.map(({ label, title, color, latitude, longitude }) => {
+      const element = document.createElement("div");
+      element.className = "marker compared";
+      element.style.background = color;
+      element.textContent = label;
+      element.title = title;
+      return new maplibregl.Marker({ element }).setLngLat([longitude, latitude]).addTo(map);
+    });
+  },
+  setRoutes(lines: { color: string; coordinates: [number, number][] }[]) {
+    whenStyle(() => (map.getSource("compare-routes") as maplibregl.GeoJSONSource | undefined)?.setData({
+      type: "FeatureCollection",
+      features: lines.filter((line) => line.coordinates.length >= 2).map(({ color, coordinates }) => ({
+        type: "Feature", properties: { color }, geometry: { type: "LineString", coordinates },
+      })),
+    }));
+  },
+  fit(points: Point[]) {
+    const valid = points.filter(validPoint);
+    if (!valid.length) return;
+    const bounds = valid.reduce((box, p) => box.extend([p.longitude, p.latitude]),
+      new maplibregl.LngLatBounds([valid[0].longitude, valid[0].latitude], [valid[0].longitude, valid[0].latitude]));
+    map.fitBounds(bounds, { padding: 50, maxZoom: 15 });
+  },
+};
+
+// The map is secondary on a desktop; it can be enlarged to fill the window.
+const mapToggle = byId<HTMLButtonElement>("map-toggle");
+mapToggle.addEventListener("click", () => {
+  const expanded = document.body.classList.toggle("map-expanded");
+  mapToggle.textContent = expanded ? "Zmniejsz mapę" : "Powiększ mapę";
+  mapToggle.setAttribute("aria-pressed", String(expanded));
+  map.resize();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && document.body.classList.contains("map-expanded")) mapToggle.click();
+});
+
 void setupClassesView({
   setDestination,
   origin: () => point("from"),
   departure: () => departure.value,
   mode: () => mode.value as Mode,
+  map: schoolMap,
 });

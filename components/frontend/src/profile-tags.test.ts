@@ -1,43 +1,72 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { EMPTY_TAG_CONFIG, classTags, matchesSubjects, matchesTags, parseTagConfig, subjectCode } from "./profile-tags.ts";
+import {
+  EMPTY_TAG_CONFIG, OTHER_DIRECTION, canonicalSubjects, classTags, languageText, matchesSubjects, matchesTags, parseTagConfig,
+} from "./profile-tags.ts";
 
 const config = parseTagConfig(JSON.parse(readFileSync(new URL("../config/profile-tags.json", import.meta.url), "utf8")));
 
-test("the shipped mapping is valid and only refers to declared tags", () => {
-  assert.ok(config.tags.includes("inne"));
-  for (const [code, subject] of Object.entries(config.subjects)) {
-    assert.equal(subjectCode(code), code);
-    for (const tag of subject.tags) assert.ok(config.tags.includes(tag), `${code}: ${tag}`);
-  }
-  for (const tags of Object.values(config.classTypes)) for (const tag of tags) assert.ok(config.tags.includes(tag));
+test("the shipped configuration is valid: directions, subject aliases and the profession map", () => {
+  assert.equal(config.tags.at(-1), OTHER_DIRECTION);
+  for (const id of config.tags) assert.ok(config.labels[id], id);
+  // Warsaw abbreviations and Omikron full names resolve to the same codes.
+  assert.deepEqual(canonicalSubjects(config, ["mat", "matematyka", "hszt", "historia sztuki", "his", "hisz", "wło", "łac", "biz"]),
+    ["mat", "hsz", "his", "hisz", "wlo", "lac", "biz"]);
+  assert.deepEqual(canonicalSubjects(config, ["język angielski", "wiedza o społeczeństwie"]), ["ang", "wos"]);
+  assert.equal(canonicalSubjects(config, null), null);
 });
 
-test("rejects a malformed mapping", () => {
+test("rejects a malformed configuration", () => {
   assert.throws(() => parseTagConfig(null));
-  assert.throws(() => parseTagConfig({ version: 2, tags: [], subjects: {}, class_types: {} }));
-  assert.throws(() => parseTagConfig({ version: 1, tags: ["a"], subjects: { x: { name: "x", tags: ["b"] } }, class_types: {} }));
+  assert.throws(() => parseTagConfig({ version: 1, tags: [], subjects: {} }));
+  assert.throws(() => parseTagConfig({ version: 2, subjects: { mat: { name: "matematyka" } }, directions: [{ id: "x", rules: [{ all: ["zzz"] }] }] }));
+  assert.throws(() => parseTagConfig({ version: 2, subjects: {}, directions: [{ id: "x" }, { id: "x" }] }));
+  assert.throws(() => parseTagConfig({ version: 2, subjects: {}, directions: [{ id: "x" }], professions_map: { Kucharz: ["y"] } }));
 });
 
-test("one class can have several tags; unknown subjects are 'inne'", () => {
-  assert.deepEqual(classTags(config, ["mat", "geo", "ang"], null), ["ścisłe", "przyrodnicze", "językowe"]);
-  assert.deepEqual(classTags(config, ["MAT", "Wł"], null), ["ścisłe", "językowe"]);
-  assert.deepEqual(classTags(config, ["hs"], null), ["humanistyczne", "artystyczne"]);
-  assert.deepEqual(classTags(config, ["xyz", "pol"], null), ["humanistyczne", "inne"]);
-  assert.deepEqual(classTags(config, ["mat"], "sportowy"), ["ścisłe", "sportowe"]);
-  assert.deepEqual(classTags(config, null, "mistrzostwa sportowego"), ["sportowe"]);
+test("directions come from subject combinations; broad ones only when nothing specific matches", () => {
+  assert.deepEqual(classTags(config, ["mat", "fiz", "ang"], null), ["politechniczny"]);
+  assert.deepEqual(classTags(config, ["mat", "inf", "ang"], null), ["informatyczny"]);
+  assert.deepEqual(classTags(config, ["biol", "chem", "ang"], null), ["medyczny"]);
+  assert.deepEqual(classTags(config, ["biologia", "geografia", "język angielski"], null), ["przyrodniczy"]);
+  assert.deepEqual(classTags(config, ["mat", "geo", "ang"], null), ["ekonomiczny"]);
+  assert.deepEqual(classTags(config, ["biz", "geo", "ang"], null), ["ekonomiczny"]);
+  assert.deepEqual(classTags(config, ["mat", "ang"], null), ["matematyczny"]);
+  assert.deepEqual(classTags(config, ["pol", "his", "wos"], null), ["humanistyczny", "spoleczny"]);
+  assert.deepEqual(classTags(config, ["pol", "ang", "hisz"], null), ["jezykowy"]);
+  assert.deepEqual(classTags(config, ["hszt", "pol", "ang"], null), ["humanistyczny", "artystyczny"]);
+  assert.deepEqual(classTags(config, ["mat", "fiz", "ang"], "sportowy"), ["politechniczny", "sportowy"]);
+  assert.deepEqual(classTags(config, ["mat", "geo"], "dwujezyczny"), ["ekonomiczny", "jezykowy"]);
+});
+
+test("professions use the exact map first, then keywords; unknown stays unknown, known-but-unmatched is 'inny'", () => {
+  assert.deepEqual(classTags(config, null, null, "Technik programista"), ["informatyczny"]);
+  assert.deepEqual(classTags(config, null, null, "Kucharz"), ["uslugowy"]);
+  assert.deepEqual(classTags(config, null, null, "Fryzjer, Sprzedawca"), ["ekonomiczny", "uslugowy"]);
+  assert.deepEqual(classTags(config, null, null, "Technik mechanik okrętowy"), ["politechniczny"]);
+  assert.deepEqual(classTags(config, null, null, "Wielozawodowa"), [OTHER_DIRECTION]);
+  assert.deepEqual(classTags(config, ["xyz"], null), [OTHER_DIRECTION]);
+  assert.deepEqual(classTags(config, null, "mistrzostwa sportowego"), ["sportowy"]);
   assert.deepEqual(classTags(config, null, "ogolnodostepny"), []);
-  assert.deepEqual(classTags(EMPTY_TAG_CONFIG, ["mat"], null), ["inne"]);
+  assert.deepEqual(classTags(config, null, null), []);
+  assert.deepEqual(classTags(EMPTY_TAG_CONFIG, ["mat"], null), [OTHER_DIRECTION]);
 });
 
-test("tag logic: any / all, and unknown subjects never exclude", () => {
-  const tags = ["ścisłe", "językowe"];
+test("language tracks become readable; unknown tokens stay as published", () => {
+  assert.equal(languageText(config, "ang (K) - niem (P)"), "angielski (kontynuacja), niemiecki (od podstaw)");
+  assert.equal(languageText(config, "hisz, niem (P)"), "hiszpański, niemiecki (od podstaw)");
+  assert.equal(languageText(config, "ang - xx"), "angielski, xx");
+  assert.equal(languageText(config, null), null);
+});
+
+test("direction logic: any / all, and an unclassified class is never excluded", () => {
+  const tags = ["politechniczny", "sportowy"];
   assert.equal(matchesTags([], tags, true, true), true);
-  assert.equal(matchesTags(["ścisłe", "przyrodnicze"], tags, true, false), true);
-  assert.equal(matchesTags(["ścisłe", "przyrodnicze"], tags, true, true), false);
-  assert.equal(matchesTags(["ścisłe", "językowe"], tags, true, true), true);
-  assert.equal(matchesTags(["przyrodnicze"], [], false, true), true);
+  assert.equal(matchesTags(["politechniczny", "medyczny"], tags, true, false), true);
+  assert.equal(matchesTags(["politechniczny", "medyczny"], tags, true, true), false);
+  assert.equal(matchesTags(["politechniczny", "sportowy"], tags, true, true), true);
+  assert.equal(matchesTags(["medyczny"], [], false, true), true);
 });
 
 test("subject logic: any / all, and unknown subjects never exclude", () => {

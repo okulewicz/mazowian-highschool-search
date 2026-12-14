@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { MAX_COMPARED, compareKey, compareTable, toggleCompare } from "./compare.ts";
+import { MAX_COMPARED, compareKey, compareTable, pointsMargin, toggleCompare } from "./compare.ts";
 import { parseTagConfig } from "./profile-tags.ts";
 import { buildSchools, parseEnvelope } from "./school-classes.ts";
 const MISSING = "Oficjalnych progów nie ma - nie znaleziono źródła oficjalnych progów. Znasz je? Zgłoś w issue";
@@ -33,11 +33,13 @@ test("side-by-side rows: thresholds with kind, profile, languages, bilingual, se
   assert.deepEqual(row(table, "Szkoła"), ["Liceum Testowe nr 1", "Liceum Testowe nr 1"]);
   assert.equal(row(table, "Próg")[0], "Próg zakwalifikowanych 2026: min 150,5, mediana 171,25, max 190 (skala 200 pkt).");
   assert.equal(row(table, "Próg")[1], MISSING);
-  assert.deepEqual(row(table, "Profil / zawód"), ["mat, geo, ang", "biol, chem, ang"]);
-  assert.deepEqual(row(table, "Język"), ["ang - niem", "ang - hiszp"]);
+  assert.deepEqual(row(table, "Przedmioty rozszerzone / zawód"), ["matematyka, geografia, j. angielski", "biologia, chemia, j. angielski"]);
+  assert.deepEqual(row(table, "Język"), ["angielski, niemiecki", "angielski, hiszpański"]);
   assert.deepEqual(row(table, "Klasa dwujęzyczna"), ["nie", "tak (hiszpański)"]);
   assert.deepEqual(row(table, "Miejsca"), ["32", "16"]);
-  assert.deepEqual(row(table, "Kategorie profilu"), ["ścisłe, przyrodnicze, językowe", "przyrodnicze, językowe"]);
+  assert.deepEqual(row(table, "Kierunek"), ["ekonomiczny", "medyczny, jezykowy"]);
+  assert.deepEqual(row(table, "Profil szkoły"), ["za mało progów, by ocenić", "za mało progów, by ocenić"]);
+  assert.equal(table.rows.some((item) => item.label === "Twoje punkty a próg"), false);
   assert.deepEqual(row(table, "Dojazd"), ["Dojazd (szacunek OTP): 40 min.", "Dojazd: nie obliczono."]);
   assert.match(row(table, "Źródło danych")[0], /^Źródło: synthetic-fixture \(dane syntetyczne\), pobrano 2026-12-13T10:00:00Z\.$/);
   assert.match(row(table, "Źródło danych")[1], /^Źródło: synthetic-fixture \(dane syntetyczne\), pobrano /);
@@ -51,9 +53,9 @@ test("a class without source metadata says so instead of guessing", () => {
 test("unknown values say so and a published 0 is never shown", () => {
   const table = compareTable([entry("mokotow-technikum-testowe-2", "c-tech-2026")]);
   assert.equal(row(table, "Próg")[0], MISSING);
-  assert.equal(row(table, "Kategorie profilu")[0], "brak danych");
-  assert.equal(row(table, "Profil / zawód")[0], "Technik programista");
-  assert.equal(row(compareTable([entry("ursynow-branzowa-testowa-3", "c-bs-2026")]), "Profil / zawód")[0], "Kucharz");
+  assert.equal(row(table, "Kierunek")[0], "informatyczny");
+  assert.equal(row(table, "Przedmioty rozszerzone / zawód")[0], "Technik programista");
+  assert.equal(row(compareTable([entry("ursynow-branzowa-testowa-3", "c-bs-2026")]), "Przedmioty rozszerzone / zawód")[0], "Kucharz");
   assert.ok(!row(table, "Próg")[0].includes(" 0"));
 });
 
@@ -68,4 +70,16 @@ test("warns about mixed threshold kinds and years and unverified data", () => {
   assert.deepEqual(compareTable([qualified]).warnings, []);
   const mixedWithoutNumbers = compareTable([qualified, entry("mokotow-technikum-testowe-2", "c-tech-2026")]).warnings.join(" | ");
   assert.match(mixedWithoutNumbers, /zakwalifikowanych i przyjętych/);
+});
+
+test("the user's points are shown against last round's minimum, never as a prediction", () => {
+  const { school, item } = entry("wola-liceum-testowe-1", "c-1a-2026");
+  assert.equal(pointsMargin(null, item), null);
+  assert.equal(pointsMargin(160, item), "9,5 pkt powyżej zeszłorocznego minimum");
+  assert.equal(pointsMargin(140, item), "10,5 pkt poniżej zeszłorocznego minimum");
+  assert.equal(pointsMargin(140, entry("wola-liceum-testowe-1", "c-1b-2026").item), "brak progu do porównania");
+  const table = compareTable([{ school, item }], { myPoints: 160, labels: { ekonomiczny: "Ekonomiczny" }, profiles: new Map([[school.id, "wyrównany"]]) });
+  assert.deepEqual(row(table, "Twoje punkty a próg"), ["9,5 pkt powyżej zeszłorocznego minimum"]);
+  assert.deepEqual(row(table, "Kierunek"), ["Ekonomiczny"]);
+  assert.deepEqual(row(table, "Profil szkoły"), ["wyrównany"]);
 });

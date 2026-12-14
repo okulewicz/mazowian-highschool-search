@@ -2,8 +2,12 @@
 import { thresholdText, travelText, type ClassView, type SchoolView, type Travel } from "./school-classes.ts";
 import { recordSourceText } from "./provenance.ts";
 
-export const MAX_COMPARED = 4;
+export const MAX_COMPARED = 6;
 export type CompareEntry = { school: SchoolView; item: ClassView; travel?: Travel };
+export type CompareOptions = {
+  // Direction id -> label, the school profile text per school id, and the user's own points.
+  labels?: Record<string, string>; profiles?: Map<string, string>; myPoints?: number | null;
+};
 export type CompareTable = { headers: string[]; rows: { label: string; cells: string[] }[]; warnings: string[] };
 
 export const compareKey = (schoolId: string, classId: string): string => JSON.stringify([schoolId, classId]);
@@ -16,19 +20,30 @@ export function toggleCompare(keys: string[], key: string, max = MAX_COMPARED): 
 const unknown = "brak danych";
 const decimal = (value: number | null) => (value === null ? unknown : String(value).replace(".", ","));
 
-export function compareTable(entries: CompareEntry[]): CompareTable {
+// Margin of the user's points over last round's minimum; context, not a prediction.
+export function pointsMargin(myPoints: number | null | undefined, item: ClassView): string | null {
+  if (myPoints == null) return null;
+  if (item.threshold.min === null) return "brak progu do porównania";
+  const margin = Math.round((myPoints - item.threshold.min) * 10) / 10;
+  const text = String(Math.abs(margin)).replace(".", ",");
+  return margin >= 0 ? `${text} pkt powyżej zeszłorocznego minimum` : `${text} pkt poniżej zeszłorocznego minimum`;
+}
+
+export function compareTable(entries: CompareEntry[], options: CompareOptions = {}): CompareTable {
+  const label = (id: string) => options.labels?.[id] ?? id;
   const rows: [string, (entry: CompareEntry) => string][] = [
     ["Szkoła", ({ school }) => school.name],
     ["Dzielnica", ({ school }) => school.district ?? unknown],
     ["Oddział", ({ item }) => item.label],
+    ["Kierunek", ({ item }) => (item.tags.length ? item.tags.map(label).join(", ") : unknown)],
+    ["Przedmioty rozszerzone / zawód", ({ item }) => item.profile ?? unknown],
     ["Typ oddziału", ({ item }) => item.classType ?? unknown],
-    ["Profil / zawód", ({ item }) => item.profile ?? unknown],
-    ["Kategorie profilu", ({ item }) => (item.subjects === null && !item.tags.length ? unknown : item.tags.join(", ") || "brak kategorii")],
     ["Język", ({ item }) => item.languages ?? unknown],
     ["Klasa dwujęzyczna", ({ item }) => (item.bilingual ? `tak${item.bilingualLanguage ? ` (${item.bilingualLanguage})` : ""}` : "nie")],
-    ["Grupy", ({ item }) => decimal(item.groups)],
     ["Miejsca", ({ item }) => decimal(item.seats)],
     ["Próg", ({ item }) => thresholdText(item.threshold)],
+    ...(options.myPoints != null ? [["Twoje punkty a próg", ({ item }: CompareEntry) => pointsMargin(options.myPoints, item)!] as [string, (entry: CompareEntry) => string]] : []),
+    ["Profil szkoły", ({ school }) => options.profiles?.get(school.id) ?? "za mało progów, by ocenić"],
     ["Dojazd", ({ school, travel }) => travelText(school, travel)],
     ["Nabór", ({ item }) => item.schoolYear ?? unknown],
     ["Źródło danych", ({ item }) => recordSourceText(item)],
@@ -45,7 +60,7 @@ export function compareTable(entries: CompareEntry[]): CompareTable {
   ].filter((warning) => warning !== null);
   return {
     headers: entries.map(({ school, item }) => `${school.name}: ${item.label}`),
-    rows: rows.map(([label, cell]) => ({ label, cells: entries.map(cell) })),
+    rows: rows.map(([name, cell]) => ({ label: name, cells: entries.map(cell) })),
     warnings,
   };
 }

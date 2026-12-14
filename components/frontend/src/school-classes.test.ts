@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { parseTagConfig } from "./profile-tags.ts";
 import {
-  NO_FILTERS, REPORT_URL, buildSchools, filterSchools, isMissingThreshold, parseEnvelope, safeUrl, thresholdText, travelMinutes,
+  NO_FILTERS, REPORT_URL, buildSchools, filterSchools, isApproximate, isMissingThreshold, parseEnvelope, safeUrl, sortSchools,
+  thresholdRange, thresholdText, travelBurden, travelMinutes, travelText,
 } from "./school-classes.ts";
 
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
@@ -69,12 +70,55 @@ test("outside Warsaw the city stands in for the district", () => {
 test("shows profile, language and bilingual information", () => {
   const wola = schools().find((school) => school.id === "wola-liceum-testowe-1")!;
   const [general, bilingual] = wola.classes;
-  assert.equal(general.profile, "mat, geo, ang");
-  assert.equal(general.languages, "ang - niem");
+  assert.equal(general.profile, "matematyka, geografia, j. angielski");
+  assert.deepEqual(general.subjectCodes, ["mat", "geo", "ang"]);
+  assert.equal(general.languages, "angielski, niemiecki");
+  assert.equal(bilingual.languages, "angielski, hiszpański");
   assert.equal(bilingual.bilingual, true);
   assert.equal(bilingual.bilingualLanguage, "hiszpański");
   assert.equal(general.bilingual, false);
   assert.equal(bilingual.groups, 0.5);
+  const [arrayOnly] = buildSchools([], [{ school_id: "x", class_id: "c", school_year: "2026/2027", languages: ["ang", "niem"] }], tagConfig);
+  assert.equal(arrayOnly.classes[0].languages, "angielski, niemiecki");
+});
+
+test("per-class rows replace the aggregate plan rows of the same year, which are summarised", () => {
+  const base = { school_id: "s", school_year: "2026/2027", id_status: "confirmed" };
+  const rows = [
+    { ...base, class_id: "plan-o", class_label_raw: "O", class_code: null, seats: 64, groups_count: 2 },
+    { ...base, class_id: "plan-d", class_label_raw: "D - angielski", class_code: null, seats: 32, groups_count: 1 },
+    { ...base, class_id: "pts-1a", class_label_raw: "1A - (O) - mat, fiz, ang", class_code: "1A", min_points: 170 },
+    { ...base, class_id: "pts-1b", class_label_raw: "1B - (O) - pol, his, ang", class_code: "1B", min_points: 150 },
+  ];
+  const [school] = buildSchools([{ school_id: "s", name: "LO", city: "Warszawa", district: "Wola", street: "Prosta", number: "5" }], rows);
+  assert.deepEqual(ids(school.classes), ["pts-1a", "pts-1b"]);
+  assert.deepEqual(school.plan, { seats: 96, groups: 3 });
+  assert.equal(school.address, "Prosta 5, Warszawa");
+  const [planOnly] = buildSchools([], rows.slice(0, 2));
+  assert.deepEqual(ids(planOnly.classes), ["plan-d", "plan-o"]);
+  assert.equal(planOnly.plan, null);
+});
+
+test("approximate school locations are labelled; commute details describe how demanding it is", () => {
+  const [school] = buildSchools([{ school_id: "s", name: "LO", lat: 52.2, lon: 21, geocode_precision: "street" }],
+    [{ school_id: "s", class_id: "c", school_year: "2026/2027" }]);
+  assert.equal(isApproximate(school), true);
+  assert.equal(travelText(school, { minutes: 35, transfers: 0, walkMinutes: 8, waitMinutes: 2 }),
+    "Dojazd (szacunek OTP): 35 min. 0 przesiadek, 8 min pieszo, 2 min czekania - łatwy. Lokalizacja szkoły przybliżona.");
+  assert.equal(travelBurden({ minutes: 50, transfers: 1, walkMinutes: 10, waitMinutes: 5 }), "średni");
+  assert.equal(travelBurden({ minutes: 70, transfers: 2, walkMinutes: 10, waitMinutes: 5 }), "uciążliwy");
+  assert.equal(travelBurden({ minutes: 40 }), null);
+  assert.equal(travelBurden({ minutes: 30, transfers: 0, walkMinutes: null, waitMinutes: null }), null);
+  assert.equal(travelText(school, { minutes: 40 }), "Dojazd (szacunek OTP): 40 min. Lokalizacja szkoły przybliżona.");
+});
+
+test("sorts by threshold or travel time, unknown values last", () => {
+  const list = schools();
+  assert.equal(sortSchools(list, "threshold-desc")[0].id, "wola-liceum-testowe-1");
+  assert.equal(sortSchools(list, "threshold-asc")[0].id, "unknown-school-9");
+  assert.deepEqual(thresholdRange(list.find((school) => school.id === "wola-liceum-testowe-1")!.classes), { lo: 150.5, hi: 150.5 });
+  const travel = new Map([["mokotow-technikum-testowe-2", { minutes: 20 }], ["wola-liceum-testowe-1", { minutes: 50 }]]);
+  assert.deepEqual(sortSchools(list, "travel", travel).slice(0, 2).map((school) => school.id), ["mokotow-technikum-testowe-2", "wola-liceum-testowe-1"]);
 });
 
 test("thresholds are labelled by kind and missing ones never show as zero", () => {
@@ -123,27 +167,31 @@ test("accepts only http(s) source links and computes travel minutes", () => {
   assert.equal(travelMinutes("x", "y"), null);
 });
 
-test("filters by category tags, subjects, class type and technikum profession (issue #45)", () => {
+test("filters by directions, subjects, class type and technikum profession (issue #45)", () => {
   const list = schools();
   const run = (patch: Partial<typeof NO_FILTERS>) => ids(filterSchools(list, { ...NO_FILTERS, ...patch }).flatMap((school) => school.classes));
-  assert.deepEqual(run({ tags: ["humanistyczne"] }), ["c-bs-2026", "c-orphan-1b-2026", "c-orphan-2026", "c-tech-2026"]);
-  assert.ok(run({ tags: ["sportowe"] }).includes("c-1c-2026"));
-  assert.ok(!run({ tags: ["sportowe"] }).includes("c-1a-2026"));
-  assert.ok(run({ tags: ["przyrodnicze", "sportowe"] }).includes("c-1a-2026"));
-  assert.ok(!run({ tags: ["przyrodnicze", "sportowe"], matchAll: true }).includes("c-1a-2026"));
-  assert.ok(run({ tags: ["ścisłe", "sportowe"], matchAll: true }).includes("c-1c-2026"));
-  assert.ok(run({ tags: ["inne"] }).includes("c-orphan-1b-2026"));
-  assert.deepEqual(run({ subjects: ["mat", "fiz"], matchAll: true }).filter((id) => id.endsWith("2026") && id !== "c-bs-2026" && id !== "c-tech-2026"), ["c-1c-2026"]);
+  assert.deepEqual(run({ tags: ["humanistyczny"] }), ["c-orphan-2026"]);
+  assert.deepEqual(run({ tags: ["informatyczny"] }), ["c-tech-2026"]);
+  assert.deepEqual(run({ tags: ["uslugowy"] }), ["c-bs-2026"]);
+  assert.ok(run({ tags: ["sportowy"] }).includes("c-1c-2026"));
+  assert.ok(!run({ tags: ["sportowy"] }).includes("c-1a-2026"));
+  assert.ok(run({ tags: ["ekonomiczny", "sportowy"] }).includes("c-1a-2026"));
+  assert.ok(!run({ tags: ["ekonomiczny", "sportowy"], matchAll: true }).includes("c-1a-2026"));
+  assert.ok(run({ tags: ["politechniczny", "sportowy"], matchAll: true }).includes("c-1c-2026"));
+  assert.deepEqual(run({ tags: ["inny"] }), ["c-orphan-1b-2026"]);
+  assert.deepEqual(run({ subjects: ["mat", "fiz"], matchAll: true }).filter((id) => id !== "c-bs-2026" && id !== "c-tech-2026"), ["c-1c-2026"]);
   assert.ok(run({ subjects: ["mat", "fiz"] }).includes("c-1a-2026"));
+  assert.ok(run({ subjects: ["his"] }).includes("c-orphan-2026"));
   assert.deepEqual(run({ classType: "sportowy" }).filter((id) => id !== "c-bs-2026"), ["c-1c-2026"]);
   assert.deepEqual(run({ profession: "programista" }), ["c-tech-2026"]);
   assert.deepEqual(run({ profession: "KUCHARZ" }), ["c-bs-2026"]);
 });
 
 test("unknown subjects and class types never exclude a class (null is not a mismatch)", () => {
-  const all = filterSchools(schools(), { ...NO_FILTERS, tags: ["artystyczne"], subjects: ["plast"], matchAll: true }).flatMap((school) => school.classes);
-  assert.deepEqual(ids(all), ["c-bs-2026", "c-tech-2026"]);
-  assert.ok(all.every((item) => item.subjects === null));
+  const [bare] = buildSchools([], [{ school_id: "x", class_id: "unknown-profile", school_year: "2026/2027", class_label_raw: "O" }], tagConfig);
+  const all = filterSchools([bare, ...schools()], { ...NO_FILTERS, tags: ["artystyczny"], subjects: ["hmuz"], matchAll: true })
+    .flatMap((school) => school.classes);
+  assert.deepEqual(ids(all), ["unknown-profile"]);
   const typed = filterSchools(schools(), { ...NO_FILTERS, classType: "dwujezyczny" }).flatMap((school) => school.classes);
   assert.ok(typed.some((item) => item.classType === null));
 });

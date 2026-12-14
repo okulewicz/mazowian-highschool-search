@@ -2,6 +2,10 @@ import { expect, test } from "@playwright/test";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdir, readFile, readlink, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { Page } from "@playwright/test";
+
+// The point A/B coordinate fields live in a collapsible panel; opening it is idempotent.
+const openRoutePanel = (page: Page) => page.locator("#route-panel").evaluate((element) => { (element as HTMLDetailsElement).open = true; });
 
 test("map and point-to-point routing work with the local fixtures", async ({ page }) => {
   const tiles = page.waitForResponse(
@@ -16,6 +20,7 @@ test("map and point-to-point routing work with the local fixtures", async ({ pag
   await map.click({ position: { x: 200, y: 100 } });
   await expect(page.locator("#to-lat")).not.toHaveValue("");
 
+  await openRoutePanel(page);
   await page.locator("#from-lat").fill("52.23");
   await page.locator("#from-lon").fill("21.0");
   await page.locator("#to-lat").fill("52.23");
@@ -157,6 +162,7 @@ test("reports no connection returned by routing", async ({ page }) => {
     json: { data: { planConnection: { edges: [] } } },
   }));
   await page.goto("/");
+  await openRoutePanel(page);
   await page.locator("#from-lat").fill("52.23");
   await page.locator("#from-lon").fill("21");
   await page.locator("#to-lat").fill("52.23");
@@ -173,6 +179,7 @@ test("labels a walking-only fallback when transit is unavailable", async ({ page
     } }] } },
   } }));
   await page.goto("/");
+  await openRoutePanel(page);
   await page.locator("#from-lat").fill("52.23");
   await page.locator("#from-lon").fill("21");
   await page.locator("#to-lat").fill("52.23");
@@ -191,6 +198,7 @@ test("ranks returned transit routes against the selected departure", async ({ pa
     ] } },
   } }));
   await page.goto("/");
+  await openRoutePanel(page);
   await page.locator("#from-lat").fill("52.23");
   await page.locator("#from-lon").fill("21");
   await page.locator("#to-lat").fill("52.23");
@@ -203,6 +211,7 @@ test("ranks returned transit routes against the selected departure", async ({ pa
 
 test("finds separate rail and city bus services in the fixture graph", async ({ page }) => {
   await page.goto("/");
+  await openRoutePanel(page);
   await page.locator("#from-lat").fill("52.23");
   await page.locator("#from-lon").fill("21");
   await page.locator("#to-lat").fill("52.23");
@@ -218,6 +227,7 @@ test("finds separate rail and city bus services in the fixture graph", async ({ 
 test("reports an unavailable routing service", async ({ page }) => {
   await page.route("**/otp/gtfs/v1", (route) => route.fulfill({ status: 503 }));
   await page.goto("/");
+  await openRoutePanel(page);
   await page.locator("#from-lat").fill("52.23");
   await page.locator("#from-lon").fill("21");
   await page.locator("#to-lat").fill("52.23");
@@ -252,6 +262,7 @@ test("address search sets point A from a chosen mocked result", async ({ page })
   await expect(page.locator("#from-lat")).toHaveValue("52.300000");
   await expect(page.locator("#from-lon")).toHaveValue("21.100000");
   await expect(page.locator("#from-status")).toContainText("Drugi wynik");
+  await openRoutePanel(page);
   await page.locator("#from-lat").fill("52.23");
   await expect(page.locator("#from-lat")).toHaveValue("52.23");
 });
@@ -279,6 +290,7 @@ test("point B accepts a named place and keeps point A", async ({ page }) => {
     return route.fulfill({ json: photon([place("I Liceum", 20.9, 52.1)]) });
   });
   await page.goto("/");
+  await openRoutePanel(page);
   await page.locator("#from-lat").fill("52.2");
   await page.locator("#from-lon").fill("21.0");
   await page.locator("#to-query").fill("I Liceum");

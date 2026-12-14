@@ -1,31 +1,315 @@
 {
-  "version": 1,
-  "note": "Mapowanie przedmiot rozszerzony -> tagi kategorii profilu (issue #45). Konfiguracja, nie kod; klucze to kody z extended_subjects bez wielkości liter i polskich znaków. Propozycja do zatwierdzenia przez właściciela.",
-  "tags": ["humanistyczne", "ścisłe", "przyrodnicze", "językowe", "sportowe", "artystyczne", "inne"],
+  "version": 2,
+  "note": "Propozycja klasyfikacji profili (issue #45, wersja 2): kierunki wyznaczane regułami z kombinacji przedmiotów rozszerzonych, typu oddziału i zawodu. Słowniki skrótów przedmiotów, języków i mapa zawodów -> kierunki przygotowane z pomocą modelu językowego na podstawie wartości z opublikowanych danych (Warszawa, powiat piaseczyński) i sprawdzone ręcznie; reszta zawodów przez słowa kluczowe. Konfiguracja, nie kod. Do zatwierdzenia przez właściciela.",
   "subjects": {
-    "pol": { "name": "język polski", "tags": ["humanistyczne"] },
-    "hist": { "name": "historia", "tags": ["humanistyczne"] },
-    "wos": { "name": "wiedza o społeczeństwie", "tags": ["humanistyczne"] },
-    "fil": { "name": "filozofia", "tags": ["humanistyczne"] },
-    "hs": { "name": "historia sztuki", "tags": ["humanistyczne", "artystyczne"] },
-    "mat": { "name": "matematyka", "tags": ["ścisłe"] },
-    "fiz": { "name": "fizyka", "tags": ["ścisłe"] },
-    "inf": { "name": "informatyka", "tags": ["ścisłe"] },
-    "biol": { "name": "biologia", "tags": ["przyrodnicze"] },
-    "chem": { "name": "chemia", "tags": ["przyrodnicze"] },
-    "geo": { "name": "geografia", "tags": ["przyrodnicze"] },
-    "ang": { "name": "język angielski", "tags": ["językowe"] },
-    "niem": { "name": "język niemiecki", "tags": ["językowe"] },
-    "fr": { "name": "język francuski", "tags": ["językowe"] },
-    "hiszp": { "name": "język hiszpański", "tags": ["językowe"] },
-    "ros": { "name": "język rosyjski", "tags": ["językowe"] },
-    "wl": { "name": "język włoski", "tags": ["językowe"] },
-    "lac": { "name": "język łaciński i kultura antyczna", "tags": ["humanistyczne", "językowe"] },
-    "muz": { "name": "muzyka", "tags": ["artystyczne"] },
-    "plast": { "name": "plastyka", "tags": ["artystyczne"] }
+    "pol": {
+      "name": "język polski",
+      "aliases": ["polski"]
+    },
+    "mat": {
+      "name": "matematyka"
+    },
+    "fiz": {
+      "name": "fizyka"
+    },
+    "inf": {
+      "name": "informatyka"
+    },
+    "chem": {
+      "name": "chemia"
+    },
+    "biol": {
+      "name": "biologia",
+      "aliases": ["bio"]
+    },
+    "geo": {
+      "name": "geografia",
+      "aliases": ["geog"]
+    },
+    "his": {
+      "name": "historia",
+      "aliases": ["hist"]
+    },
+    "wos": {
+      "name": "wiedza o społeczeństwie"
+    },
+    "fil": {
+      "name": "filozofia",
+      "aliases": ["filoz"]
+    },
+    "hsz": {
+      "name": "historia sztuki",
+      "aliases": ["hs", "hszt", "hsztuki"]
+    },
+    "hmuz": {
+      "name": "historia muzyki",
+      "aliases": ["muz", "muzyka"]
+    },
+    "lac": {
+      "name": "język łaciński i kultura antyczna",
+      "aliases": ["łac", "łacina", "język łaciński"]
+    },
+    "ang": {
+      "name": "język angielski",
+      "aliases": ["angielski"]
+    },
+    "niem": {
+      "name": "język niemiecki",
+      "aliases": ["niemiecki"]
+    },
+    "fra": {
+      "name": "język francuski",
+      "aliases": ["fr", "franc", "francuski"]
+    },
+    "hisz": {
+      "name": "język hiszpański",
+      "aliases": ["hiszp", "hiszpański"]
+    },
+    "ros": {
+      "name": "język rosyjski",
+      "aliases": ["rosyjski"]
+    },
+    "wlo": {
+      "name": "język włoski",
+      "aliases": ["wł", "wl", "wło", "włoski"]
+    },
+    "biz": {
+      "name": "biznes i zarządzanie",
+      "aliases": ["biznes"]
+    }
   },
-  "class_types": {
-    "sportowy": ["sportowe"],
-    "mistrzostwa sportowego": ["sportowe"]
+  "directions": [
+    {
+      "id": "politechniczny",
+      "label": "politechniczny",
+      "hint": "matematyka i fizyka; w technikum zawody inżynierskie",
+      "rules": [
+        {
+          "all": ["mat", "fiz"]
+        }
+      ],
+      "professions": ["elektron", "mechatroni", "elektryk", "mechani", "automaty", "budownic", "geodet", "energety", "pojazd", "lotnicz", "kolejnic", "robotyk", "teleinformaty", "telekomunika", "chłodnic", "urządzeń", "inżynierii", "transportu", "drogownict"]
+    },
+    {
+      "id": "informatyczny",
+      "label": "informatyczny",
+      "hint": "matematyka i informatyka; technik programista, informatyk",
+      "rules": [
+        {
+          "all": ["mat", "inf"]
+        }
+      ],
+      "professions": ["programist", "informatyk", "teleinformatyk", "aplikacji", "cyberbezpiecz"]
+    },
+    {
+      "id": "medyczny",
+      "label": "medyczny (biol-chem)",
+      "hint": "biologia i chemia; zawody medyczne",
+      "rules": [
+        {
+          "all": ["biol", "chem"]
+        }
+      ],
+      "professions": ["farmaceut", "medyczn", "masażyst", "elektroradiolog", "dentystyczn", "sterylizac", "ortoptyst"]
+    },
+    {
+      "id": "przyrodniczy",
+      "label": "przyrodniczy",
+      "hint": "biologia, chemia lub geografia (bez pełnego biol-chem)",
+      "fallback": true,
+      "rules": [
+        {
+          "any": ["biol", "chem", "geo"]
+        }
+      ],
+      "professions": ["weteryn", "środowisk", "rolni", "ogrodni", "krajobraz", "leśn", "analityk", "biotechnolog", "agrobiznes", "hodowc"]
+    },
+    {
+      "id": "ekonomiczny",
+      "label": "ekonomiczny",
+      "hint": "matematyka z geografią lub WOS; zawody ekonomiczne",
+      "rules": [
+        {
+          "all": ["mat"],
+          "any": ["geo", "wos"],
+          "none": ["fiz", "inf", "chem"]
+        },
+        {
+          "all": ["biz"]
+        }
+      ],
+      "professions": ["ekonomi", "rachunkow", "spedyt", "handl", "administrac", "księgow", "bankow", "nieruchomości", "logisty"]
+    },
+    {
+      "id": "matematyczny",
+      "label": "matematyczny",
+      "hint": "matematyka bez fizyki, informatyki, geografii i WOS",
+      "fallback": true,
+      "rules": [
+        {
+          "all": ["mat"]
+        }
+      ]
+    },
+    {
+      "id": "humanistyczny",
+      "label": "humanistyczny",
+      "hint": "polski z historią, WOS, filozofią, łaciną lub historią sztuki",
+      "rules": [
+        {
+          "all": ["pol"],
+          "any": ["his", "wos", "fil", "lac", "hsz"]
+        },
+        {
+          "all": ["his"],
+          "any": ["fil", "lac", "hsz"]
+        }
+      ]
+    },
+    {
+      "id": "spoleczny",
+      "label": "społeczno-prawny",
+      "hint": "historia i WOS",
+      "rules": [
+        {
+          "all": ["his", "wos"]
+        }
+      ]
+    },
+    {
+      "id": "jezykowy",
+      "label": "językowy",
+      "hint": "co najmniej dwa języki obce (lub łacina) rozszerzone; klasy dwujęzyczne",
+      "rules": [
+        {
+          "any": ["ang", "niem", "fra", "hisz", "ros", "wlo", "lac"],
+          "min_any": 2
+        }
+      ],
+      "class_types": ["dwujezyczny", "miedzynarodowy"]
+    },
+    {
+      "id": "artystyczny",
+      "label": "artystyczny",
+      "hint": "historia sztuki lub muzyki; zawody kreatywne",
+      "rules": [
+        {
+          "any": ["hsz", "hmuz"]
+        }
+      ],
+      "professions": ["grafi", "fotograf", "reklam", "nagrań", "dźwięk", "mody", "stylist", "multimedi", "fotografii", "poligraf", "animac", "scenograf"]
+    },
+    {
+      "id": "sportowy",
+      "label": "sportowy",
+      "hint": "oddziały sportowe i mistrzostwa sportowego",
+      "class_types": ["sportowy", "mistrzostwa sportowego"]
+    },
+    {
+      "id": "mundurowy",
+      "label": "mundurowy",
+      "hint": "oddziały mundurowe i przygotowania wojskowego",
+      "class_types": ["mundurowy"],
+      "professions": ["pożarnic", "ratown", "bezpieczeństwa"]
+    },
+    {
+      "id": "uslugowy",
+      "label": "usługi i turystyka",
+      "hint": "gastronomia, hotelarstwo, turystyka, uroda",
+      "professions": ["gastronom", "kucharz", "cukier", "hotel", "turyst", "fryzj", "kosmet", "żywieni", "piekarz", "kelner", "usług"]
+    }
+  ],
+  "languages": {
+    "ang": "angielski",
+    "niem": "niemiecki",
+    "fr": "francuski",
+    "fra": "francuski",
+    "hisz": "hiszpański",
+    "hiszp": "hiszpański",
+    "ros": "rosyjski",
+    "wł": "włoski",
+    "wło": "włoski",
+    "łac": "łaciński"
+  },
+  "language_markers": {
+    "(K)": "kontynuacja",
+    "(P)": "od podstaw",
+    "*D": "język klasy dwujęzycznej"
+  },
+  "professions_map": {
+    "Cukiernik": ["uslugowy"],
+    "Elektromechanik pojazdów samochodowych": ["politechniczny"],
+    "Elektryk": ["politechniczny"],
+    "Fotograf": ["artystyczny"],
+    "Fryzjer": ["uslugowy"],
+    "Kelner": ["uslugowy"],
+    "Kucharz": ["uslugowy"],
+    "Lakiernik samochodowy": ["politechniczny"],
+    "Magazynier- logistyk": ["ekonomiczny"],
+    "Mechanik pojazdów samochodowych": ["politechniczny"],
+    "Monter zabudowy i robót wykończeniowych w budownictwie": ["politechniczny"],
+    "Operator procesów introligatorskich": ["artystyczny"],
+    "Pracownik obsługi hotelowej": ["uslugowy"],
+    "Sprzedawca": ["ekonomiczny"],
+    "Technik agroogrodnictwa": ["przyrodniczy"],
+    "Technik analityk": ["przyrodniczy"],
+    "Technik aranżacji wnętrz": ["artystyczny"],
+    "Technik architektury krajobrazu i arborystyki": ["przyrodniczy"],
+    "Technik automatyk": ["politechniczny"],
+    "Technik awionik": ["politechniczny"],
+    "Technik budownictwa": ["politechniczny"],
+    "Technik budowy dróg": ["politechniczny"],
+    "Technik chłodnictwa i klimatyzacji": ["politechniczny"],
+    "Technik cyberbezpieczeństwa": ["informatyczny"],
+    "Technik ekonomista": ["ekonomiczny"],
+    "Technik eksploatacji portów i terminali": ["politechniczny"],
+    "Technik elektroenergetyk transportu szynowego": ["politechniczny"],
+    "Technik elektromobilności": ["politechniczny"],
+    "Technik elektronik": ["politechniczny"],
+    "Technik elektryk": ["politechniczny"],
+    "Technik eletromobilności": ["politechniczny"],
+    "Technik energetyk": ["politechniczny"],
+    "Technik fotografii i multimediów": ["artystyczny"],
+    "Technik geodeta": ["politechniczny"],
+    "Technik gopodarki nieruchomościami": ["ekonomiczny"],
+    "Technik gospodarki odpadami": ["przyrodniczy"],
+    "Technik grafiki i poligrafii cyfrowej": ["artystyczny"],
+    "Technik handlowiec": ["ekonomiczny"],
+    "Technik hotelarstwa": ["uslugowy"],
+    "Technik informatyk": ["informatyczny"],
+    "Technik inżynierii sanitarnej": ["politechniczny"],
+    "Technik księgarstwa": ["ekonomiczny"],
+    "Technik logistyk": ["ekonomiczny"],
+    "Technik lotniskowych służb operacyjnych": ["mundurowy"],
+    "Technik mechanik lotniczy": ["politechniczny"],
+    "Technik mechatronik": ["politechniczny"],
+    "Technik ochrony środowiska": ["przyrodniczy"],
+    "Technik optyki okularowej": ["medyczny"],
+    "Technik organizacji turystyki": ["uslugowy"],
+    "Technik ortopeda": ["medyczny"],
+    "Technik pojazdów samochodowych": ["politechniczny"],
+    "Technik programista": ["informatyczny"],
+    "Technik przemysłu mody": ["artystyczny"],
+    "Technik rachunkowości": ["ekonomiczny"],
+    "Technik realizacji nagłośnień": ["artystyczny"],
+    "Technik realizacji nagrań": ["artystyczny"],
+    "Technik reklamy": ["artystyczny"],
+    "Technik robót wykończeniowych w budownictwie": ["politechniczny"],
+    "Technik spedytor": ["ekonomiczny"],
+    "Technik stylista": ["artystyczny"],
+    "Technik szerokopasmowej komunikacji elektronicznej": ["informatyczny"],
+    "Technik technologii drewna": ["politechniczny"],
+    "Technik technologii żywności": ["przyrodniczy"],
+    "Technik teleinformatyk": ["informatyczny"],
+    "Technik telekomunikacji": ["informatyczny"],
+    "Technik transportu kolejowego": ["politechniczny"],
+    "Technik urządzeń dźwigowych": ["politechniczny"],
+    "Technik urządzeń i systemów energetyki odnawialnej": ["politechniczny"],
+    "Technik usług fryzjerskich": ["uslugowy"],
+    "Technik weterynarii": ["przyrodniczy"],
+    "Technik żywienia i usług gastronomicznych": ["uslugowy"],
+    "Wielozawodowa": [],
+    "złotnik-jubiler": ["artystyczny"],
+    "Technik gospodarki nieruchomościami": ["ekonomiczny"]
   }
 }

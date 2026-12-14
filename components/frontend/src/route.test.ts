@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { decodePolyline, parseResponse, routeQuery, TRANSFER_COST, validPoint } from "./route.ts";
+import { decodePolyline, itineraryStats, parseResponse, routeQuery, TRANSFER_COST, validPoint } from "./route.ts";
 
 test("validates coordinates and rejects invalid departure", () => {
   assert.equal(validPoint({ latitude: 52.2, longitude: 21 }), true);
@@ -91,4 +91,13 @@ test("rejects invalid transit costs and keeps the first result on a score tie", 
     "transit", "2030-01-01T08:00:00Z"), /nieprawidłowy koszt trasy/);
   assert.equal(parseResponse(response([itinerary("first", 600), itinerary("second", 600)]),
     "transit", "2030-01-01T08:00:00Z")?.legs[0].route, "first");
+});
+
+test("itinerary stats count transfers, walking and waiting", () => {
+  const leg = (transit: boolean, duration: number | null) => ({ mode: transit ? "BUS" : "WALK", from: "a", to: "b", route: null, transit, duration, geometry: [] });
+  const itinerary = { start: "2026-12-14T07:30:00+01:00", end: "2026-12-14T08:10:00+01:00", legs: [leg(false, 300), leg(true, 900), leg(true, 600), leg(false, 240)] };
+  assert.deepEqual(itineraryStats(itinerary), { transfers: 1, walkMinutes: 9, waitMinutes: 6 });
+  assert.deepEqual(itineraryStats({ ...itinerary, legs: [leg(false, null)] }), { transfers: 0, walkMinutes: null, waitMinutes: null });
+  const bike = { ...leg(false, 1800), mode: "BICYCLE" };
+  assert.deepEqual(itineraryStats({ ...itinerary, legs: [bike] }), { transfers: 0, walkMinutes: null, waitMinutes: 10 });
 });
