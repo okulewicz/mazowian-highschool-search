@@ -97,7 +97,7 @@ def build(offer, previous_schools=(), previous_classes=(), generated_at=None):
     """Return (schools_doc, classes_doc, report); the previous documents' records are kept."""
     metadata = offer["metadata"]
     validate_metadata(metadata)
-    builder = Builder(previous_schools, previous_classes)
+    builder = Builder(previous_schools, previous_classes, rebuilt=lambda source: source == metadata["source_id"])
     # A new name is a possible rename only for a source that was loaded before; another source's schools are just new.
     builder.registry.flag_unknown_names = any(
         metadata["source_id"] in (s.get("source") or "").split("; ") for s in previous_schools)

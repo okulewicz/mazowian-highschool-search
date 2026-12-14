@@ -112,6 +112,20 @@ class FallbackTest(unittest.TestCase):
             feature("Zespół Szkół nr 9", 20.99, 52.24, street="Ogrodowa", housenumber="1", osm_id=3)]}))
         self.assertEqual((result["geocode_precision"], result["geocode_osm_id"], result["number"]), ("poi_street", "N3", "1"))
 
+    def test_poi_without_its_own_address_is_not_a_street_poi(self):
+        school = dict(SCHOOL, name="Technikum nr 29", street="Ogrodowa")
+        result = gs.geocode_school(school, fake({"szkoła Ogrodowa Warszawa": [
+            feature("Zespół Szkół nr 9", 20.99, 52.24, street="Ogrodowa", osm_id=3)]}))
+        self.assertEqual(result["geocode_status"], "unknown")
+
+    def test_streets_differing_only_in_number_are_different(self):
+        self.assertFalse(gs.streets_compatible("ul. 1 Maja", "3 Maja"))
+        self.assertTrue(gs.streets_compatible("al. 3 Maja", "3 Maja"))
+        self.assertTrue(gs.streets_compatible("gen. J. Zajączka", "Józefa Zajączka"))
+        school = dict(SCHOOL, street="1 Maja")
+        poi = feature("Liceum Testowe nr 1", 20.95, 52.23, street="3 Maja", housenumber="5")
+        self.assertNotIn("number", gs.geocode_school(school, fake([poi])))
+
     def test_complex_named_after_the_patron_is_a_street_poi(self):
         school = dict(SCHOOL, name="Technikum nr 11 im. Piotra Wysockiego", street="Odrowąża", district="Targówek")
         result = gs.geocode_school(school, fake({"Zespół Szkół Wysockiego Warszawa": [

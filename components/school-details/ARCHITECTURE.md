@@ -78,7 +78,9 @@ records. It must not create a separate school identity scheme or scrape rankings
   is that school (name fallback of the contract, no flag; the table has no
   address); two or more candidates are flagged `ambiguous_key` and stay
   unverified in the UI. The flag is derived anew in every run, so a stale one in
-  the previous `schools.json` is dropped.
+  the previous `schools.json` is dropped from every school of the rebuilt source
+  (Warsaw `warsaw-*`, or the offer's `source_id`), also from schools not in the
+  current input.
 - The class type `przygotowania wojskowego` (`PW`) is not in the contract enum, so
   `class_type` is `null` and `class_type_code` keeps `PW` (owner decision needed to
   extend the enum). Rows the parsers could not read have no school and stay in

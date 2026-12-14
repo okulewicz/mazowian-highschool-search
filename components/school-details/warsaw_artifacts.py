@@ -71,15 +71,19 @@ def new_school(district, name, source, cycle, retrieved_at, city=CITY, powiat=No
 
 
 class Builder:
-    def __init__(self, previous_schools, previous_classes, city=CITY, powiat=None):
+    def __init__(self, previous_schools, previous_classes, city=CITY, powiat=None, rebuilt=lambda source: False):
+        """``rebuilt(source_id)`` tells which sources this run derives anew: their schools' ``ambiguous_key``
+        comes from this run only, so a stale one carried forward from the previous publication is dropped."""
         self.schools = {s["school_id"]: copy.deepcopy(s) for s in previous_schools}
+        for record in self.schools.values():
+            if any(rebuilt(s) for s in (record.get("source") or "").split("; ")):
+                record["flags"] = [f for f in record.get("flags") or [] if f != "ambiguous_key"]
         self.previous_classes = list(previous_classes)
         # Outside Warsaw the id's district slot is the city (the record's district stays empty).
         self.registry = IdRegistry({**s, "district": s.get("district") or s.get("city")} for s in self.schools.values())
         self.created_flags = {}
         self.sequence = {}
         self.resolved = {}
-        self.touched = set()
         self.city, self.powiat = city, powiat
 
     def resolve(self, row, name):
@@ -103,10 +107,6 @@ class Builder:
                 record[key] = row[key]
         sources = set(filter(None, (record.get("source") or "").split("; "))) | {source}
         record["source"] = "; ".join(sorted(sources))
-        if resolution.school_id not in self.touched:
-            # ambiguous_key is derived anew in every run; a stale one from the previous publication is dropped.
-            self.touched.add(resolution.school_id)
-            record["flags"] = [f for f in record["flags"] if f != "ambiguous_key"]
         for flag in resolution.flags:
             if flag not in record["flags"]:
                 record["flags"].append(flag)
@@ -179,7 +179,7 @@ def build(plan, points, previous_schools=(), previous_classes=(), generated_at=N
     """Return (schools_doc, classes_doc, report) from parser outputs (either may be None)."""
     if plan is None and points is None:
         raise ValueError("need the plan, the points table or both")
-    builder = Builder(previous_schools, previous_classes)
+    builder = Builder(previous_schools, previous_classes, rebuilt=lambda source: source.startswith("warsaw-"))
     sources, classes, report = [], [], {"plan_unparsed": [], "points_unparsed": []}
     if plan is not None:
         cycle = plan["metadata"].get("admission_cycle")

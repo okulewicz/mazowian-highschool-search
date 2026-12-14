@@ -17,8 +17,9 @@ stop at the first one giving one place:
    house number) is on another street counts only if no candidate is on the stated
    street. Several places here give ``ambiguous`` and stop the search.
 2. Street POI (``"poi_street"``, approximate): in the record's district, one
-   secondary-school POI of another type on the stated street, or one "Zespół Szkół"
-   complex on that street or with the school's patron (the complex hosting it).
+   secondary-school POI of another type addressed (with a house number) on the
+   stated street, or one "Zespół Szkół" complex addressed on that street or with the
+   school's patron (the complex hosting it).
 3. Street (``"street"``, approximate): the stated street itself in the record's
    district; if its OSM segments lie within 1000 m, their centroid.
 
@@ -126,6 +127,10 @@ def street_word(street):
     return words[-1] if words else None
 
 
+def street_numbers(street):
+    return sorted(t for t in street_key(street).split() if t.isdigit())
+
+
 def photon_url(base, query, limit=10, lang="pl"):
     if urllib.parse.urlsplit(base).scheme not in ("http", "https"):
         raise ValueError("geocoder URL must be http or https")
@@ -169,8 +174,14 @@ def same_school(ours, theirs):
 
 
 def streets_compatible(ours, theirs):
+    """Unknown, or the same street: numbers kept ("1 Maja" is not "3 Maja"); the rest may be
+    abbreviated ("gen. J. Zajączka" = "Józefa Zajączka") or contained ("Wysockiego")."""
     a, b = street_key(ours), street_key(theirs)
-    return not a or not b or names_match(a, b) or (street_word(a) is not None and street_word(a) == street_word(b))
+    if not a or not b:
+        return True
+    if street_numbers(a) != street_numbers(b):
+        return False
+    return names_match(a, b) or (street_word(a) is not None and street_word(a) == street_word(b))
 
 
 def same_street(ours, theirs):
@@ -257,7 +268,7 @@ def street_poi_candidates(school, features):
         theirs = school_kind(props.get("name"))
         if not (is_school_poi(feature, school) and in_district(feature, school)):
             continue
-        if same_street(street, props.get("street")) and theirs in (SCHOOL_TYPES | {"complex"}) - {kind}:
+        if same_street(street, address_street(props)) and theirs in (SCHOOL_TYPES | {"complex"}) - {kind}:
             accepted.append(feature)
         elif theirs == "complex" and patron and patron_key(props.get("name")) == patron:
             accepted.append(feature)

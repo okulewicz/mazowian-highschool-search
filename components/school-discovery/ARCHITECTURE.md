@@ -68,9 +68,11 @@ The full file format is in the [data contract](../school-data-format/ARCHITECTUR
      number/patron without conflict; a POI addressed (with a house number) on
      another street counts only if none is on the stated street. Several places
      give `ambiguous` without coordinates.
-  2. `"poi_street"` (approximate): one other secondary school or "Zespół Szkół" on
-     the stated street, or a complex named after the school's patron, in the
-     record's district.
+  2. `"poi_street"` (approximate): one other secondary school or "Zespół Szkół"
+     addressed (with a house number) on the stated street, or a complex named
+     after the school's patron, in the record's district. Streets compare after
+     dropping generic prefixes (ul., al., pl.); numbers must agree ("1 Maja" is
+     not "3 Maja").
   3. `"street"` (approximate): the centroid of the stated street's OSM segments
      in the district if they lie within 1000 m.
   Otherwise `unknown` (the UI says "brak współrzędnych"). The approximation is

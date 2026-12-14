@@ -92,6 +92,15 @@ class BuildTest(unittest.TestCase):
         self.assertEqual({s["school_id"]: s["flags"] for s in schools_doc["records"]}["wola-testowe-liceum-nr-1"], [])
         self.assertEqual(report["ambiguous_key"], [])
 
+    def test_stale_ambiguous_key_of_a_carried_forward_school_is_dropped(self):
+        gone = dict(self.schools["wola-testowe-liceum-nr-1"], school_id="wola-zamknieta-szkola", name="Zamknięta Szkoła",
+                    source="warsaw-plan-2025-2026", flags=["ambiguous_key", "possible_rename"])
+        other = dict(gone, school_id="piaseczno-szkola", source="omikron-powiat-piaseczynski-2026-2027")
+        schools_doc, _, _ = build(previous_schools=[gone, other])
+        flags = {s["school_id"]: s["flags"] for s in schools_doc["records"]}
+        self.assertEqual(flags["wola-zamknieta-szkola"], ["possible_rename"])
+        self.assertEqual(flags["piaseczno-szkola"], ["ambiguous_key", "possible_rename"])
+
     def test_points_record_values_and_kind(self):
         first = next(c for c in self.classes if c["class_label_raw"].startswith("1A - (O) - mat"))
         self.assertEqual((first["min_points"], first["max_points"], first["median_points"]), (150.5, 190, 171.25))
