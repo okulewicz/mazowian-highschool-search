@@ -55,11 +55,13 @@ test("language rows normalize Warsaw source prefixes and track notation without 
     { school_id: schoolId, class_id: "a", class_code: "A", language_track_raw: "ang (K) - język niem (P) - xx" },
     { school_id: schoolId, class_id: "b", class_code: "B", language_track_raw: "jęz. niemiecki", bilingual_language: "język niemiecki" },
     { school_id: schoolId, class_id: "c", class_code: "C", language_track_raw: "Technik informatyk/jęz. angielski" },
+    { school_id: schoolId, class_id: "d", class_code: "D", language_track_raw: "ang. - niem.", bilingual_language: "ang. - niem." },
   ], config);
   assert.deepEqual(row(compareTable(school.classes.map((item) => ({ school, item }))), "Język"), [
     "angielski (kontynuacja)\nniemiecki (od podstaw)\nxx",
     "niemiecki (wiodący w klasie dwujęzycznej)",
     "angielski",
+    "angielski (wiodący w klasie dwujęzycznej)\nniemiecki",
   ]);
 });
 

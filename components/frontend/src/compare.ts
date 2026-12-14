@@ -27,7 +27,8 @@ const decimal = (value: number | null) => (value === null ? unknown : String(val
 
 function comparisonLanguages(item: ClassView): string {
   const lines = item.languages?.split(", ") ?? [];
-  const main = item.bilingualLanguage;
+  // Warsaw data gives the whole track ("ang. - niem."); its first language leads the bilingual class.
+  const main = item.bilingualLanguage?.split(", ")[0].replace(/ \([^)]*\)$/, "");
   if (item.bilingual && main) {
     const index = lines.findIndex((line) => line === main || line.startsWith(`${main} (`));
     if (index === -1) lines.push(`${main} (wiodący w klasie dwujęzycznej)`);
