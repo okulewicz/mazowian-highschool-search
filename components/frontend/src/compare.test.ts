@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { MAX_COMPARED, compareKey, compareTable, pointsMargin, toggleCompare } from "./compare.ts";
+import { MAX_COMPARED, compareKey, compareTable, pointsMargin, scoreStyle, toggleCompare } from "./compare.ts";
 import { parseTagConfig } from "./profile-tags.ts";
-import { buildSchools, parseEnvelope } from "./school-classes.ts";
-const MISSING = "Oficjalnych progów nie ma - nie znaleziono źródła oficjalnych progów. Znasz je? Zgłoś w issue";
+import { buildSchools, parseEnvelope, type Threshold } from "./school-classes.ts";
 
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const config = parseTagConfig(read("../config/profile-tags.json"));
@@ -31,8 +30,12 @@ test("side-by-side rows: thresholds with kind, profile, languages, bilingual, se
   const table = compareTable([{ ...first, travel: { minutes: 40 } }, second]);
   assert.equal(table.headers.length, 2);
   assert.deepEqual(row(table, "Szkoła"), ["Liceum Testowe nr 1", "Liceum Testowe nr 1"]);
-  assert.equal(row(table, "Próg")[0], "Próg zakwalifikowanych 2026: min 150,5, mediana 171,25, max 190 (skala 200 pkt).");
-  assert.equal(row(table, "Próg")[1], MISSING);
+  assert.deepEqual(row(table, "Próg 2026 min"), ["150,5", "—"]);
+  assert.deepEqual(row(table, "Próg 2026 med"), ["171,25", "—"]);
+  assert.deepEqual(row(table, "Próg 2026 max"), ["190", "—"]);
+  assert.equal(table.rows.some((item) => item.label === "Próg"), false);
+  assert.equal(table.missingThreshold, true);
+  assert.deepEqual(table.notes, ["Rodzaj progu: zakwalifikowanych (kolumna 1)."]);
   assert.deepEqual(row(table, "Przedmioty rozszerzone / zawód"), ["matematyka, geografia, j. angielski", "biologia, chemia, j. angielski"]);
   assert.deepEqual(row(table, "Język"), ["angielski, niemiecki", "angielski, hiszpański"]);
   assert.deepEqual(row(table, "Klasa dwujęzyczna"), ["nie", "tak (hiszpański)"]);
@@ -52,11 +55,12 @@ test("a class without source metadata says so instead of guessing", () => {
 
 test("unknown values say so and a published 0 is never shown", () => {
   const table = compareTable([entry("mokotow-technikum-testowe-2", "c-tech-2026")]);
-  assert.equal(row(table, "Próg")[0], MISSING);
+  assert.deepEqual(table.rows.filter((item) => item.label.startsWith("Próg")).map((item) => item.cells[0]), ["—", "—", "—"]);
+  assert.equal(table.missingThreshold, true);
   assert.equal(row(table, "Kierunek")[0], "informatyczny");
   assert.equal(row(table, "Przedmioty rozszerzone / zawód")[0], "Technik programista");
   assert.equal(row(compareTable([entry("ursynow-branzowa-testowa-3", "c-bs-2026")]), "Przedmioty rozszerzone / zawód")[0], "Kucharz");
-  assert.ok(!row(table, "Próg")[0].includes(" 0"));
+  assert.ok(table.rows.every((item) => !item.cells.includes("0")));
 });
 
 test("warns about mixed threshold kinds and years and unverified data", () => {
@@ -82,4 +86,55 @@ test("the user's points are shown against last round's minimum, never as a predi
   assert.deepEqual(row(table, "Twoje punkty a próg"), ["9,5 pkt powyżej zeszłorocznego minimum"]);
   assert.deepEqual(row(table, "Kierunek"), ["Ekonomiczny"]);
   assert.deepEqual(row(table, "Profil szkoły"), ["wyrównany"]);
+});
+const withThreshold = (patch: Partial<Threshold>) => {
+  const base = entry("wola-liceum-testowe-1", "c-1a-2026");
+  return { ...base, item: { ...base.item, threshold: { ...base.item.threshold, ...patch } } };
+};
+const thresholdCells = (table: ReturnType<typeof compareTable>) =>
+  table.rows.filter((item) => item.label.startsWith("Próg ")).map((item) => [item.label, item.cells, item.scores]);
+
+test("threshold rows: min, med and max numbers only, missing max is a dash, never 0", () => {
+  const onlyMin = entry("unknown-school-9", "c-orphan-2026");
+  assert.deepEqual(thresholdCells(compareTable([entry("wola-liceum-testowe-1", "c-1a-2026"), onlyMin])), [
+    ["Próg 2026 min", ["150,5", "140"], [150.5, 140]],
+    ["Próg 2026 med", ["171,25", "—"], [171.25, null]],
+    ["Próg 2026 max", ["190", "—"], [190, null]],
+  ]);
+});
+
+test("an asterisk marks source notes, per statistic when the note names it, with a footnote", () => {
+  const table = compareTable([withThreshold({ note: "max: Laureat" }), entry("wola-liceum-testowe-1", "c-1c-2026")]);
+  assert.deepEqual(thresholdCells(table).map(([, cells]) => cells), [["150,5", "—*"], ["171,25", "—*"], ["190*", "—*"]]);
+  assert.deepEqual(table.notes, [
+    "Rodzaj progu: zakwalifikowanych (kolumna 1).",
+    "* Kolumna 1 (Liceum Testowe nr 1: 1A - (O) - mat, geo, ang (ang - niem)): uwaga ze źródła: max: Laureat.",
+    "* Kolumna 2 (Liceum Testowe nr 1: 1C - (S) - mat, fiz, ang): uwaga ze źródła: Laureat.",
+  ]);
+});
+
+test("values above the 200-point scale keep their raw numbers and note but are not coloured as comparable", () => {
+  const table = compareTable([withThreshold({ min: 590, median: 670, max: 830, scale: null, note: "powyżej 200 pkt: skala nieznana" })]);
+  assert.deepEqual(thresholdCells(table), [
+    ["Próg 2026 min", ["590*"], [null]], ["Próg 2026 med", ["670*"], [null]], ["Próg 2026 max", ["830*"], [null]],
+  ]);
+  assert.match(table.notes.join(" "), /powyżej 200 pkt: skala nieznana/);
+  assert.deepEqual(thresholdCells(compareTable([withThreshold({ max: 205 })]))[2], ["Próg 2026 max", ["205"], [205]]);
+});
+
+test("another year's or an unknown year's threshold is not shown under the newest year", () => {
+  const old = withThreshold({ year: "2025", min: 120, median: 150, max: 180 });
+  const table = compareTable([entry("wola-liceum-testowe-1", "c-1a-2026"), old, withThreshold({ year: null })]);
+  assert.deepEqual(thresholdCells(table).map(([, cells]) => cells), [["150,5", "—*", "—*"], ["171,25", "—*", "—*"], ["190", "—*", "—*"]]);
+  assert.match(table.notes[1], /^\* Kolumna 2 .*próg z roku 2025, więc nie wpisano go w wiersze 2026\. Próg zakwalifikowanych 2025: min 120/);
+  assert.match(table.notes[2], /^\* Kolumna 3 .*rok progu nieznany, więc nie wpisano go w wiersze 2026\./);
+  assert.equal(compareTable([withThreshold({ year: "2025" })]).rows.some((item) => item.label === "Próg 2025 min"), true);
+});
+
+test("colours: black below 100, soft green at 100, yellow at 150, red from 200 (clamped)", () => {
+  assert.deepEqual(scoreStyle(99.9), { color: "#000000", background: null });
+  assert.deepEqual(scoreStyle(100), { color: "hsl(130 65% 22%)", background: "hsl(130 75% 87%)" });
+  assert.deepEqual(scoreStyle(150), { color: "hsl(50 65% 22%)", background: "hsl(50 75% 87%)" });
+  assert.deepEqual(scoreStyle(200), { color: "hsl(0 65% 22%)", background: "hsl(0 75% 87%)" });
+  assert.deepEqual(scoreStyle(250), scoreStyle(200));
 });

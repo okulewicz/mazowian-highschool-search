@@ -1,5 +1,5 @@
 import tagConfigFile from "../config/profile-tags.json";
-import { MAX_COMPARED, compareKey, compareTable, pointsMargin, toggleCompare } from "./compare";
+import { MAX_COMPARED, NOTE_MARK, compareKey, compareTable, pointsMargin, scoreStyle, toggleCompare } from "./compare";
 import { missingThresholdNotice } from "./missing-threshold";
 import { recordSourceText } from "./provenance";
 import { parseTagConfig, type TagConfig } from "./profile-tags";
@@ -291,12 +291,23 @@ function compareView(
     const tr = document.createElement("tr");
     const th = text("th", row.label);
     th.setAttribute("scope", "row");
-    tr.append(th, ...row.cells.map((cell, index) => row.label === "Próg" && isMissingThreshold(entries[index].item.threshold)
-      ? missingThresholdNotice("td", "warning")
-      : text("td", cell, row.label === "Próg" && entries[index].item.threshold.min === null ? "warning" : undefined)));
+    tr.append(th, ...row.cells.map((cell, index) => {
+      const td = text("td", cell);
+      const value = row.scores?.[index];
+      if (row.scores) td.className = "score";
+      if (value != null) {
+        const style = scoreStyle(value);
+        td.style.color = style.color;
+        if (style.background) td.style.background = style.background;
+      }
+      if (row.scores && cell.endsWith(NOTE_MARK)) td.setAttribute("aria-describedby", "compare-notes");
+      return td;
+    }));
     return tr;
   });
-  return { head, body, warnings: table.warnings };
+  const notes = table.notes.map((note) => text("li", note));
+  if (table.missingThreshold) notes.push(missingThresholdNotice("li", "warning"));
+  return { head, body, warnings: table.warnings, notes };
 }
 
 function readFilters(): Filters {
@@ -421,6 +432,7 @@ export async function setupClassesView(context: Context) {
       el<HTMLElement>("compare-warnings").replaceChildren();
       el<HTMLTableSectionElement>("compare-head").replaceChildren();
       el<HTMLTableSectionElement>("compare-body").replaceChildren();
+      el<HTMLElement>("compare-notes").replaceChildren();
       return;
     }
     const profiles = new Map([...specializations].flatMap(([id, spec]) => (spec ? [[id, spec.text] as [string, string]] : [])));
@@ -435,6 +447,7 @@ export async function setupClassesView(context: Context) {
     el<HTMLElement>("compare-warnings").replaceChildren(...tableView.warnings.map((warning) => text("li", warning, "warning")));
     el<HTMLTableSectionElement>("compare-head").replaceChildren(tableView.head);
     el<HTMLTableSectionElement>("compare-body").replaceChildren(...tableView.body);
+    el<HTMLElement>("compare-notes").replaceChildren(...tableView.notes);
   }
 
   function render() {
