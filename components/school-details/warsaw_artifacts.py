@@ -79,6 +79,7 @@ class Builder:
         self.created_flags = {}
         self.sequence = {}
         self.resolved = {}
+        self.touched = set()
         self.city, self.powiat = city, powiat
 
     def resolve(self, row, name):
@@ -102,6 +103,10 @@ class Builder:
                 record[key] = row[key]
         sources = set(filter(None, (record.get("source") or "").split("; "))) | {source}
         record["source"] = "; ".join(sorted(sources))
+        if resolution.school_id not in self.touched:
+            # ambiguous_key is derived anew in every run; a stale one from the previous publication is dropped.
+            self.touched.add(resolution.school_id)
+            record["flags"] = [f for f in record["flags"] if f != "ambiguous_key"]
         for flag in resolution.flags:
             if flag not in record["flags"]:
                 record["flags"].append(flag)
@@ -115,6 +120,10 @@ class Builder:
         return self.sequence[key]
 
 
+def id_status(record, resolution):
+    return "confirmed" if record.get("street") and record.get("school_type") and not resolution.flags else "provisional"
+
+
 def plan_class(builder, row, cycle, source, meta):
     record, resolution = builder.school(row, row["name"], source, cycle, meta.get("retrieved_at"))
     detail = row.get("profession_or_language_raw")
@@ -126,7 +135,7 @@ def plan_class(builder, row, cycle, source, meta):
     return {
         "class_id": "%s-%s-%s%s" % (record["school_id"], cycle.replace("/", "-"), key, "" if number == 1 else "-%d" % number),
         "school_id": record["school_id"], "school_year": cycle,
-        "id_status": "confirmed" if record.get("street") and record.get("school_type") and not resolution.flags else "provisional",
+        "id_status": id_status(record, resolution),
         "class_label_raw": "%s - %s" % (code, detail) if detail else code,
         "class_code": None, "class_type": class_type, "class_type_code": code,
         "extended_subjects": None, "language_track_raw": row.get("language_track_raw"), "languages": None,
@@ -141,7 +150,7 @@ def plan_class(builder, row, cycle, source, meta):
 
 
 def points_class(builder, row, cycle, source, meta):
-    record, _ = builder.school(row, row["school"], source, cycle, meta.get("retrieved_at"))
+    record, resolution = builder.school(row, row["school"], source, cycle, meta.get("retrieved_at"))
     year = cycle.replace("/", "-")
     code = row["class_code"]
     number = builder.next_number(record["school_id"], cycle, "points:" + code)
@@ -153,7 +162,7 @@ def points_class(builder, row, cycle, source, meta):
                 and all(v is not None for v in values.values()) and not note)
     return {
         "class_id": "%s-%s-%s%s" % (record["school_id"], year, code, "" if number == 1 else "-%d" % number),
-        "school_id": record["school_id"], "school_year": cycle, "id_status": "provisional",
+        "school_id": record["school_id"], "school_year": cycle, "id_status": id_status(record, resolution),
         "class_label_raw": row["class_label"], "class_code": code, "class_type": class_type,
         "extended_subjects": row.get("extended_subjects"), "language_track_raw": languages,
         "languages": languages.split(" - ") if languages else None,

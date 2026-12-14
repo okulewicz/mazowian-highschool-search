@@ -72,11 +72,13 @@ records. It must not create a separate school identity scheme or scrape rankings
   the start year of the cycle (exactly one cycle in the table footer is required).
   A threshold of `0` or a missing one is `null`; `Laureat` and similar cells go to
   `points_note` (`max: Laureat`); such a record is `parse_status: partial`.
-- `id_status` is `confirmed` only for plan classes of a school with street and type
-  and no flag; points classes and schools without an address are `provisional`.
-  A points-table school that matches a plan school by district and name is flagged
-  `ambiguous_key` (the table has no address), as the contract requires, so the UI
-  shows these as unverified until RSPO confirms them.
+- `id_status` is `confirmed` for classes (plan or points) of a school with street
+  and type and no flag; schools without an address are `provisional`. A
+  points-table school that matches exactly one plan school by district and name
+  is that school (name fallback of the contract, no flag; the table has no
+  address); two or more candidates are flagged `ambiguous_key` and stay
+  unverified in the UI. The flag is derived anew in every run, so a stale one in
+  the previous `schools.json` is dropped.
 - The class type `przygotowania wojskowego` (`PW`) is not in the contract enum, so
   `class_type` is `null` and `class_type_code` keeps `PW` (owner decision needed to
   extend the enum). Rows the parsers could not read have no school and stay in

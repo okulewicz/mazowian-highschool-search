@@ -7,19 +7,23 @@ import urllib.parse
 import geocode_schools as gs
 
 
-def feature(name, lon, lat, street=None, osm_id=1, osm_key="amenity", osm_value="school", city="Warszawa"):
+def feature(name, lon, lat, street=None, osm_id=1, osm_key="amenity", osm_value="school", city="Warszawa",
+            housenumber=None, district=None, postcode=None):
     props = {"name": name, "osm_key": osm_key, "osm_value": osm_value, "osm_type": "N", "osm_id": osm_id, "city": city}
-    if street:
-        props["street"] = street
+    for key, value in (("street", street), ("housenumber", housenumber), ("district", district), ("postcode", postcode)):
+        if value:
+            props[key] = value
     return {"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]}, "properties": props}
 
 
 def fake(features):
+    """Photon stub: a list answers every query; a dict answers by query (missing queries get nothing)."""
     seen = []
 
     def fetch(query):
         seen.append(query)
-        return {"type": "FeatureCollection", "features": features}
+        found = features.get(query, []) if isinstance(features, dict) else features
+        return {"type": "FeatureCollection", "features": found}
 
     fetch.seen = seen
     return fetch
@@ -53,8 +57,8 @@ class GeocodeSchoolTest(unittest.TestCase):
 
     def test_street_narrows_candidates(self):
         result = gs.geocode_school(SCHOOL, fake([
-            feature("Liceum Testowe nr 1", 20.95, 52.23, street="Przykładowa", osm_id=1),
-            feature("Liceum Testowe nr 1", 21.10, 52.20, street="Inna", osm_id=2)]))
+            feature("Liceum Testowe nr 1", 20.95, 52.23, street="Przykładowa", housenumber="5", osm_id=1),
+            feature("Liceum Testowe nr 1", 21.10, 52.20, street="Inna", housenumber="9", osm_id=2)]))
         self.assertEqual((result["geocode_status"], result["lon"]), ("matched", 20.95))
 
     def test_nearby_duplicates_of_one_complex_are_one_match(self):
@@ -74,7 +78,76 @@ class GeocodeSchoolTest(unittest.TestCase):
         self.assertEqual(result["geocode_status"], "matched")
 
 
+class FallbackTest(unittest.TestCase):
+    LELEWEL = dict(SCHOOL, name="XLI Liceum Ogólnokształcące im. Joachima Lelewela", street="Kiwerska", district="Bielany")
+
+    def test_roman_number_is_retried_in_arabic_form(self):
+        fetch = fake({"41 Liceum Ogólnokształcące Warszawa": [
+            feature("41 Liceum Ogólnokształcące im. J. Lelewela", 20.97, 52.28, district="Bielany")]})
+        result = gs.geocode_school(self.LELEWEL, fetch)
+        self.assertEqual((result["geocode_status"], result["geocode_precision"], result["lat"]), ("matched", "poi", 52.28))
+        self.assertIn("XLI Liceum Ogólnokształcące Warszawa", fetch.seen)
+
+    def test_conflicting_number_or_district_is_rejected(self):
+        for bad in (feature("Liceum Ogólnokształcące nr 42 im. Joachima Lelewela", 20.97, 52.28),
+                    feature("41 Liceum Ogólnokształcące", 20.97, 52.28, district="Mokotów")):
+            self.assertEqual(gs.geocode_school(self.LELEWEL, fake([bad]))["geocode_status"], "unknown")
+
+    def test_glued_roman_number_and_divisions_are_ignored(self):
+        school = dict(SCHOOL, name="XLIVLiceum Ogólnokształcące z Oddziałami Dwujęzycznymi im. Stefana Banacha")
+        result = gs.geocode_school(school, fake([feature("XLIV Liceum Ogólnokształcące im. Stefana Banacha", 21.03, 52.20)]))
+        self.assertEqual(result["geocode_precision"], "poi")
+
+    def test_matching_name_in_another_photon_district_is_accepted(self):
+        school = dict(SCHOOL, name="CLVI Liceum Ogólnokształcące Integracyjne", district="Mokotów")
+        result = gs.geocode_school(school, fake([
+            feature("CLVI Liceum Ogólnokształcące Integracyjne w Warszawie", 21.04, 52.21, district="Śródmieście")]))
+        self.assertEqual(result["geocode_precision"], "poi")
+
+    def test_complex_on_the_stated_street_is_a_labelled_street_poi(self):
+        school = dict(SCHOOL, name="Technikum nr 29", street="Ogrodowa")
+        result = gs.geocode_school(school, fake({"szkoła Ogrodowa Warszawa": [
+            feature("Szkoła Podstawowa nr 5", 20.98, 52.24, street="Ogrodowa", osm_id=1),
+            feature("Technikum nr 3", 20.97, 52.25, street="Ogrodowa", osm_id=2),
+            feature("Zespół Szkół nr 9", 20.99, 52.24, street="Ogrodowa", housenumber="1", osm_id=3)]}))
+        self.assertEqual((result["geocode_precision"], result["geocode_osm_id"], result["number"]), ("poi_street", "N3", "1"))
+
+    def test_complex_named_after_the_patron_is_a_street_poi(self):
+        school = dict(SCHOOL, name="Technikum nr 11 im. Piotra Wysockiego", street="Odrowąża", district="Targówek")
+        result = gs.geocode_school(school, fake({"Zespół Szkół Wysockiego Warszawa": [
+            feature("Zespół Szkół im. Piotra Wysockiego", 21.03, 52.28, osm_key="building", district="Targówek")]}))
+        self.assertEqual((result["geocode_precision"], result["lat"]), ("poi_street", 52.28))
+
+    def test_short_street_gives_approximate_centroid_long_street_unknown(self):
+        school = dict(SCHOOL, name="Branżowa Szkoła I stopnia nr 39", street="Ożarowska")
+        road = lambda lon, i: feature("Ożarowska", lon, 52.24, osm_key="highway", osm_value="residential", osm_id=i)
+        result = gs.geocode_school(school, fake({"Ożarowska Warszawa": [road(20.950, 1), road(20.954, 2)]}))
+        self.assertEqual((result["geocode_status"], result["geocode_precision"]), ("matched", "street"))
+        self.assertAlmostEqual(result["lon"], 20.952)
+        result = gs.geocode_school(school, fake({"Ożarowska Warszawa": [road(20.95, 1), road(20.97, 2)]}))
+        self.assertEqual(result["geocode_status"], "unknown")
+
+    def test_osm_address_fills_only_an_empty_source_address(self):
+        poi = feature("Liceum Testowe nr 1", 20.95, 52.23, street="Przykładowa", housenumber="5", postcode="01-001")
+        result = gs.geocode_school(SCHOOL, fake([poi]))
+        self.assertEqual((result["number"], result["postcode"], result["address_source"]), ("5", "01-001", "geocoder"))
+        result = gs.geocode_school(dict(SCHOOL, number="7"), fake([poi]))
+        self.assertNotIn("number", result)
+
+
 class GeocodeAllTest(unittest.TestCase):
+    def test_upgrade_keeps_an_approximate_match_unless_a_finer_one_is_found(self):
+        approx = dict(SCHOOL, lat=52.1, lon=21.0, geocode_status="matched", geocode_precision="street")
+        gs.geocode_all([approx], fake([]), upgrade=True)
+        self.assertEqual((approx["lat"], approx["geocode_precision"]), (52.1, "street"))
+        gs.geocode_all([approx], fake([feature("Liceum Testowe nr 1", 20.95, 52.23)]), upgrade=True)
+        self.assertEqual((approx["lat"], approx["geocode_precision"]), (52.23, "poi"))
+
+    def test_source_coordinates_are_never_replaced(self):
+        given = dict(SCHOOL, lat=52.1, lon=21.0, geocode_status="matched", geocode_precision="source")
+        gs.geocode_all([given], fake([feature("Liceum Testowe nr 1", 20.95, 52.23)]), force=True)
+        self.assertEqual(given["lat"], 52.1)
+
     def test_numbered_school_does_not_match_a_longer_number(self):
         school = dict(SCHOOL, name="Liceum nr 1")
         result = gs.geocode_school(school, fake([feature("Liceum nr 10", 20.95, 52.23)]))

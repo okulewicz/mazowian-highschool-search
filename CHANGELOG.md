@@ -7,6 +7,17 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- Geocoding fallbacks (`school-discovery/geocode_schools.py`): Photon name variants
+  (Arabic numbers, "nr N", without patron or "z Oddziałami ...", type + patron), POIs
+  matched by type with number/patron, named school buildings, then labelled approximations
+  `geocode_precision: poi_street` (another school or the complex on the stated street, or the
+  complex named after the patron) and `street` (street centroid within 1000 m); empty
+  `number`/`postcode` filled from OSM with `address_source: geocoder`; `--upgrade` retries
+  approximate matches; source coordinates are never replaced. Schema lists the geocode fields.
+  The Warsaw writer matches a points-table school to the single plan school with the same
+  district and name without `ambiguous_key` (name fallback, issue #41), confirms its points
+  class ids, and drops stale `ambiguous_key` flags on republication.
+
 - Powiat piaseczynski (Omikron) next to Warsaw in the local demo: shared writer
   `school-details/source_artifacts.py` for sources outside Warsaw (`school_id`s from the
   common id function, `null` never 0, `unparsed` with a reason, per-record source and date,

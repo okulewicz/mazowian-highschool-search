@@ -40,12 +40,12 @@ class ResolveTest(unittest.TestCase):
         self.assertTrue(b.created and c.created)
         self.assertEqual(b.flags, [])
 
-    def test_unknown_address_keeps_match_and_flags_ambiguous_key(self):
+    def test_unknown_address_with_one_candidate_falls_back_to_name_without_flag(self):
         registry = sid.IdRegistry()
         known = registry.resolve("Wola", "Testowe Liceum nr 1", street="Przykladowa", school_type="LO")
         points_only = registry.resolve("Wola", "Testowe Liceum nr 1")
         self.assertEqual(points_only.school_id, known.school_id)
-        self.assertEqual(points_only.flags, ["ambiguous_key"])
+        self.assertEqual(points_only.flags, [])
         self.assertFalse(points_only.created)
 
     def test_unknown_address_with_two_candidates_is_flagged_not_guessed_silently(self):
