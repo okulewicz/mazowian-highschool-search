@@ -104,12 +104,12 @@ test("approximate school locations are labelled; commute details describe how de
     [{ school_id: "s", class_id: "c", school_year: "2026/2027" }]);
   assert.equal(isApproximate(school), true);
   assert.equal(travelText(school, { minutes: 35, transfers: 0, walkMinutes: 8, waitMinutes: 2 }),
-    "Dojazd (szacunek OTP): 35 min. 0 przesiadek, 8 min pieszo, 2 min czekania - łatwy. Lokalizacja szkoły przybliżona.");
+    "35 min (bez przesiadek, 8 min pieszo, 2 min czekania, łatwy; lokalizacja przybliżona)");
   assert.equal(travelBurden({ minutes: 50, transfers: 1, walkMinutes: 10, waitMinutes: 5 }), "średni");
   assert.equal(travelBurden({ minutes: 70, transfers: 2, walkMinutes: 10, waitMinutes: 5 }), "uciążliwy");
   assert.equal(travelBurden({ minutes: 40 }), null);
   assert.equal(travelBurden({ minutes: 30, transfers: 0, walkMinutes: null, waitMinutes: null }), null);
-  assert.equal(travelText(school, { minutes: 40 }), "Dojazd (szacunek OTP): 40 min. Lokalizacja szkoły przybliżona.");
+  assert.equal(travelText(school, { minutes: 40 }), "40 min (lokalizacja przybliżona)");
 });
 
 test("sorts by threshold or travel time, unknown values last", () => {

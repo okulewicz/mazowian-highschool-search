@@ -27,7 +27,7 @@ test("selection toggles, is capped and keeps order", () => {
 
 test("side-by-side rows: thresholds with kind, profile, languages, bilingual, seats and commute", () => {
   const first = entry("wola-liceum-testowe-1", "c-1a-2026"), second = entry("wola-liceum-testowe-1", "c-1b-2026");
-  const table = compareTable([{ ...first, travel: { minutes: 40 } }, second]);
+  const table = compareTable([{ ...first, travel: { transit: { minutes: 40 }, bike: { minutes: 20 } } }, second]);
   assert.equal(table.headers.length, 2);
   assert.deepEqual(row(table, "Szkoła"), ["Liceum Testowe nr 1", "Liceum Testowe nr 1"]);
   assert.deepEqual(row(table, "Próg 2026 min"), ["150,5", "—"]);
@@ -37,15 +37,44 @@ test("side-by-side rows: thresholds with kind, profile, languages, bilingual, se
   assert.equal(table.missingThreshold, true);
   assert.deepEqual(table.notes, ["Rodzaj progu: zakwalifikowanych (kolumna 1)."]);
   assert.deepEqual(row(table, "Przedmioty rozszerzone / zawód"), ["matematyka, geografia, j. angielski", "biologia, chemia, j. angielski"]);
-  assert.deepEqual(row(table, "Język"), ["angielski, niemiecki", "angielski, hiszpański"]);
-  assert.deepEqual(row(table, "Klasa dwujęzyczna"), ["nie", "tak (hiszpański)"]);
+  assert.deepEqual(row(table, "Język"), ["angielski\nniemiecki", "angielski\nhiszpański (wiodący w klasie dwujęzycznej)"]);
+  assert.deepEqual(row(table, "Klasa dwujęzyczna"), ["nie", "tak"]);
   assert.deepEqual(row(table, "Miejsca"), ["32", "16"]);
   assert.deepEqual(row(table, "Kierunek"), ["ekonomiczny", "medyczny, jezykowy"]);
   assert.deepEqual(row(table, "Profil szkoły"), ["za mało progów, by ocenić", "za mało progów, by ocenić"]);
   assert.equal(table.rows.some((item) => item.label === "Twoje punkty a próg"), false);
-  assert.deepEqual(row(table, "Dojazd"), ["Dojazd (szacunek OTP): 40 min.", "Dojazd: nie obliczono."]);
+  assert.deepEqual(row(table, "Dojazd komunikacją"), ["40 min", "nie obliczono"]);
+  assert.deepEqual(row(table, "Dojazd rowerem"), ["20 min", "nie obliczono"]);
   assert.match(row(table, "Źródło danych")[0], /^Źródło: synthetic-fixture \(dane syntetyczne\), pobrano 2026-12-13T10:00:00Z\.$/);
   assert.match(row(table, "Źródło danych")[1], /^Źródło: synthetic-fixture \(dane syntetyczne\), pobrano /);
+});
+
+test("language rows normalize Warsaw source prefixes and track notation without dropping unknown tokens", () => {
+  const schoolId = "wola-liceum-testowe-1";
+  const [school] = buildSchools([{ school_id: schoolId, school_type: "technikum" }], [
+    { school_id: schoolId, class_id: "a", class_code: "A", language_track_raw: "ang (K) - język niem (P) - xx" },
+    { school_id: schoolId, class_id: "b", class_code: "B", language_track_raw: "jęz. niemiecki", bilingual_language: "język niemiecki" },
+    { school_id: schoolId, class_id: "c", class_code: "C", language_track_raw: "Technik informatyk/jęz. angielski" },
+    { school_id: schoolId, class_id: "d", class_code: "D", language_track_raw: "ang. - niem.", bilingual_language: "ang. - niem." },
+  ], config);
+  assert.deepEqual(row(compareTable(school.classes.map((item) => ({ school, item }))), "Język"), [
+    "angielski (kontynuacja)\nniemiecki (od podstaw)\nxx",
+    "niemiecki (wiodący w klasie dwujęzycznej)",
+    "angielski",
+    "angielski (wiodący w klasie dwujęzycznej)\nniemiecki",
+  ]);
+});
+
+test("commute rows keep route outcomes separate and label a walking fallback", () => {
+  const first = entry("wola-liceum-testowe-1", "c-1a-2026");
+  const missing = entry("mokotow-technikum-testowe-2", "c-tech-2026");
+  const table = compareTable([
+    { ...first, travel: { transit: { minutes: 34, onFootOnly: true }, bike: { status: "noroute" } } },
+    { ...first, travel: { transit: { status: "error" } } },
+    missing,
+  ]);
+  assert.deepEqual(row(table, "Dojazd komunikacją"), ["34 min (tylko pieszo)", "błąd wyznaczania trasy", "brak lokalizacji"]);
+  assert.deepEqual(row(table, "Dojazd rowerem"), ["brak trasy", "nie obliczono", "brak lokalizacji"]);
 });
 
 test("a class without source metadata says so instead of guessing", () => {

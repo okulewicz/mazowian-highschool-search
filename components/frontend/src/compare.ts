@@ -3,7 +3,7 @@ import { isMissingThreshold, thresholdText, travelText, type ClassView, type Sch
 import { recordSourceText } from "./provenance.ts";
 
 export const MAX_COMPARED = 6;
-export type CompareEntry = { school: SchoolView; item: ClassView; travel?: Travel };
+export type CompareEntry = { school: SchoolView; item: ClassView; travel?: { transit?: Travel; bike?: Travel } };
 export type CompareOptions = {
   // Direction id -> label, the school profile text per school id, and the user's own points.
   labels?: Record<string, string>; profiles?: Map<string, string>; myPoints?: number | null;
@@ -24,6 +24,18 @@ export function toggleCompare(keys: string[], key: string, max = MAX_COMPARED): 
 
 const unknown = "brak danych";
 const decimal = (value: number | null) => (value === null ? unknown : String(value).replace(".", ","));
+
+function comparisonLanguages(item: ClassView): string {
+  const lines = item.languages?.split(", ") ?? [];
+  // Warsaw data gives the whole track ("ang. - niem."); its first language leads the bilingual class.
+  const main = item.bilingualLanguage?.split(", ")[0].replace(/ \([^)]*\)$/, "");
+  if (item.bilingual && main) {
+    const index = lines.findIndex((line) => line === main || line.startsWith(`${main} (`));
+    if (index === -1) lines.push(`${main} (wiodący w klasie dwujęzycznej)`);
+    else lines[index] = `${lines[index]} (wiodący w klasie dwujęzycznej)`;
+  }
+  return lines.join("\n") || unknown;
+}
 
 // Margin of the user's points over last round's minimum; context, not a prediction.
 export function pointsMargin(myPoints: number | null | undefined, item: ClassView): string | null {
@@ -111,13 +123,14 @@ export function compareTable(entries: CompareEntry[], options: CompareOptions = 
     ["Kierunek", ({ item }) => (item.tags.length ? item.tags.map(label).join(", ") : unknown)],
     ["Przedmioty rozszerzone / zawód", ({ item }) => item.profile ?? unknown],
     ["Typ oddziału", ({ item }) => item.classType ?? unknown],
-    ["Język", ({ item }) => item.languages ?? unknown],
-    ["Klasa dwujęzyczna", ({ item }) => (item.bilingual ? `tak${item.bilingualLanguage ? ` (${item.bilingualLanguage})` : ""}` : "nie")],
+    ["Język", ({ item }) => comparisonLanguages(item)],
+    ["Klasa dwujęzyczna", ({ item }) => (item.bilingual ? "tak" : "nie")],
     ["Miejsca", ({ item }) => decimal(item.seats)],
     [THRESHOLDS, () => ""],
     ...(options.myPoints != null ? [["Twoje punkty a próg", ({ item }: CompareEntry) => pointsMargin(options.myPoints, item)!] as [string, (entry: CompareEntry) => string]] : []),
     ["Profil szkoły", ({ school }) => options.profiles?.get(school.id) ?? "za mało progów, by ocenić"],
-    ["Dojazd", ({ school, travel }) => travelText(school, travel)],
+    ["Dojazd komunikacją", ({ school, travel }) => travelText(school, travel?.transit)],
+    ["Dojazd rowerem", ({ school, travel }) => travelText(school, travel?.bike)],
     ["Nabór", ({ item }) => item.schoolYear ?? unknown],
     ["Źródło danych", ({ item }) => recordSourceText(item)],
   ];

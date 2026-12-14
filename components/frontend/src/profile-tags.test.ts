@@ -57,6 +57,7 @@ test("language tracks become readable; unknown tokens stay as published", () => 
   assert.equal(languageText(config, "ang (K) - niem (P)"), "angielski (kontynuacja), niemiecki (od podstaw)");
   assert.equal(languageText(config, "hisz, niem (P)"), "hiszpański, niemiecki (od podstaw)");
   assert.equal(languageText(config, "ang - xx"), "angielski, xx");
+  assert.equal(languageText(config, "ang. - niem. (P)"), "angielski, niemiecki (od podstaw)");
   assert.equal(languageText(config, null), null);
 });
 

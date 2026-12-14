@@ -44,7 +44,8 @@ test("lists classes, labels thresholds and filters; travel time comes from the r
   await page.locator("#from-lon").fill("21.0");
   await page.locator("#departure").fill("2026-12-14T07:55");
   await page.locator("#compute-travel").click();
-  await expect(list).toContainText("Dojazd (szacunek OTP): 40 min.");
+  await expect(list.locator(".row-actions").filter({ hasText: "40 min (tylko pieszo)" }).first()).toBeVisible();
+  await expect(list).not.toContainText(/szacunek OTP|Dojazd:/);
   await expect(page.locator("#travel-status")).toContainText("Obliczono dojazd dla 2 szkół");
   expect(routingBodies).toBe(2);
   await page.locator("#f-travel").fill("30");
@@ -52,7 +53,59 @@ test("lists classes, labels thresholds and filters; travel time comes from the r
   await expect(list).toContainText("Technikum Testowe nr 2");
   await page.locator("#from-lat").fill("52.24");
   await expect(list).toContainText("Liceum Testowe nr 1");
-  await expect(list).toContainText("Dojazd: nie obliczono.");
+  await expect(list).toContainText("nie obliczono");
+});
+
+test("comparison displays languages on separate lines and computes both commute modes once per school", async ({ page }) => {
+  await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
+  const modes: string[] = [];
+  let pending = 0;
+  let maxPending = 0;
+  await page.route("**/otp/gtfs/v1", async (route) => {
+    const bike = route.request().postData()?.includes("direct: [BICYCLE]");
+    modes.push(bike ? "bike" : "transit");
+    maxPending = Math.max(maxPending, ++pending);
+    const start = "2026-12-14T07:55:00+01:00";
+    const end = bike ? "2026-12-14T08:13:00+01:00" : "2026-12-14T08:29:00+01:00";
+    await route.fulfill({ json: { data: { planConnection: { edges: [{ node: {
+      start, end, generalizedCost: 1000, legs: [
+        { mode: bike ? "BICYCLE" : "BUS", from: { name: "A" }, to: { name: "B" }, route: bike ? null : { shortName: "1" } },
+      ],
+    } }] } } } });
+    pending--;
+  });
+  await page.goto("/");
+  await page.getByLabel(/^Porównaj: 1A - \(O\) - mat/).check();
+  await page.getByLabel(/^Porównaj: 1B - \(D\)/).check();
+  await page.locator("#compare-open").click();
+  const table = page.locator("#compare-table");
+  const cells = (label: string) => table.getByRole("row", { name: new RegExp(`^${label} `) }).getByRole("cell");
+  await expect(cells("Język").first()).toHaveCSS("white-space", "pre-line");
+  expect(await cells("Język").allTextContents()).toEqual([
+    "angielski\nniemiecki", "angielski\nhiszpański (wiodący w klasie dwujęzycznej)",
+  ]);
+  await expect(cells("Dojazd komunikacją")).toHaveText(["nie obliczono", "nie obliczono"]);
+  await expect(cells("Dojazd rowerem")).toHaveText(["nie obliczono", "nie obliczono"]);
+  await page.locator("#route-panel summary").click();
+  await page.locator("#from-lat").fill("52.23");
+  await page.locator("#from-lon").fill("21.0");
+  await page.locator("#departure").fill("2026-12-14T07:55");
+  await page.locator("#mode").selectOption("bike");
+  await page.locator("#compare-travel").click();
+  await expect(cells("Dojazd komunikacją")).toHaveText(["34 min (bez przesiadek)", "34 min (bez przesiadek)"]);
+  await expect(cells("Dojazd rowerem")).toHaveText(["18 min", "18 min"]);
+  await expect(page.locator("#tray-status")).toHaveText("Liceum Testowe nr 1: 18 min.");
+  await expect(page.locator("#tray-list li").first()).toContainText("18 min");
+  await expect(table.getByRole("rowheader", { name: "Dojazd", exact: true })).toHaveCount(0);
+  await expect(table).not.toContainText("OTP");
+  await page.locator("#compare-travel").click();
+  expect(modes).toEqual(["bike", "transit"]);
+  expect(maxPending).toBe(1);
+  await page.locator("#departure").fill("2026-12-14T08:00");
+  await expect(cells("Dojazd komunikacją")).toHaveText(["nie obliczono", "nie obliczono"]);
+  await expect(cells("Dojazd rowerem")).toHaveText(["nie obliczono", "nie obliczono"]);
+  await expect(page.locator("#tray-status")).toBeEmpty();
 });
 
 test("says so when the classes artifact is not published", async ({ page }) => {
