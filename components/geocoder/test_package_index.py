@@ -1,8 +1,10 @@
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
 import subprocess
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -82,8 +84,13 @@ class FakeDocker:
         self.existing = set(existing)
         self.calls = []
         self.context_files = None
+        self.context_manifest = None
         self.staging_image = None
         self.bundle_labels = None
+        self.locks = {}
+        self.lock_guard = threading.Lock()
+        self.output_appears_after_build = False
+        self.fail_lock_removal = False
 
     def __call__(self, command, **kwargs):
         self.calls.append(command)
@@ -132,6 +139,29 @@ class FakeDocker:
                 path.relative_to(context).as_posix()
                 for path in context.rglob("*")
             }
+            self.context_manifest = (context / "manifest.json").read_bytes()
+            if self.output_appears_after_build:
+                self.existing.add("mazowian-highschool-geocoder:bundle-test")
+        elif args[0] == "create":
+            name = args[args.index("--name") + 1]
+            with self.lock_guard:
+                if name in self.locks:
+                    returncode = 1
+                    stderr = f"Conflict: container name {name} is already in use"
+                else:
+                    stdout = hashlib.sha256(name.encode()).hexdigest()
+                    self.locks[name] = stdout
+        elif args[0] == "rm" and len(args) == 2:
+            with self.lock_guard:
+                owned = [name for name, value in self.locks.items() if value == args[1]]
+                if self.fail_lock_removal:
+                    returncode = 1
+                    stderr = "daemon refused to remove lock"
+                elif not owned:
+                    returncode = 1
+                    stderr = "No such container"
+                else:
+                    del self.locks[owned[0]]
         elif args[0] == "run":
             pass
         elif args[0] == "inspect":
@@ -203,11 +233,45 @@ class PackageIndexTest(unittest.TestCase):
 
         self.assertEqual(self.docker.calls, [])
 
+    def test_refreshed_snapshot_keeps_original_index_provenance(self):
+        transport = self.root / "transport" / "current" / "manifest.json"
+        refreshed = json.loads(transport.read_text())
+        refreshed["snapshot_id"] = "b" * 32
+        refreshed["sources"][0]["retrieved_at"] = "2026-12-15T12:30:00+00:00"
+        refreshed["sources"][0]["final_url"] = (
+            "https://download.geofabrik.de/europe/poland/mazowieckie/"
+            "mazowieckie-261214.osm.pbf"
+        )
+        transport.write_text(json.dumps(refreshed))
+        original = (self.version_dir / "manifest.json").read_bytes()
+
+        report = self.package()
+
+        self.assertEqual(report["snapshot_id"], "a" * 32)
+        self.assertEqual((self.version_dir / "manifest.json").read_bytes(), original)
+        self.assertEqual(self.docker.context_manifest, original)
+        self.assertEqual(json.loads(original)["source"]["retrieved_at"],
+                         "2026-12-12T19:04:54+00:00")
+
     def test_rejects_source_checksum_mismatch_before_running_docker(self):
         pbf = self.root / "transport" / "current" / "mazowieckie.osm.pbf"
         pbf.write_bytes(b"X" + PBF[1:])
 
         with self.assertRaisesRegex(pi.PackageError, "checksum does not match"):
+            self.package()
+
+        self.assertEqual(self.docker.calls, [])
+
+    def test_rejects_different_valid_transport_pbf(self):
+        transport = self.root / "transport" / "current"
+        changed = b"X" + PBF[1:]
+        (transport / "mazowieckie.osm.pbf").write_bytes(changed)
+        path = transport / "manifest.json"
+        manifest = json.loads(path.read_text())
+        manifest["sources"][0]["sha256"] = hashlib.sha256(changed).hexdigest()
+        path.write_text(json.dumps(manifest))
+
+        with self.assertRaisesRegex(pi.PackageError, "provenance differs.*sha256"):
             self.package()
 
         self.assertEqual(self.docker.calls, [])
@@ -238,6 +302,62 @@ class PackageIndexTest(unittest.TestCase):
             self.package()
 
         self.assertFalse(any(call[1:3] == ["image", "tag"] for call in self.docker.calls))
+
+    def test_rechecks_output_after_build_before_tagging(self):
+        self.docker.output_appears_after_build = True
+
+        with self.assertRaisesRegex(pi.PackageError, "refusing to overwrite"):
+            self.package()
+
+        self.assertFalse(any(call[1:3] == ["image", "tag"] for call in self.docker.calls))
+        self.assertEqual(self.docker.locks, {})
+        self.assertTrue(any(call[1:3] == ["image", "rm"] for call in self.docker.calls))
+
+    def test_competing_packagers_do_not_remove_another_lock(self):
+        image = "mazowian-highschool-geocoder:bundle-test"
+        base = "mazowian-highschool-geocoder:runtime-test"
+        acquired = threading.Event()
+        release = threading.Event()
+
+        def holder():
+            with pi.output_tag_lock(image, base):
+                acquired.set()
+                if not release.wait(5):
+                    raise TimeoutError("test failed to release lock")
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            task = pool.submit(holder)
+            try:
+                self.assertTrue(acquired.wait(5))
+                with self.assertRaisesRegex(pi.PackageError, "Conflict"):
+                    self.package()
+                self.assertEqual(len(self.docker.locks), 1)
+                self.assertFalse(any(call[1:2] == ["rm"] and len(call) == 3
+                                     for call in self.docker.calls))
+                self.assertFalse(any(call[1:3] == ["image", "tag"]
+                                     for call in self.docker.calls))
+            finally:
+                release.set()
+            task.result(timeout=5)
+
+        self.assertEqual(self.docker.locks, {})
+        self.assertEqual(sum(call[1:2] == ["rm"] and len(call) == 3
+                             for call in self.docker.calls), 1)
+
+    def test_owned_lock_removed_after_failure(self):
+        with self.assertRaisesRegex(RuntimeError, "failure"):
+            with pi.output_tag_lock("mazowian-highschool-geocoder:bundle-test",
+                                    "mazowian-highschool-geocoder:runtime-test"):
+                raise RuntimeError("failure")
+        self.assertEqual(self.docker.locks, {})
+
+    def test_lock_cleanup_failure_reports_original_error_and_cleanup_error(self):
+        self.docker.fail_lock_removal = True
+        with self.assertRaisesRegex(pi.PackageError, "original failure; lock cleanup failed"):
+            with pi.output_tag_lock("mazowian-highschool-geocoder:bundle-test",
+                                    "mazowian-highschool-geocoder:runtime-test"):
+                raise RuntimeError("original failure")
+        self.assertEqual(len(self.docker.locks), 1)
 
 
 if __name__ == "__main__":

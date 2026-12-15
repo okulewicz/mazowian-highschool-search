@@ -30,6 +30,8 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- Permit packaging an existing geocoder index after an identical OSM snapshot
+  is retrieved again, and serialize competing packagers for the same image tag.
 - Keep the map popup's close control from covering school names.
 - Queue routing bursts and retry rate-limited requests instead of treating
   normal parallel routing as a server error.

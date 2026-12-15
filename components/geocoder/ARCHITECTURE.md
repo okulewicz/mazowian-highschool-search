@@ -103,9 +103,11 @@ Files: `Dockerfile` (targets `serve`, `index-job` and `package-job`),
 `package_index.py` creates a local runtime image containing the already-built
 Photon index. It does not rebuild or download OSM data. The package job mounts
 `transport-data` read-only and the Docker socket; it checks that the current
-transport manifest and PBF match the index provenance, verifies the complete
+transport PBF matches the approved index source by checksum and size, verifies the complete
 index tree against `manifest.json`, and refuses unexpected files, symlinks,
 unknown licenses, mismatched runtime revisions, or an existing output tag.
+An index reused for identical PBF bytes keeps its original snapshot ID and
+retrieval time even when the current transport snapshot has newer metadata.
 Only `photon_data`, its manifest, and an ODbL attribution notice enter the
 image build context; the source PBF and unrelated transport files are excluded.
 The image points Photon at `/opt/photon/index`, so the existing read-only
@@ -128,6 +130,16 @@ Release images record the public code repository in the
 `org.opencontainers.image.source`: setting it to the public repository can
 make new GHCR packages inherit that repository's access permissions. The
 private release workflow must verify package visibility and access separately.
+
+To serialize competing packagers using the same Docker daemon and output tag,
+the job atomically creates a stopped container named
+`geocoder-package-lock-<sha256-of-output-tag>` before checking the tag, building
+and validating the image, and checking and assigning the tag again. A collision
+fails visibly rather than waiting or deleting another job's lock. Only the
+successfully created container ID is removed. If a
+packager is interrupted, inspect that exact lock and confirm its owner has
+stopped before manually removing it; the job never removes an unknown lock.
+Other tools that write image tags without this protocol are not serialized.
 
 PowerShell commands for preparing a local image from a clean, committed
 revision (no service restart and no publication):

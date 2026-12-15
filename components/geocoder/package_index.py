@@ -2,6 +2,8 @@
 """Package a verified current Photon index into a local, offline-built image."""
 
 import argparse
+from contextlib import contextmanager
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -110,7 +112,7 @@ def reject_symlinks(root):
 
 def validate_index(data_root):
     data_root = Path(data_root).resolve(strict=True)
-    transport_manifest, transport_source = validate_snapshot(data_root)
+    _, transport_source = validate_snapshot(data_root)
     geocoder_root = (data_root / "geocoder").resolve(strict=True)
     if data_root not in geocoder_root.parents:
         raise PackageError("geocoder directory resolves outside the data volume")
@@ -140,16 +142,16 @@ def validate_index(data_root):
     validate_timestamp(manifest.get("generated_at"), "index generation time")
     if manifest.get("version") != target.parts[1]:
         raise PackageError("current symlink and index manifest version differ")
-    if manifest.get("snapshot_id") != transport_manifest.get("snapshot_id"):
-        raise PackageError("geocoder index and current transport snapshot differ")
+    if not re.fullmatch(r"[0-9a-f]{32}", str(manifest.get("snapshot_id", ""))):
+        raise PackageError("geocoder index manifest lacks a valid snapshot ID")
     if source.get("id") != "geofabrik-mazowieckie":
         raise PackageError("geocoder index was not built from the approved OSM source")
-    for key in ("source_url", "final_url", "retrieved_at", "sha256",
-                "size_bytes", "coverage", "license"):
+    for key in ("sha256", "size_bytes"):
         if source.get(key) != transport_source.get(key):
             raise PackageError(f"index source provenance differs from transport manifest: {key}")
     validate_geofabrik_url(source.get("source_url"))
     validate_geofabrik_url(source.get("final_url"), final=True)
+    validate_timestamp(source.get("retrieved_at"), "index source retrieval time")
     if (source.get("license") != bi.LICENSE or manifest.get("license") != bi.LICENSE
             or source.get("coverage") != "Mazowieckie"):
         raise PackageError("geocoder index must declare ODbL-1.0")
@@ -252,6 +254,30 @@ def image_exists(image):
     raise PackageError(f"cannot check whether output image exists: {result.stderr.strip()}")
 
 
+@contextmanager
+def output_tag_lock(image, base_image):
+    name = "geocoder-package-lock-" + hashlib.sha256(image.encode("utf-8")).hexdigest()
+    result = docker_call([
+        "create", "--name", name, "--pull=never", "--network", "none",
+        "--entrypoint", "/bin/true", base_image,
+    ], capture=True)
+    container_id = result.stdout.strip()
+    if not re.fullmatch(r"[0-9a-f]{64}", container_id):
+        raise PackageError(
+            f"Docker did not confirm the lock container ID; inspect lock {name} manually"
+        )
+    try:
+        yield
+    except BaseException as error:
+        try:
+            docker_call(["rm", container_id], capture=True)
+        except PackageError as cleanup_error:
+            raise PackageError(f"{error}; lock cleanup failed: {cleanup_error}") from error
+        raise
+    else:
+        docker_call(["rm", container_id], capture=True)
+
+
 def stage_context(version_dir, manifest_path, target):
     (target / "photon_data").mkdir(parents=True)
     for source in (version_dir / "photon_data").rglob("*"):
@@ -325,6 +351,13 @@ def run_package(data_root, base_image, output_image, revision, query="Warszawa",
 
     version_dir, manifest = validate_index(data_root)
     validate_base_image(base_image, revision)
+    with output_tag_lock(output_image, base_image):
+        return package_locked(version_dir, manifest, base_image, output_image,
+                              revision, query, timeout, dockerfile)
+
+
+def package_locked(version_dir, manifest, base_image, output_image, revision,
+                   query, timeout, dockerfile):
     if image_exists(output_image):
         raise PackageError(f"refusing to overwrite existing output image: {output_image}")
     dockerfile = Path(dockerfile or Path(__file__).with_name("Dockerfile.indexed"))
@@ -359,6 +392,8 @@ def run_package(data_root, base_image, output_image, revision, query="Warszawa",
             }
             if any(labels.get(key) != value for key, value in expected_labels.items()):
                 raise PackageError("bundled image labels do not match the verified index manifest")
+            if image_exists(output_image):
+                raise PackageError(f"refusing to overwrite existing output image: {output_image}")
             docker_call(["image", "tag", staging_image, output_image])
         finally:
             docker_call(["image", "rm", staging_image], capture=True, check=False)
