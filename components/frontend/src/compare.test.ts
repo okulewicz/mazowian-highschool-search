@@ -175,6 +175,15 @@ test("year formats for the same intake cycle are not marked as older", () => {
   assert.match(table.notes.join(" "), /2024\/2025 jest starszy/);
 });
 
+test("older non-archive values with an unknown scale stay raw and uncoloured", () => {
+  const newest = withThreshold({ year: "2026", min: 150, scale: 200 });
+  const older = withThreshold({ year: "2025", min: 120, scale: null });
+  const table = compareTable([newest, older]);
+  assert.deepEqual(thresholdCells(table)[0], ["Próg min", ["150", "120*"], [150, null]]);
+  assert.match(table.notes.join(" "), /Kolumna 2 .*skala nieznana lub nieporównywalna.*bez przeliczenia ani koloru porównawczego/);
+  assert.match(table.warnings.join(" "), /Skala starszych lub nieznanych progów.*nie są kolorowane/);
+});
+
 test("Piaseczno archive comparisons show the full cycle and leave unknown-scale values uncoloured", () => {
   const [school] = buildSchools([{ school_id: "archive-school", name: "LO", city: "Piaseczno" }], [{
     school_id: "archive-school", class_id: "archive", school_year: "2024/2025", id_status: "confirmed",

@@ -100,8 +100,8 @@ function thresholdRows(entries: CompareEntry[], headers: string[]) {
     if (older) notes.push(`${column}próg z roku ${itemYear} jest starszy od najnowszego dostępnego w porównaniu; wartości pokazano bez ukrywania ani normalizacji. ${thresholdText(threshold, itemYear, historical)}`);
     else if (unknownYear) notes.push(`${column}rok progu jest nieznany${itemYear ? ` (zapis źródłowy: ${itemYear})` : ""}; pokazano wartości, ale nie można ustalić, czy są starsze od najnowszych. ${thresholdText(threshold, itemYear, historical)}`);
     if (threshold.note) notes.push(`${column}uwaga ze źródła: ${threshold.note}.`);
-    if (historical && hasNumbers(threshold) && threshold.scale !== 200) {
-      notes.push(`${column}skala nieznana lub nieporównywalna; wartości pokazano bez przeliczenia.`);
+    if ((historical || older || unknownYear) && hasNumbers(threshold) && threshold.scale !== 200) {
+      notes.push(`${column}skala nieznana lub nieporównywalna; surowe wartości pokazano bez przeliczenia ani koloru porównawczego.`);
     }
     return { yearMarked: older || unknownYear, stats: noteStats(threshold.note) };
   });
@@ -110,8 +110,9 @@ function thresholdRows(entries: CompareEntry[], headers: string[]) {
     // Values above 200 without a known 200-point scale are not comparable results: shown raw but not coloured.
     const scores = values.map((value, index) => {
       const { item } = entries[index];
-      const comparable = isHistorical(entries[index]) ? item.threshold.scale === 200
-        : value !== null && (value <= 200 || item.threshold.scale === 200);
+      const historical = isHistorical(entries[index]);
+      const comparable = item.threshold.scale === 200
+        || (!historical && !marked[index].yearMarked && value !== null && value <= 200);
       return value !== null && comparable ? value : null;
     });
     return {
@@ -131,7 +132,9 @@ function thresholdRows(entries: CompareEntry[], headers: string[]) {
     notes.unshift(`Rodzaj progu: ${[...kinds].map(([kind, columns]) =>
       `${kind} (kolumn${columns.length > 1 ? "y" : "a"} ${columns.join(", ")})`).join("; ")}.`);
   }
-  return { rows, notes };
+  const yearMarkedUncomparableScale = entries.some((entry, index) =>
+    !isHistorical(entry) && marked[index].yearMarked && hasNumbers(entry.item.threshold) && entry.item.threshold.scale !== 200);
+  return { rows, notes, yearMarkedUncomparableScale };
 }
 
 export function compareTable(entries: CompareEntry[], options: CompareOptions = {}): CompareTable {
@@ -167,6 +170,8 @@ export function compareTable(entries: CompareEntry[], options: CompareOptions = 
     years.size > 1 ? "Progi pochodzą z różnych lat." : null,
     entries.some((entry) => isHistorical(entry) && hasNumbers(entry.item.threshold) && entry.item.threshold.scale !== 200)
       ? "Skala archiwalnych progów nie jest potwierdzona jako 200 punktów; surowe wartości nie są przeliczane ani kolorowane jako porównywalne." : null,
+    thresholds.yearMarkedUncomparableScale
+      ? "Skala starszych lub nieznanych progów nie jest potwierdzona jako 200 punktów; surowe wartości nie są kolorowane jako porównywalne." : null,
     entries.some(({ school }) => school.provisional) ? "Część danych jest niezweryfikowana (identyfikator wstępny lub niejednoznaczny)." : null,
   ].filter((warning) => warning !== null);
   return {
