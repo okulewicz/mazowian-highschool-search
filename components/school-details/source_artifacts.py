@@ -63,22 +63,28 @@ def apply_school(record, school, metadata):
 
 def class_record(builder, row, metadata):
     school, source_class = row["school"], row["class"]
-    source, cycle = metadata["source_id"], metadata["admission_cycle"]
     builder.city = school.get("city") or builder.city
     identity = {"district": builder.city, "street": school.get("street"), "school_type": school.get("school_type")}
-    record, resolution = builder.school(identity, school["name"], source, cycle, metadata["retrieved_at"])
+    record, resolution = builder.school(identity, school["name"], metadata["source_id"],
+                                        metadata["admission_cycle"], metadata["retrieved_at"])
     apply_school(record, school, metadata)
+    confirmed = bool(record.get("street") and record.get("school_type") and not resolution.flags)
+    return resolved_class_record(builder, record["school_id"], confirmed, source_class, metadata)
+
+
+def resolved_class_record(builder, school_id, confirmed, source_class, metadata, prefix="oferta-"):
+    source, cycle = metadata["source_id"], metadata["admission_cycle"]
     label = source_class["class_label_raw"]
-    key = "oferta-" + (slugify(source_class.get("key") or source_class.get("class_code") or label) or "klasa")
-    number = builder.next_number(record["school_id"], cycle, key)
+    key = prefix + (slugify(source_class.get("key") or source_class.get("class_code") or label) or "klasa")
+    number = builder.next_number(school_id, cycle, key)
     year = cycle.replace("/", "-")
     class_type = source_class.get("class_type")
     values = {name: clean_points(source_class.get(name)) for name in ("min_points", "max_points", "median_points")}
     subjects = source_class.get("extended_subjects")
     result = {
-        "class_id": "%s-%s-%s%s" % (record["school_id"], year, key, "" if number == 1 else "-%d" % number),
-        "school_id": record["school_id"], "school_year": cycle,
-        "id_status": "confirmed" if record.get("street") and record.get("school_type") and not resolution.flags else "provisional",
+        "class_id": "%s-%s-%s%s" % (school_id, year, key, "" if number == 1 else "-%d" % number),
+        "school_id": school_id, "school_year": cycle,
+        "id_status": "confirmed" if confirmed else "provisional",
         "class_label_raw": label, "class_type": class_type if class_type in CLASS_TYPE_ENUM else None,
         **{name: source_class.get(name) for name in CLASS_FIELDS if name not in ("class_type", "extended_subjects")},
         "extended_subjects": subjects if isinstance(subjects, list) and len(subjects) <= 3 else None,

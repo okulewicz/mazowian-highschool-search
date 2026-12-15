@@ -33,6 +33,7 @@ export type SchoolView = {
   // Aggregate admission-plan rows hidden because per-class rows exist for the same year.
   plan: { seats: number | null; groups: number | null } | null;
   classes: ClassView[];
+  historicalClasses: ClassView[];
 };
 export type TravelStats = { transfers: number | null; walkMinutes: number | null; waitMinutes: number | null };
 export type Travel = ({ minutes: number; onFootOnly?: boolean } & Partial<TravelStats>) | { status: "noroute" | "error" | "nocoords" };
@@ -135,10 +136,12 @@ function classView(record: Record<string, unknown>, type: SchoolType | null, ind
   };
 }
 
-// One school per school_id; only its newest school year is listed.
 // A Warsaw school has a district; outside Warsaw the city stands in for it (filter and place line).
 const districtOf = (school: Record<string, unknown> | undefined): string | null =>
   str(school?.district) ?? (str(school?.city) !== "Warszawa" ? str(school?.city) : null);
+
+const isThresholdArchive = (record: Record<string, unknown>): boolean =>
+  str(record.source)?.startsWith("piaseczno-thresholds-") === true;
 
 export function buildSchools(
   schools: Record<string, unknown>[], classes: Record<string, unknown>[], config: TagConfig = EMPTY_TAG_CONFIG,
@@ -152,13 +155,19 @@ export function buildSchools(
   return [...grouped].map(([id, rows]) => {
     const school = byId.get(id);
     const type = schoolTypeOf(school?.school_type);
-    const newest = rows.map((row) => str(row.school_year) ?? "").sort().at(-1) ?? "";
-    const current = rows.filter((row) => (str(row.school_year) ?? "") === newest);
+    const offers = rows.filter((row) => !isThresholdArchive(row));
+    const newest = offers.map((row) => str(row.school_year) ?? "").sort().at(-1) ?? "";
+    const current = offers.filter((row) => (str(row.school_year) ?? "") === newest);
     // Per-class rows (with a class code, e.g. the Warsaw points table) describe the same classes as
     // the aggregate admission plan rows of that year; show the detailed ones and summarise the plan.
     const detailed = current.filter((row) => str(row.class_code) !== null);
     const aggregate = detailed.length ? current.filter((row) => str(row.class_code) === null) : [];
     const shown = detailed.length ? detailed : current;
+    const history = rows.filter((row) => {
+      const year = str(row.school_year);
+      return year !== null && (isThresholdArchive(row) || year < newest) && row.source_kind === "official_public"
+        && row.id_status === "confirmed" && !isMissingThreshold(threshold(row));
+    }).sort((a, b) => String(b.school_year).localeCompare(String(a.school_year)));
     const sum = (key: string) => aggregate.some((row) => positive(row[key]) !== null)
       ? aggregate.reduce((total, row) => total + (positive(row[key]) ?? 0), 0) : null;
     const flags = strings(school?.flags);
@@ -176,6 +185,7 @@ export function buildSchools(
       website: safeUrl(school?.website_url),
       plan: aggregate.length ? { seats: sum("seats"), groups: sum("groups_count") } : null,
       classes: shown.map((row, index) => classView(row, type, index, config)),
+      historicalClasses: history.map((row, index) => classView(row, type, shown.length + index, config)),
     };
   }).sort((a, b) => a.name.localeCompare(b.name, "pl"));
 }
@@ -273,12 +283,16 @@ function matchesClass(item: ClassView, filters: Filters, type: SchoolType | null
 // Unknown thresholds and unknown travel times never exclude a school by themselves.
 export function filterSchools(schools: SchoolView[], filters: Filters, travel: Map<string, Travel> = new Map()): SchoolView[] {
   const name = fold(filters.name);
+  const classFilters = fold(filters.profile) || fold(filters.language) || filters.bilingualOnly || filters.classType
+    || fold(filters.profession) || filters.tags.length > 0 || filters.subjects.length > 0
+    || filters.myPoints !== null || filters.hideNoThreshold;
   return schools.flatMap((school) => {
     if (name && !fold(`${school.name} ${school.street ?? ""}`).includes(name)) return [];
     if (filters.district && school.district !== filters.district) return [];
     if (filters.schoolType && school.schoolType !== filters.schoolType) return [];
     const time = travel.get(school.id);
     if (filters.maxTravel !== null && time && "minutes" in time && time.minutes > filters.maxTravel) return [];
+    if (!school.classes.length) return school.historicalClasses.length && !classFilters ? [school] : [];
     const classes = school.classes.filter((item) => matchesClass(item, filters, school.schoolType));
     return classes.length ? [{ ...school, classes }] : [];
   });

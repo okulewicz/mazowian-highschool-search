@@ -147,7 +147,7 @@ records. It must not create a separate school identity scheme or scrape rankings
   XLSX: one visit to the article, exactly one PDF link whose text or path contains
   "Minimalna liczba punkt" (https on the page host or cdn.um.warszawa.pl), one click,
   no retries; a non-200 page or a CAPTCHA stops the run. It writes `OUT.pdf.meta.json`
-  (`source_url` = the article, `retrieved_at`), which `warsaw_thresholds.py` copies
+  (`source_url` = the downloaded PDF's exact URL, `retrieved_at`), which `warsaw_thresholds.py` copies
   into its metadata, so points classes carry provenance.
 - `warsaw_thresholds.py INPUT.pdf OUTPUT.json` (install the pinned `pypdf` with
   `pip install -r components/school-details/requirements.txt`) writes `metadata`
@@ -225,7 +225,9 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   confirmed; pass the flag only after confirming them). With the flag it makes
   one visit to the page, downloads exactly one
   XLSX with an ordinary Chromium, stops if the page does not offer exactly one,
-  and writes the sidecar `plan.xlsx.meta.json` (`source_url`, `retrieved_at`).
+  and writes the sidecar `plan.xlsx.meta.json` (`source_url` = the downloaded
+  XLSX's exact URL, `retrieved_at`). Re-import older downloads with a verified
+  file URL in the sidecar; don't use the current link to label a different edition.
   Browser mode is the recommended way to fetch by hand and locally: the plain
   `urllib` connectors may get HTTP 403 from the same public pages that an ordinary
   browser opens without trouble (confirmed for the Warsaw page, which links the file
@@ -393,8 +395,36 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   Compose service `school-data-real-geocoded` joins the main stack's network to reach
   its local Photon (`--photon http://geocoder:2322`); nothing is sent outside the machine.
 - Not verified: the HTML-table layout for other areas (header aliases are an
-  assumption). Historical XLS points returned 403 and are out of scope. The reuse
-  terms of the Omikron data are unconfirmed, so the data stays local-only.
+  assumption). The reuse terms of the Omikron data are unconfirmed, so the data
+  stays local-only.
+
+## Piaseczno threshold sources (issue #50)
+
+- The county's [2024/2025 original XLS](https://piaseczno.pl/wp-content/uploads/2025/02/Punkty-zakwalifikowanych-rekrutacja-zasadnicza-2024-4.xls)
+  was accessible on 15 Dec 2026 via an ordinary public request (HTTP 200);
+  it covers candidates qualified in the main round, not candidates admitted.
+- [Zespol Szkol Nr 1](https://t1piaseczno.edupage.org/a/zasady-rekrutacji?eqa=dGV4dD10ZXh0L3RleHQxNCZzdWJwYWdlPTEmc2tnZHllYXI9MjAyNg%3D%3D)
+  publishes 2025/2026 admitted minima by technikum profession and, where a
+  profession has multiple groups, by second language. The year in the
+  threshold heading governs, not the year of the surrounding offer.
+- Neither source is an Omikron offer. Use only the aggregate values with their
+  own year and attribution; do not ingest individual applicant lists. Reuse
+  terms for public redistribution remain unconfirmed (local/LAN only).
+- `piaseczno_thresholds.py county|school INPUT OUTPUT --retrieved-at TIMESTAMP`
+  parses the saved public XLS or HTML offline. An unexpected layout or unreadable
+  row prevents publication. The county reports a mean, not a median: keep it in
+  raw evidence, leave `median_points` null, and keep repeated profile labels as
+  separate records. The school reports minima only and distinguishes groups
+  by second language when stated.
+- `publish_school_data.py --input DIR` merges `DIR/thresholds/*.json` after
+  offers or into the current catalog on its own. It uses the registry's existing
+  school ID only on a unique county/city/full address/school type match.
+  Unmatched schools and unresolved identities (`ambiguous_key`, `possible_rename`)
+  stop publication rather than creating duplicate schools or guessing.
+  Historical rows keep their own intake year and a
+  `piaseczno-thresholds-*` source ID; they do not fill thresholds on current
+  Omikron offer rows. The [frontend](../frontend/ARCHITECTURE.md) uses that
+  source prefix to keep them in the archive even without a current offer.
 
 ## Source adapter: Nabor PCSS (issues #54, #55)
 

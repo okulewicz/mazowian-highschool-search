@@ -29,6 +29,7 @@ import tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "school-discovery"))
 
 import geocode_schools  # noqa: E402
+import piaseczno_thresholds  # noqa: E402
 import schema_check  # noqa: E402
 import source_artifacts  # noqa: E402
 import warsaw_artifacts  # noqa: E402
@@ -205,23 +206,35 @@ def add_offers(work, offer_paths, previous_dir):
 def run_local(input_dir, data_root, fetch=None, local_use_only=True):
     """Build from parser output in ``input_dir``, geocode with ``fetch`` (optional), publish.
 
-    ``plan.json``/``points.json`` are the Warsaw parser outputs; every ``offers/*.json`` is the offer
-    document of another source (for example Omikron, powiat piaseczynski). All end up in one data set."""
+    ``plan.json``/``points.json`` are the Warsaw parser outputs; ``offers/*.json`` are other offers.
+    ``thresholds/*.json`` enrich the resulting or current catalog with official historical records."""
     plan, points = (os.path.join(input_dir, n) for n in ("plan.json", "points.json"))
     offers = sorted(glob.glob(os.path.join(input_dir, "offers", "*.json")))
+    thresholds = sorted(glob.glob(os.path.join(input_dir, "thresholds", "*.json")))
     warsaw = os.path.exists(plan) or os.path.exists(points)
-    if not (warsaw or offers):
-        raise FileNotFoundError("neither plan.json, points.json nor offers/*.json found in %s" % input_dir)
+    if not (warsaw or offers or thresholds):
+        raise FileNotFoundError("no plan.json, points.json, offers/*.json or thresholds/*.json in %s" % input_dir)
     base = os.path.join(data_root, "school-data")
+    previous = os.path.join(base, "current")
     os.makedirs(base, exist_ok=True)
     work = tempfile.mkdtemp(prefix=".build-", dir=base)
     try:
         if warsaw:
             warsaw_artifacts.main(
                 (["--plan", plan] if os.path.exists(plan) else []) + (["--points", points] if os.path.exists(points) else [])
-                + ["--previous-dir", os.path.join(base, "current"), "--out", work])
+                + ["--previous-dir", previous, "--out", work])
         if offers:
-            add_offers(work, offers, os.path.join(base, "current"))
+            add_offers(work, offers, previous)
+        if thresholds:
+            schools, classes = seed_documents(work, previous)
+            if schools is None or classes is None:
+                raise ValueError("publish the official school offer before importing historical thresholds")
+            for path in thresholds:
+                archive = warsaw_artifacts.read_json(path)
+                classes = piaseczno_thresholds.merge(archive, schools, classes)
+                print("%s: %d historical threshold rows" % (archive["metadata"]["source_id"], len(archive["records"])))
+            warsaw_artifacts.write_json(os.path.join(work, "schools.json"), schools)
+            warsaw_artifacts.write_json(os.path.join(work, "classes.json"), classes)
         if fetch is not None:
             counts = geocode_schools.geocode_file(os.path.join(work, "schools.json"), fetch)
             print("geocoding: matched %(matched)d, ambiguous %(ambiguous)d, unknown %(unknown)d, skipped %(skipped)d" % counts)
@@ -232,7 +245,7 @@ def run_local(input_dir, data_root, fetch=None, local_use_only=True):
 
 def main(argv):
     parser = argparse.ArgumentParser(description="Build and publish Warsaw school data for local use.")
-    parser.add_argument("--input", help="directory with plan.json/points.json (Warsaw parser output) and/or offers/*.json")
+    parser.add_argument("--input", help="directory with Warsaw plan.json/points.json, offers/*.json and/or thresholds/*.json")
     parser.add_argument("--artifacts", help="directory with ready schools.json and classes.json (needs --demo)")
     parser.add_argument("--demo", action="store_true", help="mark the data as synthetic demo data (with --artifacts)")
     parser.add_argument("--data-root", required=True, help="data volume root (contains school-data/)")

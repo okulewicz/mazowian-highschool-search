@@ -2,6 +2,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest.mock import MagicMock, patch
 
 import fetch_warsaw_files as fetch
 import warsaw_plan as wp
@@ -159,6 +160,22 @@ class ParseRowsTest(unittest.TestCase):
 
 
 class FetchGuardTest(unittest.TestCase):
+    def test_sidecar_records_actual_download_url(self):
+        playwright = MagicMock()
+        browser = playwright.sync_playwright.return_value.__enter__.return_value.chromium.launch.return_value
+        page = browser.new_context.return_value.new_page.return_value
+        page.goto.return_value.status = 200
+        linked_url = fetch.PAGE_URL + "/plan.xlsx"
+        page.eval_on_selector_all.return_value = [(linked_url, "Plan naboru")]
+        download = page.expect_download.return_value.__enter__.return_value.value
+        download.url = "https://cdn.um.warszawa.pl/documents/1/Plan+naboru.xlsx/uuid?t=42"
+
+        with tempfile.TemporaryDirectory() as folder, patch.dict("sys.modules", {"playwright.sync_api": playwright}):
+            output = os.path.join(folder, "plan.xlsx")
+            fetch.main(["fetch", "--terms-confirmed", output])
+            download.save_as.assert_called_once_with(output)
+            self.assertEqual(wp.read_sidecar(output)[0], download.url)
+
     def test_only_absolute_https_xlsx_on_page_host_are_picked(self):
         host = "https://edukacja.um.warszawa.pl"
         links = fetch.pick_xlsx_links([

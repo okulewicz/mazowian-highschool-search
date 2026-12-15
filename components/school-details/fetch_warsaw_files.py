@@ -9,7 +9,7 @@ reuse of the files are not confirmed; keep the files outside the repository.
 Disabled by default: the terms of reuse are not confirmed, so the script refuses
 to run without the explicit flag `--terms-confirmed`, which means the operator
 has confirmed the terms (or uses the file locally only, owner decision of
-14 Dec 2026). It also writes `OUTPUT.meta.json` (`source_url` = the page,
+14 Dec 2026). It also writes `OUTPUT.meta.json` (`source_url` = the downloaded file,
 `retrieved_at`) that `warsaw_plan.py` and `warsaw_thresholds.py` read.
 
 Usage: fetch_warsaw_files.py --terms-confirmed [--points] OUTPUT
@@ -121,14 +121,15 @@ def main(argv):
                 " e.removeAttribute('target'); e.click(); }",
                 links[0],
             )
-        if not is_allowed_url(info.value.url):
+        download = info.value
+        if not is_allowed_url(download.url):
             browser.close()
             sys.exit("download URL is not an https URL on the allowed hosts: refusing to save")
-        info.value.save_as(output)
+        download.save_as(output)
         browser.close()
     with open(output + ".meta.json", "w", encoding="utf-8") as meta:
         json.dump({
-            "source_url": page_url,
+            "source_url": download.url,
             "retrieved_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         }, meta)
     print("saved", output)

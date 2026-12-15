@@ -63,6 +63,16 @@ function text(tag: string, content: string, className?: string): HTMLElement {
   return element;
 }
 
+function appendSourceLink(cell: HTMLElement, url: string | null) {
+  if (!url) return;
+  const link = document.createElement("a");
+  link.href = url;
+  link.rel = "noopener noreferrer";
+  link.target = "_blank";
+  link.textContent = "źródło";
+  cell.append(" ", link);
+}
+
 const pl = (value: number) => String(Math.round(value * 100) / 100).replace(".", ",");
 
 function chips(ids: string[], config: TagConfig): HTMLElement {
@@ -131,7 +141,7 @@ type Handlers = {
 
 function classTable(
   school: SchoolView, total: SchoolView | undefined, handlers: Handlers, config: TagConfig,
-  myPoints: number | null, specialization: Specialization | null,
+  myPoints: number | null, specialization: Specialization | null, historical = false,
 ): HTMLElement {
   const table = document.createElement("table");
   table.className = "classes";
@@ -155,6 +165,7 @@ function classTable(
     const label = document.createElement("td");
     label.append(text("strong", item.code ?? item.label));
     if (item.code) label.append(text("span", item.label, "muted small"));
+    if (historical && item.schoolYear) label.append(text("span", item.schoolYear, "muted small"));
     if (item.classType && item.classType !== "ogolnodostepny") label.append(text("span", item.classType, "badge"));
     const direction = document.createElement("td");
     direction.append(item.tags.length ? chips(item.tags, config) : text("span", "brak danych", "muted"));
@@ -168,7 +179,8 @@ function classTable(
       const numbers = [t.min, t.median, t.max].map((value) => (value === null ? "-" : pl(value))).join(" · ");
       threshold.append(text("span", t.min === null && t.median === null && t.max === null ? "brak liczby" : numbers, t.min === null ? "warning" : "points"));
       threshold.title = thresholdText(t);
-      if (t.note) threshold.append(text("span", `uwaga: ${t.note}`, "muted small"));
+      if (historical) threshold.append(text("span", thresholdText(t), "muted small"));
+      else if (t.note) threshold.append(text("span", `uwaga: ${t.note}`, "muted small"));
       if (specialization?.standout.includes(item.id)) threshold.append(text("span", "wyraźnie wyżej niż reszta szkoły", "badge hot"));
       const margin = pointsMargin(myPoints, item);
       if (margin && t.min !== null) threshold.append(text("span", margin, myPoints! >= t.min ? "margin ok" : "margin no"));
@@ -177,14 +189,7 @@ function classTable(
     const source = document.createElement("td");
     source.className = "small";
     source.append(text("span", recordSourceText(item), "muted"));
-    if (item.sourceUrl) {
-      const link = document.createElement("a");
-      link.href = item.sourceUrl;
-      link.rel = "noopener noreferrer";
-      link.target = "_blank";
-      link.textContent = "źródło";
-      source.append(" ", link);
-    }
+    appendSourceLink(source, item.sourceUrl);
     tr.append(pick, label, direction, profile, languages, threshold, seats, source);
     body.append(tr);
   }
@@ -230,7 +235,8 @@ function schoolRow(
   const points = document.createElement("div");
   points.className = "col-points";
   const range = thresholdRange((total ?? school).classes);
-  points.append(text("span", range ? (range.lo === range.hi ? `${pl(range.lo)} pkt` : `${pl(range.lo)}-${pl(range.hi)} pkt`) : "brak progów", range ? "points" : "muted"));
+  points.append(text("span", range ? (range.lo === range.hi ? `${pl(range.lo)} pkt` : `${pl(range.lo)}-${pl(range.hi)} pkt`)
+    : school.historicalClasses.length ? "progi archiwalne" : "brak progów", range ? "points" : "muted"));
   points.append(thresholdBar((total ?? school).classes, options.myPoints));
   const count = text("div", `${school.classes.length}${total && total.classes.length !== school.classes.length ? ` z ${total.classes.length}` : ""} ${school.classes.length === 1 ? "klasa" : "klas"}`, "col-count");
   const travel = document.createElement("div");
@@ -266,8 +272,24 @@ function schoolRow(
   if (school.plan) {
     body.append(text("p", `Plan naboru: ${school.plan.seats ?? "?"} miejsc w ${school.plan.groups === null ? "?" : pl(school.plan.groups)} oddziałach (łącznie).`, "muted small"));
   }
-  if (school.classes.every((item) => isMissingThreshold(item.threshold))) body.append(missingThresholdNotice("p", "warning"));
-  body.append(classTable(school, total, handlers, config, options.myPoints, options.specialization));
+  if (!school.classes.length) {
+    body.append(text("p", "Brak opublikowanej aktualnej oferty.", "muted"));
+  } else {
+    if ((total ?? school).classes.every((item) => isMissingThreshold(item.threshold))) {
+      body.append(school.historicalClasses.length
+        ? text("p", "Brak oficjalnych progów dla aktualnej oferty. Zobacz progi archiwalne poniżej.", "muted")
+        : missingThresholdNotice("p", "warning"));
+    }
+    body.append(classTable(school, total, handlers, config, options.myPoints, options.specialization));
+  }
+  if (school.historicalClasses.length) {
+    const archive = document.createElement("section");
+    archive.className = "historical-thresholds";
+    archive.append(text("h4", "Progi archiwalne"),
+      text("p", "Wyniki dawnych oddziałów. Nie są progami aktualnej oferty i nie podlegają jej filtrom.", "muted small"),
+      classTable({ ...school, classes: school.historicalClasses }, undefined, handlers, config, null, null, true));
+    body.append(archive);
+  }
   row.append(body);
   return row;
 }
@@ -314,6 +336,7 @@ function compareView(
     th.setAttribute("scope", "row");
     tr.append(th, ...row.cells.map((cell, index) => {
       const td = text("td", cell);
+      appendSourceLink(td, row.sourceUrls?.[index] ?? null);
       if (row.label === "Język") td.className = "language-lines";
       const value = row.scores?.[index];
       if (row.scores) td.className = "score";
@@ -389,10 +412,12 @@ export async function setupClassesView(context: Context) {
   let lastComparisonTable: CompareTable | null = null;
   let saveQueue: Promise<void> = Promise.resolve();
   let travelRunning = false;
+  const findClass = (school: SchoolView | undefined, classId: string) =>
+    school?.classes.find((item) => item.id === classId) ?? school?.historicalClasses.find((item) => item.id === classId);
   const entries = () => compared.flatMap((key) => {
     const [schoolId, classId] = JSON.parse(key) as [string, string];
     const school = byId.get(schoolId);
-    const item = school?.classes.find((candidate) => candidate.id === classId);
+    const item = findClass(school, classId);
     return school && item ? [{ school, item, travel: { transit: travel.transit.get(school.id), bike: travel.bike.get(school.id) } }] : [];
   });
 
@@ -556,7 +581,7 @@ export async function setupClassesView(context: Context) {
       const saved = await loadComparedSelection();
       const valid = saved.filter((key) => {
         const [schoolId, classId] = JSON.parse(key) as [string, string];
-        return byId.get(schoolId)?.classes.some((item) => item.id === classId) ?? false;
+        return findClass(byId.get(schoolId), classId) !== undefined;
       });
       compared.splice(0, compared.length, ...valid);
       const omitted = saved.length - valid.length;

@@ -177,6 +177,12 @@ browsing, a short readable comparison once chosen.
   published `0` is treated as missing, never shown. "Zakwalifikowanych" and
   "przyjętych" thresholds (`points_kind`) are labelled separately; `Laureat` is
   a source note. Thresholds are context, not a prediction.
+- Older, confirmed records with official thresholds are shown separately in
+  "Progi archiwalne" on the school row, with the intake year, threshold kind
+  and original source. Records from `piaseczno-thresholds-*` stay in the archive
+  even when the school has no published offer. They can be selected in the
+  comparison without affecting current-offer filters or threshold sorting.
+  Schools that have only archival records remain visible when no class filter is active.
 - Directions (issue #45, classification v2; a proposal awaiting the owner, see
   the open-questions table). `config/profile-tags.json` (version 2, bundled by
   Vite, reviewed like data) holds:
@@ -228,7 +234,8 @@ browsing, a short readable comparison once chosen.
   district, class, direction, extended subjects/profession, class type,
   language, bilingual, seats, three threshold rows "Próg <rok> min/med/max",
   "your points vs threshold" (when entered), school profile, commute, school
-  year and source. The threshold rows hold numbers only (Polish decimal comma):
+  year and source, with a link to the class record's source URL when available.
+  The threshold rows hold numbers only (Polish decimal comma):
   "—" when a value is missing (never 0) and "*" when a footnote below the table
   explains it. The year is the newest threshold year among the compared classes
   with numbers; a class with another or unknown year shows "—*" and its full
