@@ -218,6 +218,7 @@ On Windows, run those tests using Python in the built runner image:
 ```powershell
 docker run --rm `
   --user 10001:10001 `
+  --tmpfs /run:rw,nosuid,nodev,size=768m,uid=10001,gid=10001,mode=0755 `
   --volume "${PWD}:/workspace:ro" `
   --workdir /workspace `
   --entrypoint python3 `
@@ -231,6 +232,7 @@ UID 10001, the Windows launcher UID:
 ```powershell
 docker run --rm `
   --user 10001:10001 `
+  --tmpfs /run:rw,nosuid,nodev,size=768m,uid=10001,gid=10001,mode=0755 `
   --volume "${PWD}:/workspace:ro" `
   --workdir /workspace `
   --entrypoint python3 `
