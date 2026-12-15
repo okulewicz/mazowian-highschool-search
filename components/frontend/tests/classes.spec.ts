@@ -414,10 +414,9 @@ test("says so when the classes artifact is not published", async ({ page }) => {
   await expect(page.locator("#schools-status")).toContainText("Brak opublikowanych danych o klasach");
 });
 
-test("shows sourced thresholds in the archive and keeps a historical comparison selection", async ({ page }) => {
+test("compares a selected Piaseczno archive with a newer Warsaw class", async ({ page }) => {
   const classes = JSON.parse(await fixture("classes"));
-  const schoolId = "wola-liceum-testowe-1";
-  classes.records = classes.records.filter((row: { school_id: string }) => row.school_id !== schoolId);
+  const schoolId = "piaseczno-archive-school";
   const sourceUrl = "https://example.org/official?year=2025%2F2026";
   classes.records.push({
     school_id: schoolId, class_id: "archive-a", class_label_raw: "Dawny profil testowy",
@@ -425,9 +424,15 @@ test("shows sourced thresholds in the archive and keeps a historical comparison 
     source: "piaseczno-thresholds-school-2025-2026", source_kind: "official_public", source_url: sourceUrl,
   });
   await page.route("**/data/classes.json", (route) => route.fulfill({ json: classes }));
-  await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
+  await page.route("**/data/schools.json", async (route) => {
+    const schools = JSON.parse(await fixture("schools"));
+    schools.records.push({
+      school_id: schoolId, name: "Liceum Testowe w Piasecznie", city: "Piaseczno", school_type: "LO",
+      street: null, lat: null, lon: null, geocode_status: "unknown", flags: [], source_year: "2026/2027",
+    });
+    await route.fulfill({ json: schools });
+  });
   await page.goto("/");
-  await expect(page.locator(`[data-id="${schoolId}"]`)).toContainText("Brak opublikowanej aktualnej oferty.");
   const archive = page.locator(".historical-thresholds").filter({ hasText: "Dawny profil testowy" });
   await expect(archive).toContainText("Próg przyjętych 2025/2026: min 127,5 (skala nieznana; ewentualny filtr orientacyjny bez przeliczania).");
   await expect(archive.getByRole("link", { name: "źródło" })).toHaveAttribute("href", sourceUrl);
@@ -437,10 +442,13 @@ test("shows sourced thresholds in the archive and keeps a historical comparison 
   await expect(page.getByText("Wybrane klasy zapisano lokalnie w tej przeglądarce.")).toBeVisible();
   await page.reload();
   await expect(checkbox).toBeChecked();
+  await page.getByLabel("Porównaj: 1A - (O) - mat, geo, ang (ang - niem)", { exact: true }).check();
   await page.locator("#compare-open").click();
   const table = page.locator("#compare-table");
-  await expect(table.getByRole("row", { name: /^Próg 2025\/2026 min/ })).toContainText("127,5");
+  await expect(table.getByRole("row", { name: /^Próg min/ })).toHaveText(/127,5\*.*150,5/);
   await expect(page.locator("#compare-warnings")).toContainText("Skala archiwalnych progów nie jest potwierdzona jako 200 punktów");
+  await expect(page.locator("#compare-notes")).toContainText("2025/2026 jest starszy");
+  await expect(page.locator("#compare-warnings")).toContainText("Progi pochodzą z różnych lat");
   await expect(table.getByRole("row", { name: /^Źródło danych/ }).getByRole("link", { name: "źródło" }))
     .toHaveAttribute("href", sourceUrl);
 });
@@ -492,9 +500,9 @@ test("filters by profile tags and subjects and compares classes side by side", a
   await page.locator("#compare-open").click();
   const table = page.locator("#compare-table");
   await expect(page.locator("#compare-status")).toContainText("Porównanie: 2 pozycji");
-  await expect(table.getByRole("row", { name: /^Próg 2026 min/ })).toContainText("150,5");
-  await expect(table.getByRole("row", { name: /^Próg 2026 med/ })).toContainText("171,25");
-  await expect(table.getByRole("row", { name: /^Próg 2026 max/ })).toContainText("190");
+  await expect(table.getByRole("row", { name: /^Próg min/ })).toContainText("150,5");
+  await expect(table.getByRole("row", { name: /^Próg med/ })).toContainText("171,25");
+  await expect(table.getByRole("row", { name: /^Próg max/ })).toContainText("190");
   await expect(table.getByRole("rowheader", { name: "Próg", exact: true })).toHaveCount(0);
   const notes = page.locator("#compare-notes");
   await expect(notes).toContainText("Rodzaj progu: zakwalifikowanych (kolumna 1).");
@@ -526,9 +534,9 @@ test("comparison splits the threshold into coloured min, med and max rows with n
   await page.locator("#compare-open").click();
   const table = page.locator("#compare-table");
   const cells = (label: string) => table.getByRole("row", { name: new RegExp(`^${label}`) }).getByRole("cell");
-  await expect(cells("Próg 2026 min")).toHaveText(["99,5", "—*", "590*", "100"]);
-  await expect(cells("Próg 2026 med")).toHaveText(["150", "—*", "670*", "—"]);
-  await expect(cells("Próg 2026 max")).toHaveText(["200", "—*", "830*", "—"]);
+  await expect(cells("Próg min")).toHaveText(["99,5", "—*", "590*", "100"]);
+  await expect(cells("Próg med")).toHaveText(["150", "—*", "670*", "—"]);
+  await expect(cells("Próg max")).toHaveText(["200", "—*", "830*", "—"]);
 
   const colour = (css: string) => page.evaluate((value) => {
     const probe = document.createElement("div");
@@ -539,14 +547,14 @@ test("comparison splits the threshold into coloured min, med and max rows with n
     return result;
   }, css);
   const transparent = "rgba(0, 0, 0, 0)";
-  await expect(cells("Próg 2026 min").nth(0)).toHaveCSS("color", "rgb(0, 0, 0)");
-  await expect(cells("Próg 2026 min").nth(0)).toHaveCSS("background-color", transparent);
-  await expect(cells("Próg 2026 min").nth(3)).toHaveCSS("background-color", await colour("hsl(130 75% 87%)"));
-  await expect(cells("Próg 2026 med").nth(0)).toHaveCSS("background-color", await colour("hsl(50 75% 87%)"));
-  await expect(cells("Próg 2026 max").nth(0)).toHaveCSS("background-color", await colour("hsl(0 75% 87%)"));
-  await expect(cells("Próg 2026 med").nth(3)).toHaveCSS("background-color", transparent);
-  await expect(cells("Próg 2026 max").nth(2)).toHaveCSS("background-color", transparent);
-  await expect(cells("Próg 2026 max").nth(2)).toHaveAttribute("aria-describedby", "compare-notes");
+  await expect(cells("Próg min").nth(0)).toHaveCSS("color", "rgb(0, 0, 0)");
+  await expect(cells("Próg min").nth(0)).toHaveCSS("background-color", transparent);
+  await expect(cells("Próg min").nth(3)).toHaveCSS("background-color", await colour("hsl(130 75% 87%)"));
+  await expect(cells("Próg med").nth(0)).toHaveCSS("background-color", await colour("hsl(50 75% 87%)"));
+  await expect(cells("Próg max").nth(0)).toHaveCSS("background-color", await colour("hsl(0 75% 87%)"));
+  await expect(cells("Próg med").nth(3)).toHaveCSS("background-color", transparent);
+  await expect(cells("Próg max").nth(2)).toHaveCSS("background-color", transparent);
+  await expect(cells("Próg max").nth(2)).toHaveAttribute("aria-describedby", "compare-notes");
 
   const notes = page.locator("#compare-notes");
   await expect(notes).toContainText("Rodzaj progu: zakwalifikowanych (kolumny 1, 4); przyjętych (kolumna 3).");

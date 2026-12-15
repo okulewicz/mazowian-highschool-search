@@ -203,8 +203,11 @@ browsing, a short readable comparison once chosen.
   schools, even when the affected school is hidden. Known non-200 scales and
   unknown kinds remain incomparable. If the newest archive cannot be compared, keep the school visible and
   explain why. This includes schools with no current offer, without presenting
-  their archive as one. In a historical comparison, show the full admission
-  cycle; raw archive values with an unknown scale are not coloured as comparable.
+  their archive as one. Comparison rows use yearless "Próg min/med/max" labels
+  and show every selected threshold value. Older or unknown years are marked
+  with an asterisk and explained with the source year below the table; their
+  values remain raw and are not coloured as comparable when the scale is
+  unknown.
 - Directions (issue #45, classification v2; a proposal awaiting the owner, see
   the open-questions table). `config/profile-tags.json` (version 2, bundled by
   Vite, reviewed like data) holds:
