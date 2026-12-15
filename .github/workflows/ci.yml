@@ -29,7 +29,7 @@ jobs:
           set -euo pipefail
           test -s ARCHITECTURE.md
           test -s .github/copilot-instructions.md
-          for component in transport-data routing school-discovery school-details school-data-format school-rankings frontend; do
+          for component in transport-data routing school-discovery school-details school-data-format school-rankings frontend local-runner; do
             test -s "components/$component/ARCHITECTURE.md"
           done
       - name: Check changed whitespace
@@ -75,6 +75,7 @@ jobs:
           python3 -m unittest discover -s components/transport-data/tiles -p 'test_*.py'
           python3 -m unittest discover -s components/routing -p 'test_*.py'
           python3 -m unittest discover -s components/geocoder -p 'test_*.py'
+          python3 -m unittest discover -s components/local-runner -p 'test_*.py'
           python3 -m unittest discover -s components/school-details -p 'test_*.py'
           python3 -m unittest discover -s components/school-discovery -p 'test_*.py'
           python3 -m unittest discover -s tests/integration -p 'test_*.py'
@@ -84,5 +85,12 @@ jobs:
           npm run build
       - name: Build integration images
         run: docker compose --profile jobs --profile tests build update frontend e2e
+      - name: Verify frontend HTTPS with synthetic certificate
+        run: sh tests/integration/tls.sh
+      - name: Validate release deployment configuration
+        env:
+          TLS_CERT_FILE: /tmp/certificate.pem
+          TLS_KEY_FILE: /tmp/private-key.pem
+        run: docker compose -f docker-compose.release.yml config --quiet
       - name: Run Playwright against synthetic data
         run: bash tests/integration/run.sh

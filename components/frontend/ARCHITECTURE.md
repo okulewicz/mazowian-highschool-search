@@ -67,6 +67,20 @@ No project backend, accounts, or server-side project storage.
   Keep the validation file outside Git and place it directly in that directory;
   no other mounted files have a URL. The public HTTP endpoint must route this
   request to the frontend.
+- The frontend image includes an empty `/etc/nginx/tls.conf` by default, so
+  existing HTTP deployments are unchanged. Mount `nginx-tls.conf` at that path
+  to enable HTTPS on port 8443, and mount the certificate chain and private key
+  as `/run/secrets/tls_certificate` and `/run/secrets/tls_private_key`.
+  Neither secret belongs in an image, Git, or an Actions log. Publish only the
+  HTTPS port for TLS deployments; Nginx still listens on 8080 internally.
+  `docker-compose.release.yml` connects the GHCR images, runtime secrets and
+  the existing read-only data volume without exposing the HTTP port.
+  It masks the volume's school catalog with an empty read-only tmpfs by default.
+  The Node, Go, Playwright and Nginx build stages use digest-pinned base images.
+  The image labels the public code repository with
+  `org.mazowian.source_repository` and the commit with
+  `org.opencontainers.image.revision`. It omits `org.opencontainers.image.source`
+  to avoid automatically inheriting access from the public repository.
 - Address search (issue #24, implemented): the client queries the self-hosted
   `geocoder` through the same-origin `/geocode/` proxy only (nginx rewrites it
   to `http://geocoder:2322/api`, GET only, rate limited, 10 s timeout, access
