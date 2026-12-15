@@ -233,9 +233,9 @@ browsing, a short readable comparison once chosen.
   browser and sends no project data to a service.
   "Pokaż na mapie i policz dojazd" estimates transit and cycling separately
   from point A for each distinct compared school, one request at a time
-  (250 ms gap), using the existing local routing service. It also calculates
-  the walking route if walking is selected, retains geometry for both requested
-  modes, and draws the selected mode in the tray colours before fitting the map.
+  (250 ms gap), using the existing local routing service. It retains geometry
+  for both modes and draws the selected mode in the tray colours before fitting
+  the map; the point-to-point walking mode selects transit for the comparison.
   Estimates use compact times with optional details, including a walking-only
   fallback and approximate school locations, without exposing routing engine
   jargon.

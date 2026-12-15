@@ -112,6 +112,8 @@ test("warns and uses the uncached current archive if the manifest is invalid", a
 test("reuses cached ranges and fetches the new archive when the version changes", async ({ page, context }) => {
   const root = process.env.TILE_TEST_ROOT;
   test.skip(!root, "Requires the isolated synthetic tile volume");
+  // Playwright routing disables the browser HTTP cache.
+  await page.unroute("**/sources/manifest.json");
   const current = join(root!, "current");
   const originalTarget = await readlink(current);
   const original = JSON.parse(await readFile(join(current, "manifest.json"), "utf8"));
@@ -225,7 +227,7 @@ test("finds separate rail and city bus services in the fixture graph", async ({ 
   await page.locator("#to-lat").fill("52.23");
   await page.locator("#to-lon").fill("21.01");
   await page.locator("#mode").selectOption("transit");
-  for (const [arrival, route] of [["07:55", "RAIL"], ["08:55", "BUS"]]) {
+  for (const [arrival, route] of [["08:05", "RAIL"], ["09:05", "BUS"]]) {
     await page.locator("#arrival").fill(arrival);
     await page.getByRole("button", { name: "Wyznacz trasę" }).click();
     await expect(page.locator("#legs")).toContainText(route);
