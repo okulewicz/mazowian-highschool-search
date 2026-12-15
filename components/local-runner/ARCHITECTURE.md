@@ -74,7 +74,8 @@ artifacts. The image contains the runner software and required tools only.
 A future workflow may expose only a manual `workflow_dispatch` entry point.
 The job must:
 
-- require explicit operator approval through the repository/GitHub environment;
+- require manual operator review of the queued run before starting the runner;
+  GitHub does not enforce a separate environment approval on the selected plan;
 - accept an immutable commit SHA, not a mutable branch name, as the sole
   revision input;
 - resolve the SHA locally and reject tags, branches or annotations that do not
@@ -370,8 +371,8 @@ Before a future 1.0.0 run, the operator must:
 - keep the runner registration and job credentials non-persistent in
   repository and image files;
 - enforce a private, access-controlled checkout and Docker cache directory;
-- configure repository environment approval and a maintainer-only approval
-  policy;
+- limit release-repository access to trusted operators and verify that exactly
+  the intended job matches before starting the otherwise-offline runner;
 - restrict repository and workflow permissions to the minimum needed;
 - configure private GHCR packages and explicit package permissions;
 - review source/data terms and attribution for the exact release contents;

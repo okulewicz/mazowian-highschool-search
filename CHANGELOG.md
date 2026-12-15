@@ -7,6 +7,8 @@ All notable changes to this project are documented here, following
 
 ### Changed
 
+- Require manual operator review before starting a release runner; GitHub Free
+  does not enforce a separate approval for the private release repository.
 - Repository release skills now follow SemVer, reserve `1.0.0` for the first
   stable release, and keep unreleased changes under Keep a Changelog categories.
 - Keep unknown school-source reuse terms out of the data banner while retaining
