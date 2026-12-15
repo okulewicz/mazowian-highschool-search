@@ -208,6 +208,7 @@ Technical details within the agreed boundaries remain Copilot's responsibility.
 | What access should the GHCR release images have? | Answered 15 Dec 2026: private images; include school data only when each source's redistribution rights have been verified and retain attribution. Secrets remain outside images. |
 | How should GHCR releases access the local Docker data? | Answered 15 Dec 2026: use a self-hosted GitHub Actions runner beside the local Docker installation and document its architecture. |
 | How should the Dockerized release runner be isolated from untrusted workflows in this public repository? | Answered 15 Dec 2026: register it only with a separate private release repository restricted to trusted people; the runner uses the existing local Docker installation. |
+| How should private release jobs be approved when GitHub Free cannot enforce required environment reviewers for the private repository? | Answered 15 Dec 2026: the operator checks and manually initiates each release without a paid plan. GitHub does not enforce a separate environment approval; only trusted people may access the private release repository and host. |
 
 ## Suggested implementation order
 
