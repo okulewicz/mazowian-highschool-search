@@ -194,6 +194,7 @@ test("filters by profile tags and subjects, compares classes side by side and se
   await expect(page.locator("#travel-progress")).toHaveJSProperty("value", 4);
   await page.getByRole("button", { name: "Wyznacz trasę" }).click();
   await expect(page.locator("#status")).toContainText("Czas podróży: 40 min.");
+  expect(JSON.parse(queries.at(-1) ?? "{}").query).toContain('latestArrival: "2026-12-15T06:55:00.000Z"');
   expect(queries.at(-1)).toContain("52.24");
 });
 
