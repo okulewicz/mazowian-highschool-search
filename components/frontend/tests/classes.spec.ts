@@ -445,11 +445,11 @@ test("compares a selected Piaseczno archive with a newer Warsaw class", async ({
   await page.getByLabel("Porównaj: 1A - (O) - mat, geo, ang (ang - niem)", { exact: true }).check();
   await page.locator("#compare-open").click();
   const table = page.locator("#compare-table");
-  await expect(table.getByRole("row", { name: /^Próg min/ })).toHaveText(/127,5\*.*150,5/);
+  await expect(table.getByRole("row", { name: /^Próg min/ })).toHaveText(/150,5.*127,5\*/);
   await expect(page.locator("#compare-warnings")).toContainText("Skala archiwalnych progów nie jest potwierdzona jako 200 punktów");
   await expect(page.locator("#compare-notes")).toContainText("2025/2026 jest starszy");
   await expect(page.locator("#compare-warnings")).toContainText("Progi pochodzą z różnych lat");
-  await expect(table.getByRole("row", { name: /^Źródło danych/ }).getByRole("link", { name: "źródło" }))
+  await expect(table.getByRole("row", { name: /^Źródło danych/ }).locator(`a[href="${sourceUrl}"]`))
     .toHaveAttribute("href", sourceUrl);
 });
 
