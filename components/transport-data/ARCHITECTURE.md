@@ -69,6 +69,12 @@ no private projects or secrets; the packer cannot generally detect secrets in
 arbitrary input files. It checks input files against transport checksums, graph
 and tile checksums, source identity, the school schemas and references, and
 the OSM checksum shared by graph, tiles and geocoder. It rejects Polish Trains.
+Every school source must have a confirmed nonempty `license` and `attribution`
+in its manifest details, and every school or class record must name a reviewed
+source also declared by that document. Missing or unknown values fail closed;
+the local publisher does not yet produce these approved release manifests.
+The eventual frontend must display any attribution required by those sources;
+the current school-source view does not yet display these fields.
 
 The JSON review is a **human attestation, not automatic legal verification**.
 Its `schema_version` is 1; `transport_manifest_sha256` and
@@ -126,8 +132,10 @@ The planned initializer image is private and digest-pinned, with entrypoint
 The separately verified release record supplies the image digest and external
 tar digest; validate `VERSION` as one safe path component. The owner decided
 that the release lock is submitted to the private release repository through a
-pull request and merged manually, never written automatically to master. The
-intended remote deployment is then only `docker compose up -d`. This image and
+workflow-created pull request and merged manually, never automatically
+approved, merged, or written to master. The repository enables the Actions
+create/approve PR setting, but default workflow permissions remain read-only.
+The intended remote deployment is then only `docker compose up -d`. This image and
 its Compose integration have not been built or published. Mounting the
 versioned symlink and its sibling correctly is an integration requirement.
 

@@ -23,7 +23,10 @@ No project backend, accounts, or server-side project storage.
   OTP v2.10 routing interface. Join catalogs on stable `school_id`.
 - The experimental [release bundle](../transport-data/ARCHITECTURE.md#release-bundle-prototype)
   restores the same read-only transport, tile and school paths. It is not yet
-  wired into release Compose and requires reviewed source rights.
+  wired into release Compose and requires reviewed source rights. Its school
+  manifests require source-specific license and attribution; the school-source
+  view does not yet display those fields, so required attribution must be made
+  visible before deploying a catalog.
 - Map tiles: read the versioned local OSM PMTiles artifact produced by
   `transport-data` from `current/manifest.json` and `current/map.pmtiles`.
   The manifest declares PMTiles v3/Mapbox Vector Tiles, zooms 5–16, source

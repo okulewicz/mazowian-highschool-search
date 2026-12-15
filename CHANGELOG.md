@@ -20,6 +20,8 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- Require reviewed source IDs on every released school and class record, plus
+  source-specific license and attribution metadata.
 - Keep private review records out of release bundles and retain only a
   restricted, expiry-bound publisher attestation.
 - Prevent the release frontend from exposing an existing local school catalog

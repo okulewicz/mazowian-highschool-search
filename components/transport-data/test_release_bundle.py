@@ -89,7 +89,7 @@ class BundleTest(unittest.TestCase):
             "index_sha256": digest(b"synthetic index"),
         })
         schools = json.dumps({"schema_version": 1, "sources": ["school"],
-                              "records": [{"school_id": "s1", "name": "Fixture"}]}).encode()
+                              "records": [{"school_id": "s1", "name": "Fixture", "source": "school"}]}).encode()
         classes = json.dumps({"schema_version": 1, "sources": ["school"], "records": [{
             "source": "school", "class_id": "c1", "school_id": "s1", "school_year": "2026/2027",
             "id_status": "confirmed", "class_label_raw": "fixture",
@@ -100,6 +100,7 @@ class BundleTest(unittest.TestCase):
             "schema_version": 1, "version": "school1", "sources": ["school"],
             "source_details": [{"id": "school", "terms_status": "confirmed",
                                 "source_url": "https://example.test/school",
+                                "license": "synthetic", "attribution": "synthetic source",
                                 "retrieved_at": "2026-01-01T00:00:00Z"}],
             "files": {"schools.json": {"sha256": digest(schools)}, "classes.json": {"sha256": digest(classes)}},
         })
@@ -225,6 +226,81 @@ class BundleTest(unittest.TestCase):
         self.save_review()
         with self.assertRaisesRegex(ValueError, "restricted to local"):
             bundle.pack(self.root, self.policy, self.output)
+
+    def test_school_source_requires_known_license_and_attribution(self):
+        original = json.loads(self.school_manifest.read_text())
+        for field in ("license", "attribution"):
+            for value in (None, "", "   ", "unknown"):
+                manifest = json.loads(json.dumps(original))
+                if value is None:
+                    del manifest["source_details"][0][field]
+                else:
+                    manifest["source_details"][0][field] = value
+                write(self.school_manifest, manifest)
+                self.review["school_manifest_sha256"] = bundle.sha256(self.school_manifest)
+                self.save_review()
+                with self.subTest(field=field, value=value):
+                    with self.assertRaisesRegex(ValueError, "license or attribution missing"):
+                        bundle.pack(self.root, self.policy, self.output)
+
+    def test_each_school_and_class_record_requires_declared_reviewed_source(self):
+        for filename in ("schools.json", "classes.json"):
+            path = self.root / "school-data" / "current" / filename
+            original = json.loads(path.read_text())
+            manifest = json.loads(self.school_manifest.read_text())
+            for value in ("missing", None, "", "unreviewed", "not-declared"):
+                document = json.loads(json.dumps(original))
+                if value == "missing":
+                    document["records"][0].pop("source", None)
+                elif value == "not-declared":
+                    document["sources"] = []
+                else:
+                    document["records"][0]["source"] = value
+                write(path, document)
+                manifest["files"][filename]["sha256"] = bundle.sha256(path)
+                write(self.school_manifest, manifest)
+                self.review["school_manifest_sha256"] = bundle.sha256(self.school_manifest)
+                self.save_review()
+                with self.subTest(filename=filename, source=value):
+                    with self.assertRaisesRegex(ValueError, "unreviewed school record"):
+                        bundle.pack(self.root, self.policy, self.output)
+            write(path, original)
+            manifest["files"][filename]["sha256"] = bundle.sha256(path)
+            write(self.school_manifest, manifest)
+
+    def test_restore_rejects_missing_school_attribution_or_record_source(self):
+        bundle.pack(self.root, self.policy, self.output)
+        with tarfile.open(self.output) as archive:
+            original = {entry.name: archive.extractfile(entry).read() for entry in archive}
+        for case in ("attribution", "record-source"):
+            entries = dict(original)
+            manifest = json.loads(entries["school-manifest.json"])
+            if case == "attribution":
+                del manifest["source_details"][0]["attribution"]
+                error = "license or attribution missing"
+            else:
+                schools = json.loads(entries["schools.json"])
+                schools["records"][0].pop("source")
+                entries["schools.json"] = json.dumps(schools).encode()
+                manifest["files"]["schools.json"]["sha256"] = digest(entries["schools.json"])
+                error = "unreviewed school record"
+            entries["school-manifest.json"] = json.dumps(manifest).encode()
+            attestation = json.loads(entries["attestation.json"])
+            attestation["school_manifest_sha256"] = digest(entries["school-manifest.json"])
+            entries["attestation.json"] = json.dumps(attestation).encode()
+            info = json.loads(entries["bundle.json"])
+            for name in ("schools.json", "school-manifest.json", "attestation.json"):
+                info["files"][name] = {"sha256": digest(entries[name]), "size": len(entries[name])}
+            entries["bundle.json"] = json.dumps(info).encode()
+            modified = self.base / (case + ".tar")
+            with tarfile.open(modified, "w") as archive:
+                for name, content in entries.items():
+                    entry = tarfile.TarInfo(name)
+                    entry.size = len(content)
+                    archive.addfile(entry, io.BytesIO(content))
+            with self.subTest(case=case):
+                with self.assertRaisesRegex(ValueError, error):
+                    bundle.restore(modified, self.base / (case + "-restore"), bundle.sha256(modified))
 
     def test_geocoder_must_match_osm_and_reviews_must_not_expire(self):
         manifest_path = self.root / "geocoder" / "current" / "manifest.json"
