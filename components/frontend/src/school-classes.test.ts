@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { parseTagConfig } from "./profile-tags.ts";
 import {
-  NO_FILTERS, REPORT_URL, buildSchools, filterSchools, historicalThresholdFilter, isApproximate, isMissingThreshold, parseEnvelope,
-  safeUrl, sortSchools, thresholdRange, thresholdText, travelBurden, travelMinutes, travelText,
+  NO_FILTERS, REPORT_URL, buildSchools, comparableHistoricalThresholds, filterSchools, historicalThresholdFilter, isApproximate,
+  isMissingThreshold, parseEnvelope, safeUrl, sortSchools, thresholdRange, thresholdText, travelBurden, travelMinutes, travelText,
 } from "./school-classes.ts";
 import { groupMapSchools } from "./school-map.ts";
 
@@ -175,12 +175,33 @@ test("Piaseczno admitted minima use the newest cycle, keeping multiple records a
       points_year: 2025, points_kind: "przyjeci", min_points: points, points_scale: null,
       source: "piaseczno-thresholds-school-2025-2026",
     })),
+    { ...base, class_id: "unknown-kind", class_label_raw: "Bez rodzaju", school_year: "2025/2026",
+      min_points: 300, points_year: 2025, points_scale: null },
+    { ...base, class_id: "other-scale", class_label_raw: "Inna skala", school_year: "2025/2026",
+      min_points: 400, points_year: 2025, points_kind: "przyjeci", points_scale: 300 },
+    { ...base, class_id: "no-minimum", class_label_raw: "Bez minimum", school_year: "2025/2026",
+      min_points: null, points_year: 2025, points_kind: "przyjeci", points_scale: 200 },
   ]);
-  assert.equal(historicalThresholdFilter(school, 156).state, "no-match");
+  const comparable = comparableHistoricalThresholds(school);
+  assert.deepEqual(comparable.map((item) => item.threshold.min).sort((a, b) => a! - b!), [156.8, 167.7]);
+  assert.deepEqual(thresholdRange(comparable), { lo: 156.8, hi: 167.7 });
+  assert.equal(historicalThresholdFilter(school, 156).state, "unknown");
   assert.equal(historicalThresholdFilter(school, 156.8).state, "match");
-  assert.deepEqual(filterSchools([school], { ...NO_FILTERS, myPoints: 156 }), []);
+  assert.deepEqual(filterSchools([school], { ...NO_FILTERS, myPoints: 156 }).map((item) => item.id), ["s"]);
   assert.equal(filterSchools([school], { ...NO_FILTERS, myPoints: 156.8 })[0].classes[0].threshold.min, null);
-  assert.deepEqual(school.historicalClasses.map((item) => item.threshold.scale), [null, null, null]);
+  assert.deepEqual(school.historicalClasses.filter((item) => item.schoolYear === "2025/2026").map((item) => item.threshold.scale),
+    [null, null, null, 300]);
+  assert.equal(school.classes[0].threshold.min, null);
+  const [warsawLow, warsawHigh] = buildSchools([{ school_id: "warsaw-low", city: "Warszawa" }, { school_id: "warsaw-high", city: "Warszawa" }], [
+    { school_id: "warsaw-low", class_id: "current", school_year: "2026/2027", id_status: "confirmed",
+      min_points: 150, points_year: 2026, points_kind: "zakwalifikowani", points_scale: 200 },
+    { school_id: "warsaw-high", class_id: "current", school_year: "2026/2027", id_status: "confirmed",
+      min_points: 200, points_year: 2026, points_kind: "zakwalifikowani", points_scale: 200 },
+  ]);
+  assert.deepEqual(sortSchools([school, warsawLow, warsawHigh], "threshold-asc").map((item) => item.id),
+    ["warsaw-low", "s", "warsaw-high"]);
+  assert.deepEqual(sortSchools([school, warsawLow, warsawHigh], "threshold-desc").map((item) => item.id),
+    ["warsaw-high", "s", "warsaw-low"]);
   const unknownKind = { ...school.historicalClasses[0], threshold: { ...school.historicalClasses[0].threshold, kind: null } };
   const otherScale = { ...unknownKind, threshold: { ...unknownKind.threshold, kind: "przyjeci" as const, scale: 250 } };
   assert.equal(historicalThresholdFilter({ ...school, historicalClasses: [unknownKind] }, 1).state, "unknown");
@@ -240,6 +261,36 @@ test("sorts by threshold or travel time, unknown values last", () => {
   assert.deepEqual(thresholdRange(list.find((school) => school.id === "wola-liceum-testowe-1")!.classes), { lo: 150.5, hi: 150.5 });
   const travel = new Map([["mokotow-technikum-testowe-2", { minutes: 20 }], ["wola-liceum-testowe-1", { minutes: 50 }]]);
   assert.deepEqual(sortSchools(list, "travel", travel).slice(0, 2).map((school) => school.id), ["mokotow-technikum-testowe-2", "wola-liceum-testowe-1"]);
+});
+
+test("archival threshold sorting falls back only when the full current offer has no minimum", () => {
+  const [piaseczno] = buildSchools([{ school_id: "piaseczno", city: "Piaseczno" }], [{
+    school_id: "piaseczno", class_id: "archive", school_year: "2024/2025", id_status: "confirmed",
+    min_points: 120, points_year: 2024, points_kind: "zakwalifikowani", points_scale: null,
+    source: "piaseczno-thresholds-county", source_kind: "official_public",
+  }]);
+  const [warsaw] = buildSchools([{ school_id: "warsaw", city: "Warszawa" }], [{
+    school_id: "warsaw", class_id: "current", school_year: "2026/2027", id_status: "confirmed",
+    min_points: 150, points_year: 2026, points_kind: "zakwalifikowani", points_scale: 200,
+  }]);
+  const noData = { ...piaseczno, id: "no-data", classes: [], historicalClasses: [] };
+  assert.deepEqual(sortSchools([piaseczno, warsaw, noData], "threshold-desc").map((school) => school.id),
+    ["warsaw", "piaseczno", "no-data"]);
+  assert.deepEqual(sortSchools([piaseczno, warsaw, noData], "threshold-asc").map((school) => school.id),
+    ["piaseczno", "warsaw", "no-data"]);
+
+  const [piasecznoWithCurrent] = buildSchools([{ school_id: "piaseczno", city: "Piaseczno" }], [
+    { school_id: "piaseczno", class_id: "current", school_year: "2026/2027", id_status: "confirmed",
+      min_points: 125, points_year: 2026, points_kind: "zakwalifikowani", points_scale: 200 },
+    { school_id: "piaseczno", class_id: "archive", school_year: "2024/2025", id_status: "confirmed",
+      min_points: 120, points_year: 2024, points_kind: "zakwalifikowani", points_scale: null,
+      source: "piaseczno-thresholds-county", source_kind: "official_public" },
+  ]);
+  const filteredCurrent = { ...piasecznoWithCurrent, classes: [{ ...piasecznoWithCurrent.classes[0], threshold: {
+    ...piasecznoWithCurrent.classes[0].threshold, min: null,
+  } }] };
+  assert.deepEqual(sortSchools([filteredCurrent, warsaw], "threshold-asc", new Map(), [piasecznoWithCurrent, warsaw])
+    .map((school) => school.id), ["warsaw", "piaseczno"]);
 });
 
 test("thresholds are labelled by kind and missing ones never show as zero", () => {

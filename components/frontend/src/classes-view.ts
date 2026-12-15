@@ -10,7 +10,7 @@ import {
 } from "./route";
 import {
   NO_FILTERS, buildSchools, filterSchools, historicalThresholdFilter, isApproximate, isMissingThreshold, latestHistoricalThresholds,
-  locationNote, parseEnvelope, sortSchools, thresholdRange, thresholdText, travelBurden, travelMinutes, travelText,
+  comparableHistoricalThresholds, locationNote, parseEnvelope, sortSchools, thresholdRange, thresholdText, travelBurden, travelMinutes, travelText,
   type ClassView, type Filters, type SchoolType, type SchoolView, type SortKey, type Travel,
 } from "./school-classes";
 import type { MapSchool } from "./school-map";
@@ -237,9 +237,15 @@ function schoolRow(
   const range = thresholdRange((total ?? school).classes);
   const latestArchive = latestHistoricalThresholds(school);
   const archiveYear = latestArchive.map((item) => item.schoolYear ?? item.threshold.year).find((year) => year !== null);
-  points.append(text("span", range ? (range.lo === range.hi ? `${pl(range.lo)} pkt` : `${pl(range.lo)}-${pl(range.hi)} pkt`)
-    : archiveYear ? `progi archiwalne ${archiveYear}` : school.historicalClasses.length ? "progi archiwalne" : "brak progów",
-  range ? "points" : "muted"));
+  const comparableArchive = comparableHistoricalThresholds(school);
+  const archiveRange = thresholdRange(comparableArchive);
+  const archiveApproximate = comparableArchive.some((item) => item.threshold.scale === null);
+  const pointsText = range
+    ? (range.lo === range.hi ? `${pl(range.lo)} pkt` : `${pl(range.lo)}-${pl(range.hi)} pkt`)
+    : archiveRange
+      ? `${archiveRange.lo === archiveRange.hi ? `${pl(archiveRange.lo)} pkt` : `${pl(archiveRange.lo)}-${pl(archiveRange.hi)} pkt`} · ${archiveYear ?? "rok nieznany"}${archiveApproximate ? " (orientacyjnie; skala nieznana)" : ""}`
+      : archiveYear ? `progi archiwalne ${archiveYear}` : school.historicalClasses.length ? "progi archiwalne" : "brak progów";
+  points.append(text("span", pointsText, range || archiveRange ? "points" : "muted"));
   points.append(thresholdBar((total ?? school).classes, options.myPoints));
   const count = text("div", `${school.classes.length}${total && total.classes.length !== school.classes.length ? ` z ${total.classes.length}` : ""} ${school.classes.length === 1 ? "klasa" : "klas"}`, "col-count");
   const travel = document.createElement("div");
@@ -554,7 +560,7 @@ export async function setupClassesView(context: Context) {
   function render() {
     const filters = readFilters();
     const times = selectedTravel();
-    const shown = sortSchools(filterSchools(schools, filters, times), el<HTMLSelectElement>("f-sort").value as SortKey, times);
+    const shown = sortSchools(filterSchools(schools, filters, times), el<HTMLSelectElement>("f-sort").value as SortKey, times, schools);
     status.textContent = `Szkoły: ${shown.length} z ${schools.length}` +
       (shown.length > MAX_RENDERED ? ` (pokazano pierwsze ${MAX_RENDERED}, zawęź filtry).` : ".");
     el<HTMLElement>("points-filter-warning").hidden = filters.myPoints === null;

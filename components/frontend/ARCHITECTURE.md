@@ -187,7 +187,11 @@ browsing, a short readable comparison once chosen.
   "Progi archiwalne" on the school row, with the intake year, threshold kind
   and original source. Records from `piaseczno-thresholds-*` stay in the archive
   even when the school has no published offer. They can be selected in the
-  comparison without affecting current-offer filters or threshold sorting.
+  comparison without affecting current-offer thresholds. Highest/lowest
+  threshold sorting falls back to the newest archive when the current offer has
+  no numeric minimum, using only the same comparable minima as the "Moje punkty"
+  filter; the collapsed school row shows that exact range and year, marking
+  unknown-scale values as approximate.
   Schools that have only archival records remain visible when no class filter is active.
 - The "Moje punkty" filter falls back to the newest historical threshold at
   school level only when the current offer has no numeric minimum. It does not

@@ -180,7 +180,7 @@ test("shows the latest historical threshold as a school-level fallback with its 
   await expect(page.locator('.school-row[data-id="piaseczno-lo"]')).toHaveCount(0);
   await page.locator("#f-points").fill("120");
   const row = page.locator('.school-row[data-id="piaseczno-lo"]');
-  await expect(row).toContainText("progi archiwalne 2024/2025");
+  await expect(row.locator("summary .col-points")).toContainText("120 pkt · 2024/2025 (orientacyjnie; skala nieznana)");
   await expect(row).toContainText("najnowszego archiwum (2024/2025; zakwalifikowanych)");
   await expect(row).toContainText("Nieznaną skalę porównuję orientacyjnie bez przeliczania; wynik może być błędny");
   await expect(row.locator("table.classes").first()).toContainText("brak oficjalnego progu");
