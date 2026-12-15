@@ -200,6 +200,8 @@ All notable changes to this project are documented here, following
 
 ### Changed
 
+- Map place labels: cities and towns now use larger zoom-scaled text and get
+  placement priority over village and smaller-settlement labels.
 - Map roads: graded widths grow through zoom 19, footways and paths are shown
   as a thin dashed layer from zoom 15, bridges and tunnels keep ordinary
   road-class styling, one-way direction arrows use OSM tags, and transportation

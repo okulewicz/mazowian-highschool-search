@@ -107,7 +107,27 @@ export function mapStyle(tileUrl: string): StyleSpecification {
       ...ROAD_LAYERS,
       { id: "poi-stops", type: "circle", source: "local", "source-layer": "poi", minzoom: 13, filter: ["==", ["get", "class"], "stop"], paint: { "circle-color": "#0b57d0", "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 2.5, 16, 5], "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.5 } },
       { id: "poi-stop-labels", type: "symbol", source: "local", "source-layer": "poi", minzoom: 15, filter: ["all", ["has", "name"], ["==", ["get", "class"], "stop"]], layout: { "text-field": ["get", "name"], "text-font": ["sans-serif"], "text-size": 11, "text-anchor": "top", "text-offset": [0, 0.7], "text-max-width": 8 }, paint: { "text-color": "#0b3d91", "text-halo-color": "#ffffff", "text-halo-width": 1.5 } },
-      { id: "places", type: "symbol", source: "local", "source-layer": "place", filter: ["has", "name"], layout: { "text-field": ["get", "name"], "text-font": ["sans-serif"], "text-size": ["interpolate", ["linear"], ["zoom"], 5, 11, 12, 15], "text-max-width": 8 }, paint: { "text-color": "#344451", "text-halo-color": "#f5f2e9", "text-halo-width": 1.5 } },
+      {
+        id: "places",
+        type: "symbol",
+        source: "local",
+        "source-layer": "place",
+        filter: ["has", "name"],
+        layout: {
+          "text-field": ["get", "name"],
+          "text-font": ["sans-serif"],
+          "text-size": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            5, ["match", ["get", "class"], "city", 13, "town", 12, "village", 10, 9],
+            12, ["match", ["get", "class"], "city", 18, "town", 16, "village", 13, 11],
+          ],
+          "symbol-sort-key": ["match", ["get", "class"], "city", 0, "town", 1, "village", 2, 3],
+          "text-max-width": 8,
+        },
+        paint: { "text-color": "#344451", "text-halo-color": "#f5f2e9", "text-halo-width": 1.5 },
+      },
       { id: "road-labels", type: "symbol", source: "local", "source-layer": "transportation", minzoom: 13, filter: ["has", "name"], layout: { "symbol-placement": "line", "text-field": ["get", "name"], "text-font": ["sans-serif"], "text-size": 11 }, paint: { "text-color": "#51545a", "text-halo-color": "#fffdf9", "text-halo-width": 1.5 } },
     ],
   };

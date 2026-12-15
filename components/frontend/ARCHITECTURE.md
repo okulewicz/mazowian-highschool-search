@@ -45,6 +45,10 @@ No project backend, accounts, or server-side project storage.
   footways and paths appear as a thin dashed hint from zoom 15. Bridges and
   tunnels use ordinary road-class styling without feature-specific casing,
   colors or dashes. Explicit one-way tags show direction arrows from zoom 15.
+  Place labels use the existing OSM `place` class for hierarchy: cities and
+  towns get larger zoom-scaled text and placement priority over villages and
+  smaller settlements. Population data is not used; this styling needs no tile
+  regeneration.
   OSM school points and labels are omitted from the basemap; catalog school
   markers and OSM stop markers remain. MapLibre 5.24 generates glyphs locally
   when the style omits a glyph URL, using the browser's sans-serif font;

@@ -6,10 +6,20 @@ test("roads keep casings above narrower fills without special bridge or school l
   const layers = mapStyle("/tiles/versions/example/map.pmtiles").layers;
   const layerIds = layers.map((layer) => layer.id);
   const oneway = layers.find((layer) => layer.id === "road-oneway-arrows");
+  const places = layers.find((layer) => layer.id === "places");
   const roadGroups = ["service", "minor", "tertiary", "secondary", "primary", "motorway"];
 
   assert.ok(layerIds.includes("road-minor-casing"));
   assert.ok(layerIds.includes("road-minor-fill"));
+  assert.ok(places && places.type === "symbol");
+  assert.deepEqual(places.layout["symbol-sort-key"], ["match", ["get", "class"], "city", 0, "town", 1, "village", 2, 3]);
+  assert.deepEqual(places.layout["text-size"], [
+    "interpolate",
+    ["linear"],
+    ["zoom"],
+    5, ["match", ["get", "class"], "city", 13, "town", 12, "village", 10, 9],
+    12, ["match", ["get", "class"], "city", 18, "town", 16, "village", 13, 11],
+  ]);
   assert.equal(layerIds.some((id) => id.includes("bridge") || id.includes("tunnel")), false);
   assert.equal(layerIds.includes("poi-schools"), false);
   assert.equal(layerIds.includes("poi-school-labels"), false);
