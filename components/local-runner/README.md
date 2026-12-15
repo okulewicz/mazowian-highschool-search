@@ -140,8 +140,12 @@ version, full commit SHA and omission of the OCI source-link label, then start
 a read-only, non-root, disposable container. Only a private temporary copy of
 the token, the local Docker socket and a temporary work directory are mounted;
 the operator's original token file is preserved and not mounted. The entrypoint
-removes the copy and verifies its absence before running `config.sh`, so
-`run.sh` and workflow code cannot read that file. The launcher removes its
+removes the copy and verifies its absence before running `config.sh`. On
+Windows, the mounted copy may appear as mode 0777 to Linux despite private
+Windows ACLs: the entrypoint first copies it to a new mode-0600 file in the
+private `/run` tmpfs, then removes the mounted copy. It removes the tmpfs copy
+before configuration, so `run.sh` and workflow code cannot read either file.
+Any failed copy or removal stops startup. The launcher removes its
 temporary token and work directories on normal completion and handled
 failures. Abrupt termination or host power loss can prevent cleanup; after an
 interruption, inspect and remove stale `local-release-*` temporary directories
@@ -164,8 +168,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Could not secure the synthetic fixture' }
 
 The Windows verification mode tests the local Docker Desktop socket,
 temporary Windows-path bind mounts, token-copy deletion and workspace writes.
-It overrides the image entrypoint, preserves the original fixture byte-for-byte
-and never starts or registers a runner:
+It executes the image's actual entrypoint with synthetic `config.sh` and
+`run.sh`, checks both token copies are gone before either fake script runs,
+preserves the original fixture byte-for-byte, and never registers a runner:
 
 ```powershell
 powershell.exe -NoProfile -File components\local-runner\run_local_windows.ps1 `

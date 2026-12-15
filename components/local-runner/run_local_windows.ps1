@@ -246,7 +246,7 @@ try {
         }
     }
 
-    $secretMount = "type=bind,source=$secretDir,target=/run/secrets"
+    $secretMount = "type=bind,source=$secretDir,target=/run/windows-secrets"
     $workMount = "type=bind,source=$workDir,target=$containerWorkDir"
     $arguments = @(
         "run", "--rm", "--init", "--read-only",
@@ -255,23 +255,49 @@ try {
         "--group-add", $socketGid,
         "--cap-drop=ALL",
         "--security-opt=no-new-privileges",
-        "--tmpfs", "/run:rw,nosuid,nodev,size=768m,uid=10001,gid=10001,mode=0755",
+        "--tmpfs", "/run:rw,exec,nosuid,nodev,size=768m,uid=10001,gid=10001,mode=0755",
         "--tmpfs", "/tmp:rw,nosuid,nodev,mode=1777,size=64m",
         "--mount", $secretMount,
         "--mount", $socketMount,
         "--mount", $workMount,
+        "--env", "RUNNER_WINDOWS_TOKEN_DIRECTORY=/run/windows-secrets",
         "--env", "RUNNER_NAME=local-release-$id",
         "--env", "RUNNER_WORK_DIR=$containerWorkDir"
     )
 
     if ($VerifyOnly) {
-        $verifyScript = 'set -eu; test -s /run/secrets/runner-registration-token; printf ok > "$RUNNER_WORK_DIR/launcher-check"; test -s "$RUNNER_WORK_DIR/launcher-check"; rm -f "$RUNNER_WORK_DIR/launcher-check"; rm -f /run/secrets/runner-registration-token; test ! -e /run/secrets/runner-registration-token; docker info --format={{.OSType}} | grep -Fxq linux; echo windows-dockerdesktop-verify-ok'
-        $arguments += @("--entrypoint", "/bin/bash", $imageId, "-c", $verifyScript)
-    }
-    else {
-        $arguments += $imageId
+        $fakeDir = Join-Path $workDir "fake-runner"
+        New-PrivateDirectory -Path $fakeDir
+        $fakeConfig = @'
+#!/usr/bin/env bash
+set -euo pipefail
+test ! -e /run/windows-secrets/runner-registration-token
+test ! -e /run/secrets/runner-registration-token
+test "$1" = --url
+test "$3" = --token
+test "$4" = synthetic-only-token
+docker info --format={{.OSType}} | grep -Fxq linux
+printf ok > "$RUNNER_WORK_DIR/config-ok"
+'@
+        $fakeRun = @'
+#!/usr/bin/env bash
+set -euo pipefail
+test ! -e /run/windows-secrets/runner-registration-token
+test ! -e /run/secrets/runner-registration-token
+test -s "$RUNNER_WORK_DIR/config-ok"
+printf ok > "$RUNNER_WORK_DIR/run-ok"
+'@
+        $utf8 = [System.Text.UTF8Encoding]::new($false)
+        [System.IO.File]::WriteAllText(
+            (Join-Path $fakeDir "config.sh"), ($fakeConfig -replace "`r`n", "`n") + "`n", $utf8
+        )
+        [System.IO.File]::WriteAllText(
+            (Join-Path $fakeDir "run.sh"), ($fakeRun -replace "`r`n", "`n") + "`n", $utf8
+        )
+        $arguments += @("--env", "RUNNER_APP_SOURCE=$containerWorkDir/fake-runner")
     }
 
+    $arguments += $imageId
     Invoke-DockerStreaming -Arguments $arguments
 
     if ($VerifyOnly) {
@@ -284,7 +310,10 @@ try {
         if ((Get-FileHash -LiteralPath $TokenFile -Algorithm SHA256).Hash -cne $OriginalTokenHash) {
             throw "Verification modified the operator's original token file."
         }
-        Write-Output "Windows Docker Desktop verification passed; runner was not started."
+        if (-not (Test-Path -LiteralPath (Join-Path $workDir "run-ok"))) {
+            throw "Synthetic runner did not complete."
+        }
+        Write-Output "Windows Docker Desktop verification passed with a fake runner; no GitHub registration occurred."
     }
 }
 finally {

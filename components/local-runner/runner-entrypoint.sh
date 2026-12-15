@@ -5,6 +5,8 @@ umask 077
 readonly EXPECTED_REPOSITORY_URL="https://github.com/okulewicz/mazowian-highschool-search-release"
 readonly TOKEN_DIRECTORY="${RUNNER_SECRET_DIRECTORY:-/run/secrets}"
 readonly TOKEN_FILE="${TOKEN_DIRECTORY}/runner-registration-token"
+readonly WINDOWS_TOKEN_DIRECTORY="${RUNNER_WINDOWS_TOKEN_DIRECTORY:-}"
+readonly WINDOWS_TOKEN_FILE="${WINDOWS_TOKEN_DIRECTORY}/runner-registration-token"
 readonly RUNNER_APP_SOURCE="${RUNNER_APP_SOURCE:-/opt/actions-runner-image}"
 readonly RUNNER_RUNTIME_DIR="${RUNNER_RUNTIME_DIR:-/run/actions-runner}"
 
@@ -16,6 +18,9 @@ fail() {
 remove_token_copy() {
     if [[ -e "$TOKEN_FILE" || -L "$TOKEN_FILE" ]]; then
         rm -f -- "$TOKEN_FILE"
+    fi
+    if [[ -n "$WINDOWS_TOKEN_DIRECTORY" && ( -e "$WINDOWS_TOKEN_FILE" || -L "$WINDOWS_TOKEN_FILE" ) ]]; then
+        rm -f -- "$WINDOWS_TOKEN_FILE"
     fi
 }
 
@@ -39,6 +44,18 @@ fi
 
 if [[ "$(id -u)" -eq 0 ]]; then
     fail "runner must not run as root"
+fi
+
+if [[ -n "$WINDOWS_TOKEN_DIRECTORY" ]]; then
+    if [[ -L "$WINDOWS_TOKEN_FILE" || ! -f "$WINDOWS_TOKEN_FILE" || ! -r "$WINDOWS_TOKEN_FILE" ]]; then
+        fail "Windows registration token copy is missing or unreadable"
+    fi
+    mkdir -m 700 -- "$TOKEN_DIRECTORY"
+    cat -- "$WINDOWS_TOKEN_FILE" > "$TOKEN_FILE"
+    rm -f -- "$WINDOWS_TOKEN_FILE"
+    if [[ -e "$WINDOWS_TOKEN_FILE" || -L "$WINDOWS_TOKEN_FILE" ]]; then
+        fail "Windows registration token copy is still present"
+    fi
 fi
 
 if [[ -L "$TOKEN_FILE" || ! -f "$TOKEN_FILE" || ! -r "$TOKEN_FILE" ]]; then

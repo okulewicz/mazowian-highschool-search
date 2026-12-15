@@ -121,7 +121,7 @@ def build_container_args(image_id, secret_dir, work_dir, socket_gid, uid, gid, n
         "--group-add", str(socket_gid),
         "--cap-drop=ALL",
         "--security-opt=no-new-privileges",
-        "--tmpfs", f"/run:rw,nosuid,nodev,size=768m,uid={uid},gid={gid},mode=0755",
+        "--tmpfs", f"/run:rw,exec,nosuid,nodev,size=768m,uid={uid},gid={gid},mode=0755",
         "--tmpfs", "/tmp:rw,nosuid,nodev,mode=1777,size=64m",
         "--mount",
         f"type=bind,source={secret_dir},target={TOKEN_DIRECTORY_TARGET}",

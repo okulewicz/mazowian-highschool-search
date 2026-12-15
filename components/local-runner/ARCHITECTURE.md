@@ -309,13 +309,18 @@ The implementation in this component consists of `Dockerfile`,
   the expected version/full revision and reject an OCI source-link label. They
   copy the operator's token file into a private temporary directory, mount that
   directory instead of the original file, and remove the copy before
-  `config.sh`; the runner process and workflow code cannot access the token
-  file. A `finally` cleanup removes the temporary token directory after normal
-  completion and handled errors. Abrupt host termination or power loss can
-  prevent that cleanup; stale copies must be removed by the operator before
-  reuse.
+  `config.sh`. Windows file modes on Docker Desktop mounts are not a reliable
+  representation of Windows ACLs: the entrypoint copies that ACL-protected
+  source to a new mode-0600 file in `/run` tmpfs, removes and verifies the
+  removal of the mounted copy, and then consumes and removes the tmpfs copy.
+  Any failure aborts before configuration. The runner process and workflow code
+  cannot access either copy. A `finally` cleanup removes the temporary token
+  directory after normal completion and handled errors. Abrupt host termination
+  or power loss can prevent that cleanup; stale copies must be removed by the
+  operator before reuse.
   It runs with a read-only root filesystem, dropped Linux capabilities,
-  `no-new-privileges`, temporary `/run` and `/tmp`, and `--rm`. Only the
+  `no-new-privileges`, temporary `/run` and `/tmp`, and `--rm`. The `/run`
+  tmpfs explicitly allows execution for the runner binaries copied there. Only the
   temporary token-copy directory, Docker socket and temporary workspace are
   mounted.
 - A fixed Docker container name prevents launching concurrent runner
@@ -333,8 +338,9 @@ The implementation in this component consists of `Dockerfile`,
 - Synthetic tests use fake runner scripts and mocked Docker calls. They do not
   contact GitHub, register a runner, start Docker jobs or publish an image.
 - `run_local_windows.ps1 -VerifyOnly` accepts only the synthetic token fixture
-  and verifies Windows-path mounts, token deletion and read-only Docker socket
-  access without invoking the runner entrypoint.
+  and runs the actual entrypoint with synthetic configuration and runner
+  scripts to verify Windows mounts, token deletion and Docker socket access
+  without GitHub registration.
 
 Build and test instructions are in [README.md](README.md). Local image build
 and OCI-label inspection are validation only; the image remains local.

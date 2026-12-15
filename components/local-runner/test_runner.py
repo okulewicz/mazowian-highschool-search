@@ -80,6 +80,10 @@ class LauncherTests(unittest.TestCase):
         self.assertIn("--rm", args)
         self.assertIn("--read-only", args)
         self.assertIn("--cap-drop=ALL", args)
+        self.assertIn(
+            "/run:rw,exec,nosuid,nodev,size=768m,uid=1000,gid=1000,mode=0755",
+            args,
+        )
         self.assertEqual(args[args.index("--name") + 1], run_local.CONTAINER_NAME)
         self.assertIn("--group-add", args)
         self.assertEqual(args[args.index("--group-add") + 1], "998")
@@ -254,6 +258,9 @@ class EntrypointTests(unittest.TestCase):
         config.write_text(
             '#!/usr/bin/env bash\n'
             'if [[ -e "$TEST_TOKEN_PATH" ]]; then echo "token copy remains" >&2; exit 1; fi\n'
+            'if [[ -n "${RUNNER_WINDOWS_TOKEN_DIRECTORY:-}" && '
+            '-e "$RUNNER_WINDOWS_TOKEN_DIRECTORY/runner-registration-token" ]]; '
+            'then echo "Windows copy remains" >&2; exit 1; fi\n'
             'printf "%s\\n" "$@" > "$CONFIG_ARGS_FILE"\n',
             encoding="utf-8",
         )
@@ -262,6 +269,9 @@ class EntrypointTests(unittest.TestCase):
         run.write_text(
             "#!/usr/bin/env bash\n"
             'if [[ -e "$TEST_TOKEN_PATH" ]]; then echo "token copy remains" >&2; exit 1; fi\n'
+            'if [[ -n "${RUNNER_WINDOWS_TOKEN_DIRECTORY:-}" && '
+            '-e "$RUNNER_WINDOWS_TOKEN_DIRECTORY/runner-registration-token" ]]; '
+            'then echo "Windows copy remains" >&2; exit 1; fi\n'
             "printf 'synthetic runner started\\n'\n",
             encoding="utf-8",
         )
@@ -271,6 +281,7 @@ class EntrypointTests(unittest.TestCase):
         self,
         repository_url=run_local.PRIVATE_RELEASE_REPOSITORY,
         include_work_dir=True,
+        windows_source=None,
     ):
         env = os.environ.copy()
         env.update({
@@ -286,6 +297,8 @@ class EntrypointTests(unittest.TestCase):
             env["RUNNER_WORK_DIR"] = str(self.work)
         else:
             env.pop("RUNNER_WORK_DIR", None)
+        if windows_source is not None:
+            env["RUNNER_WINDOWS_TOKEN_DIRECTORY"] = str(windows_source)
         return subprocess.run(
             ["bash", str(self.entrypoint)],
             env=env,
@@ -321,6 +334,33 @@ class EntrypointTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(self.token.exists())
         self.assertNotIn("synthetic-one-time-token", result.stdout + result.stderr)
+
+    def test_windows_token_copy_is_removed_before_configuration(self):
+        windows_source = self.root / "windows-secrets"
+        windows_source.mkdir()
+        windows_token = windows_source / run_local.TOKEN_FILE_NAME
+        self.token.rename(windows_token)
+        windows_token.chmod(0o777)
+        self.secret_dir.rmdir()
+
+        result = self.invoke(windows_source=windows_source)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(windows_token.exists())
+        self.assertFalse(self.token.exists())
+        args = self.capture.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(args[args.index("--token") + 1], "synthetic-one-time-token")
+        self.assertNotIn("synthetic-one-time-token", result.stdout + result.stderr)
+
+    def test_windows_token_copy_is_removed_if_private_directory_creation_fails(self):
+        windows_source = self.root / "windows-secrets"
+        windows_source.mkdir()
+        windows_token = windows_source / run_local.TOKEN_FILE_NAME
+        self.token.rename(windows_token)
+
+        result = self.invoke(windows_source=windows_source)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(windows_token.exists())
+        self.assertFalse(self.capture.exists())
 
     def test_entrypoint_rejects_non_release_repository_before_registration(self):
         result = self.invoke("https://github.com/okulewicz/mazowian-highschool-search")
