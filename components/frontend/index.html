@@ -19,14 +19,15 @@
         <p id="from-status" aria-live="polite"></p>
         <ul id="from-results"></ul>
       </form>
-      <label class="compact">Podróż
+      <label class="compact">Tryb trasy do punktu B
         <select id="mode" form="route-form">
           <option value="transit">Komunikacja publiczna</option>
           <option value="walk">Pieszo</option>
           <option value="bike">Rowerem</option>
         </select>
       </label>
-      <label class="compact">Wyjazd <input id="departure" form="route-form" type="datetime-local" required></label>
+      <label class="compact">Godzina przyjazdu <input id="arrival" form="route-form" type="time" required></label>
+      <small id="arrival-date-note" class="muted" aria-live="polite">Ustalam datę na podstawie rozkładów WTP…</small>
     </header>
     <main class="layout">
       <aside class="filters panel" aria-labelledby="filters-title">
@@ -51,8 +52,8 @@
           <label>Moje punkty (pokaż klasy z zeszłorocznym progiem do tej wartości) <input id="f-points" type="number" min="0" max="200" step="0.5"></label>
           <label class="inline"><input id="f-hide-no-threshold" type="checkbox"> Ukryj klasy bez oficjalnego progu</label>
           <label>Maksymalny czas dojazdu, min (tylko szkoły z obliczonym dojazdem) <input id="f-travel" type="number" min="1" max="300" step="1"></label>
-          <button type="button" id="compute-travel" class="secondary">Oblicz dojazd z punktu A do widocznych szkół</button>
-          <p id="travel-status" aria-live="polite"></p>
+          <p id="travel-status" aria-live="polite">Wybierz punkt A, aby automatycznie obliczyć dojazdy.</p>
+          <progress id="travel-progress" max="1" value="0" aria-labelledby="travel-status" hidden></progress>
           <details id="more-filters">
             <summary>Więcej filtrów: przedmioty, języki, typ oddziału, zawód</summary>
             <fieldset>

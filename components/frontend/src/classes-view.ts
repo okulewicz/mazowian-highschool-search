@@ -4,7 +4,9 @@ import { loadComparedSelection, saveComparedSelection } from "./comparison-stora
 import { missingThresholdNotice } from "./missing-threshold";
 import { recordSourceText } from "./provenance";
 import { parseTagConfig, type TagConfig } from "./profile-tags";
-import { itineraryStats, parseResponse, routeQuery, validPoint, type Mode, type Point } from "./route";
+import {
+  cacheRouteGeometry, itineraryStats, parseResponse, routeGeometryKey, routeQuery, validPoint, type Mode, type Point,
+} from "./route";
 import {
   NO_FILTERS, buildSchools, filterSchools, isApproximate, isMissingThreshold, locationNote, parseEnvelope, sortSchools, thresholdRange,
   thresholdText, travelBurden, travelMinutes, travelText,
@@ -20,7 +22,7 @@ type MapApi = {
   fit: (points: Point[]) => void;
 };
 type Context = {
-  origin: () => Point; departure: () => string; mode: () => Mode;
+  origin: () => Point; arrival: () => string | null; mode: () => Mode;
   // Sets the route destination (point B) of the existing route form.
   setDestination: (point: Point, label: string) => void;
   map: MapApi;
@@ -29,9 +31,9 @@ type Context = {
 const TYPE_LABELS: Record<SchoolType, string> = { liceum: "liceum", technikum: "technikum", branzowa: "szkoła branżowa I stopnia" };
 const MAX_RENDERED = 60;
 const AUTO_OPEN = 5;
-const MAX_TRAVEL_REQUESTS = 20;
 const REQUEST_GAP_MS = 250;
 const SCALE = 200;
+type Commute = Partial<Record<"transit" | "bike", Travel>>;
 // Some classes add extra tests above 200 points; the bar clamps them to its end.
 const pct = (value: number) => (Math.min(Math.max(value, 0), SCALE) / SCALE) * 100;
 function comparisonColor(index: number): string {
@@ -104,14 +106,18 @@ function thresholdBar(classes: ClassView[], myPoints: number | null): HTMLElemen
   return bar;
 }
 
-function travelCell(school: SchoolView, travel?: Travel): HTMLElement {
+function travelCell(school: SchoolView, travel?: Commute): HTMLElement {
   const cell = document.createElement("span");
-  if (travel && "minutes" in travel) {
-    cell.append(text("strong", `${travel.minutes} min${travel.onFootOnly ? " (tylko pieszo)" : ""}`));
-    const burden = travelBurden(travel);
-    if (burden) cell.append(text("span", burden, `burden ${burden === "łatwy" ? "easy" : burden === "średni" ? "medium" : "hard"}`));
-  } else {
-    cell.append(text("span", travelText(school, travel), "muted"));
+  for (const [label, mode] of [["Komunikacja", "transit"], ["Rower", "bike"]] as const) {
+    const line = document.createElement("span");
+    line.className = "commute-line";
+    const result = travel?.[mode];
+    line.append(text("span", `${label}: `, "muted"), text("strong", travelText(school, result)));
+    if (result && "minutes" in result) {
+      const burden = travelBurden(result);
+      if (burden) line.append(text("span", ` (${burden})`, `burden ${burden === "łatwy" ? "easy" : burden === "średni" ? "medium" : "hard"}`));
+    }
+    cell.append(line);
   }
   return cell;
 }
@@ -193,7 +199,7 @@ function classTable(
 
 function schoolRow(
   school: SchoolView, total: SchoolView | undefined, handlers: Handlers, config: TagConfig,
-  options: { open: boolean; myPoints: number | null; travel?: Travel; specialization: Specialization | null },
+  options: { open: boolean; myPoints: number | null; travel?: Commute; specialization: Specialization | null },
 ): HTMLElement {
   const row = document.createElement("details");
   row.className = "school-row";
@@ -253,7 +259,9 @@ function schoolRow(
     site.textContent = "strona szkoły";
     actions.append(site);
   }
-  actions.append(text("span", travelText(school, options.travel), "muted small"));
+  actions.append(text("span",
+    `Komunikacja: ${travelText(school, options.travel?.transit)}; rower: ${travelText(school, options.travel?.bike)}`,
+    "muted small"));
   body.append(actions);
   if (school.plan) {
     body.append(text("p", `Plan naboru: ${school.plan.seats ?? "?"} miejsc w ${school.plan.groups === null ? "?" : pl(school.plan.groups)} oddziałach (łącznie).`, "muted small"));
@@ -372,14 +380,15 @@ export async function setupClassesView(context: Context) {
   const byId = new Map<string, SchoolView>();
   const specializations = new Map<string, Specialization | null>();
   const travel: Record<Mode, Map<string, Travel>> = { transit: new Map(), bike: new Map(), walk: new Map() };
-  const selectedTravel = () => travel[context.mode()];
+  const commuteMode = () => context.mode() === "bike" ? "bike" : "transit";
+  const selectedTravel = () => travel[commuteMode()];
   const routes = new Map<string, [number, number][]>();
   const open = new Set<string>();
   let view: "list" | "compare" = "list";
   let travelRun: AbortController | undefined;
   let lastComparisonTable: CompareTable | null = null;
   let saveQueue: Promise<void> = Promise.resolve();
-
+  let travelRunning = false;
   const entries = () => compared.flatMap((key) => {
     const [schoolId, classId] = JSON.parse(key) as [string, string];
     const school = byId.get(schoolId);
@@ -463,8 +472,9 @@ export async function setupClassesView(context: Context) {
     for (const id of ["compare-open", "compare-travel", "tray-clear"]) el<HTMLButtonElement>(id).disabled = current.length === 0;
     context.map.setCompared(comparedSchools().flatMap((school, index) => school.lat !== null && school.lon !== null
       ? [{ label: String(index + 1), title: school.name, color: comparisonColor(index), latitude: school.lat, longitude: school.lon }] : []));
-    context.map.setRoutes(comparedSchools().flatMap((school, index) => routes.has(school.id)
-      ? [{ color: comparisonColor(index), coordinates: routes.get(school.id)! }] : []));
+    const mode = commuteMode();
+    context.map.setRoutes(comparedSchools().flatMap((school, index) => routes.has(routeGeometryKey(school.id, mode))
+      ? [{ color: comparisonColor(index), coordinates: routes.get(routeGeometryKey(school.id, mode))! }] : []));
   }
 
   function renderCompare(myPoints: number | null) {
@@ -515,10 +525,11 @@ export async function setupClassesView(context: Context) {
     head.className = "list-head";
     head.setAttribute("aria-hidden", "true");
     const year = schools.flatMap((school) => school.classes.flatMap((item) => item.threshold.year ?? [])).sort().at(-1);
-    for (const name of ["Szkoła", "Profil szkoły", `Progi klas${year ? ` ${year}` : ""} (min. zakwalifikowanych)`, "Klasy", "Dojazd z A"]) head.append(text("span", name));
+    for (const name of ["Szkoła", "Profil szkoły", `Progi klas${year ? ` ${year}` : ""} (min. zakwalifikowanych)`, "Klasy", "Dojazd komunikacją i rowerem"]) head.append(text("span", name));
     const autoOpen = shown.length <= AUTO_OPEN;
     list.replaceChildren(head, ...shown.slice(0, MAX_RENDERED).map((school) => schoolRow(school, byId.get(school.id), handlers, config, {
-      open: autoOpen || open.has(school.id), myPoints: filters.myPoints, travel: times.get(school.id),
+      open: autoOpen || open.has(school.id), myPoints: filters.myPoints,
+      travel: { transit: travel.transit.get(school.id), bike: travel.bike.get(school.id) },
       specialization: specializations.get(school.id) ?? null,
     })));
     context.map.setCatalog(shown.flatMap((school) => school.lat !== null && school.lon !== null ? [{
@@ -637,18 +648,18 @@ export async function setupClassesView(context: Context) {
   });
 
   // One routing request; keeps the geometry so compared schools can be drawn on the map.
-  async function routeTo(school: SchoolView, origin: Point, date: Date, mode: Mode, draw: boolean, signal: AbortSignal): Promise<Travel> {
+  async function routeTo(school: SchoolView, origin: Point, arrival: string, mode: Mode, signal: AbortSignal): Promise<Travel> {
     try {
-      const query = routeQuery(origin, { latitude: school.lat!, longitude: school.lon! }, date.toISOString(), mode);
+      const query = routeQuery(origin, { latitude: school.lat!, longitude: school.lon! }, arrival, mode);
       const response = await fetch("/otp/gtfs/v1", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query }), signal,
       });
       if (!response.ok) throw new Error("unavailable");
-      const itinerary = parseResponse(await response.json(), mode, date.toISOString());
+      const itinerary = parseResponse(await response.json(), mode, arrival);
       signal.throwIfAborted();
       const minutes = itinerary ? travelMinutes(itinerary.start, itinerary.end) : null;
       if (!itinerary || minutes === null) return { status: "noroute" };
-      if (draw) routes.set(school.id, itinerary.legs.flatMap((leg) => leg.geometry));
+      cacheRouteGeometry(routes, school.id, mode, itinerary.legs);
       return {
         minutes, ...(mode !== "bike" ? itineraryStats(itinerary) : {}),
         onFootOnly: mode === "transit" && !itinerary.legs.some((leg) => leg.transit),
@@ -663,48 +674,62 @@ export async function setupClassesView(context: Context) {
     travelRun?.abort();
     const controller = new AbortController();
     travelRun = controller;
+    travelRunning = true;
     const origin = context.origin();
-    const date = new Date(context.departure());
-    const selected = context.mode();
-    if (!validPoint(origin) || Number.isNaN(date.getTime())) {
-      line.textContent = "Ustaw punkt A (u góry: „Skąd dojeżdżasz?” albo kliknij na mapie) i datę wyjazdu, aby obliczyć dojazd.";
-      return false;
-    }
-    for (const [index, { school, mode }] of requests.entries()) {
-      if (controller.signal.aborted) return false;
-      line.textContent = `Obliczam dojazd: ${index + 1} z ${requests.length}…`;
-      try {
-        const result = await routeTo(school, origin, date, mode, mode === selected, controller.signal);
-        if (controller.signal.aborted) return false;
-        travel[mode].set(school.id, result);
-      } catch {
+    const arrival = context.arrival();
+    const progress = el<HTMLProgressElement>("travel-progress");
+    try {
+      if (!validPoint(origin) || !arrival) {
+        progress.hidden = true;
+        line.textContent = !arrival
+          ? "Nie można obliczyć dojazdu bez dostępnego dnia w rozkładzie WTP."
+          : "Ustaw punkt A, aby automatycznie obliczyć dojazdy.";
         return false;
       }
-      render();
-      await new Promise((resolve) => setTimeout(resolve, REQUEST_GAP_MS));
+      if (!requests.length) {
+        progress.hidden = true;
+        line.textContent = done(0);
+        return true;
+      }
+      progress.hidden = false;
+      progress.max = requests.length;
+      progress.value = 0;
+      for (const [index, { school, mode }] of requests.entries()) {
+        if (controller.signal.aborted) return false;
+        line.textContent = `Obliczam dojazd ${mode === "transit" ? "komunikacją" : "rowerem"}: ${index + 1} z ${requests.length} tras…`;
+        try {
+          const result = await routeTo(school, origin, arrival, mode, controller.signal);
+          if (controller.signal.aborted) return false;
+          travel[mode].set(school.id, result);
+        } catch {
+          return false;
+        }
+        progress.value = index + 1;
+        render();
+        if (index + 1 < requests.length) await new Promise((resolve) => setTimeout(resolve, REQUEST_GAP_MS));
+      }
+      if (controller.signal.aborted) return false;
+      const failures = requests.filter(({ school, mode }) => {
+        const result = travel[mode].get(school.id);
+        return !!result && "status" in result && result.status === "error";
+      }).length;
+      line.textContent = `${done(requests.length)}${failures ? ` Nie udało się obliczyć ${failures} tras.` : ""}`;
+      return true;
+    } finally {
+      if (travelRun === controller) travelRunning = false;
     }
-    if (controller.signal.aborted) return false;
-    line.textContent = done(requests.length);
-    return true;
   }
 
-  el<HTMLButtonElement>("compute-travel").addEventListener("click", () => {
-    const mode = context.mode();
-    const times = selectedTravel();
-    const targets = filterSchools(schools, { ...readFilters(), maxTravel: null }, times)
-      .filter((school) => school.lat !== null && school.lon !== null && !times.has(school.id))
-      .slice(0, MAX_TRAVEL_REQUESTS);
-    void computeFor(targets.map((school) => ({ school, mode })), travelStatus, (count) => count
-      ? `Obliczono dojazd dla ${count} szkół (maksymalnie ${MAX_TRAVEL_REQUESTS} naraz). Filtr czasu nie wyklucza szkół bez obliczonego dojazdu.`
-      : "Brak szkół ze współrzędnymi do obliczenia (albo wszystkie już obliczone).");
-  });
-
   el<HTMLButtonElement>("compare-travel").addEventListener("click", async () => {
+    if (travelRunning) {
+      trayStatus.textContent = "Automatyczne wyliczanie trwa; wyniki i trasy są uzupełniane na bieżąco.";
+      return;
+    }
     const all = comparedSchools();
     const targets = all.filter((school) => school.lat !== null && school.lon !== null);
     const missing = all.length - targets.length;
-    const selected = context.mode();
-    const modes = new Set<Mode>([selected, "transit", "bike"]);
+    const selected = commuteMode();
+    const modes: Mode[] = ["transit", "bike"];
     const requests = targets.flatMap((school) => [...modes].flatMap((mode) => {
       const cached = travel[mode].get(school.id);
       return cached && "minutes" in cached ? [] : [{ school, mode }];
@@ -722,18 +747,42 @@ export async function setupClassesView(context: Context) {
     }
   });
 
-  // A new origin, date or mode makes earlier estimates stale (main.ts announces changes, also programmatic ones).
-  const travelKey = () => `${JSON.stringify(context.origin())}|${context.departure()}|${context.mode()}`;
+  // A new origin or arrival time makes earlier estimates stale.
+  const travelKey = () => `${JSON.stringify(context.origin())}|${context.arrival() ?? ""}`;
   let lastKey = travelKey();
+  let startedKey: string | null = null;
   const reset = () => {
-    if (travelKey() === lastKey) return;
-    lastKey = travelKey();
-    travelRun?.abort();
-    for (const times of Object.values(travel)) times.clear();
-    routes.clear();
-    travelStatus.textContent = "";
-    trayStatus.textContent = "";
+    const key = travelKey();
+    if (key !== lastKey) {
+      lastKey = key;
+      startedKey = null;
+      travelRun?.abort();
+      travelRunning = false;
+      for (const times of Object.values(travel)) times.clear();
+      routes.clear();
+      travelStatus.textContent = "";
+      trayStatus.textContent = "";
+      const progress = el<HTMLProgressElement>("travel-progress");
+      progress.hidden = true;
+      progress.value = 0;
+      progress.max = 1;
+    }
     render();
+    const origin = context.origin();
+    if (!validPoint(origin)) return;
+    if (!context.arrival()) {
+      travelStatus.textContent = "Nie można obliczyć dojazdu bez dostępnego dnia w rozkładzie WTP.";
+      return;
+    }
+    if (startedKey === key) return;
+    startedKey = key;
+    const targets = schools.filter((school) => school.lat !== null && school.lon !== null);
+    const requests = targets.flatMap((school) => (["transit", "bike"] as const).map((mode) => ({ school, mode })));
+    const withoutCoordinates = schools.length - targets.length;
+    void computeFor(requests, travelStatus, () =>
+      `Obliczono dojazdy komunikacją i rowerem dla ${targets.length} szkół.` +
+      (withoutCoordinates ? ` ${withoutCoordinates} szkół bez lokalizacji pominięto.` : ""));
   };
   document.addEventListener("route-inputs-changed", reset);
+  reset();
 }
