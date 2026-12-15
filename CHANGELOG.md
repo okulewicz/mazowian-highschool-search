@@ -201,8 +201,10 @@ All notable changes to this project are documented here, following
 ### Changed
 
 - Map roads: graded widths grow through zoom 19, footways and paths are shown
-  as a thin dashed layer from zoom 15, bridge/tunnel casings and one-way
-  direction arrows use OSM tags, and transportation tiles reach zoom 16.
+  as a thin dashed layer from zoom 15, bridges and tunnels keep ordinary
+  road-class styling, one-way direction arrows use OSM tags, and transportation
+  tiles reach zoom 16. OSM school markers and labels are omitted from the
+  basemap and legend; catalog schools and OSM stops remain.
   Transportation features retain `oneway`, `bridge`, `tunnel`, `layer`,
   `lanes` and `service` where present; unstyled highway classes are omitted.
 

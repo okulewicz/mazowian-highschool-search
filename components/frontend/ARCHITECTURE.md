@@ -42,11 +42,14 @@ No project backend, accounts, or server-side project storage.
 - The frontend-owned `src/map-style.ts` can be changed independently of the
   tile generator; its source layers and properties must match the existing
   tile schema. Road classes use graded casing/fill widths through zoom 19;
-  footways and paths appear as a thin dashed hint from zoom 15. Bridge and
-  tunnel attributes distinguish their casings, and explicit one-way tags show
-  direction arrows from zoom 15. MapLibre 5.24 generates glyphs locally when
-  the style omits a glyph URL, using the browser's sans-serif font; appearance
-  depends on the device. No external font or tile service is contacted.
+  footways and paths appear as a thin dashed hint from zoom 15. Bridges and
+  tunnels use ordinary road-class styling without feature-specific casing,
+  colors or dashes. Explicit one-way tags show direction arrows from zoom 15.
+  OSM school points and labels are omitted from the basemap; catalog school
+  markers and OSM stop markers remain. MapLibre 5.24 generates glyphs locally
+  when the style omits a glyph URL, using the browser's sans-serif font;
+  appearance depends on the device. No external font or tile service is
+  contacted.
 - The client fetches the tile manifest at page load and requests the
   immutable versioned archive with its output SHA-256 in the URL. HTML and
   the legacy `current` archive are not stored, while Vite's content-hashed assets
