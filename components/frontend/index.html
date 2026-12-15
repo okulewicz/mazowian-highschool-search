@@ -51,7 +51,6 @@
             <select id="f-district"><option value="">wszystkie</option></select>
           </label>
           <label>Moje punkty <span class="sr-only">(filtruj klasy bieżącej oferty, a przy braku liczbowych progów użyj najnowszego porównywalnego archiwum na poziomie szkoły)</span><input id="f-points" type="number" min="0" max="200" step="0.5"></label>
-          <p class="privacy">Archiwalny próg filtruje szkołę, nie jej obecne klasy. Porównuję go tylko przy jawnej skali 200 pkt i znanym rodzaju progu; nieznanej skali nie przeliczam ani nie używam do wykluczenia szkoły.</p>
           <label class="inline"><input id="f-hide-no-threshold" type="checkbox"> Tylko klasy z progiem <span class="sr-only">oficjalnym</span></label>
           <label>Limit komunikacji (min) <span class="sr-only">(tylko szkoły z obliczonym dojazdem)</span><input id="f-travel" type="number" min="1" max="300" step="1"></label>
           <p id="travel-status" aria-live="polite">Wybierz punkt A, aby automatycznie obliczyć dojazdy.</p>
@@ -87,7 +86,7 @@
             </label>
             <label>Zawód <span class="sr-only">(technikum, szkoła branżowa; liceum jest pomijane)</span><input id="f-profession" type="search" maxlength="100"></label>
             <label>Profil lub zawód <input id="f-profile" type="search" maxlength="100"></label>
-            <p class="privacy">Progi z poprzedniego naboru to kontekst, nie prognoza przyjęcia. Progi zakwalifikowanych i przyjętych to różne wielkości i są opisane osobno. Obliczenie dojazdu wysyła współrzędne punktu A i szkół do lokalnego serwera tras.</p>
+            <p class="privacy">Progi z poprzedniego naboru to kontekst, nie prognoza przyjęcia. Progi zakwalifikowanych i przyjętych to różne wielkości i są opisane osobno. Archiwum filtruje szkołę, nie jej obecne oddziały; bez jawnej skali 200 pkt i znanego rodzaju progu nie porównuję ani nie normalizuję. Obliczenie dojazdu wysyła współrzędne punktu A i szkół do lokalnego serwera tras.</p>
           </details>
         </form>
       </aside>
