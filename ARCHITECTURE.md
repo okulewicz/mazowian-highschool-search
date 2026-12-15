@@ -169,6 +169,8 @@ Technical details within the agreed boundaries remain Copilot's responsibility.
 
 | Question | Status / owner answer |
 | --- | --- |
+| What should an agent do when a development request has no matching issue? | Answered 15 Dec 2026: create an issue automatically. |
+| Should the issue-workflow change also modify CI to avoid running checks on draft PRs? | Answered 15 Dec 2026: change CI in this work, retaining checks for ready PRs and master. |
 | Does coverage mean all Mazowieckie schools, only Warsaw, or also cross-border commutes and neighboring transport feeds? | Open |
 | Which school types are included: licea, technika, vocational, public, private? | Open |
 | Which official school registry and GTFS providers may be used, and is their data redistributable? | The owner approved WTP Warsaw, WKD, and Polish Trains GTFS from mkuran.pl for local use. School registry and redistribution remain open. Answered 14 Dec 2026: the owner approved using the GTFS feeds of Radom (MZDiK), Siedlce (MPK) and Grodzisk Maz. (GPA, via Otwarte Dane Transportowe) as they are, with honest attribution shown in the app (issues #104-#106, #108). Radom's regulamin (read by OCR) allows reuse if the source, last update and processing are disclosed; Siedlce and GPA publish no terms. The unofficial Żyrardów feed (#107) is not added: its CC0 was granted by a private repackager, not the operator. |

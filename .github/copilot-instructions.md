@@ -36,6 +36,10 @@ by the task. These briefs are the handoff documents for successive rounds.
 
 ## Task planning, branches, and parallel work
 
+At the start of development work, use the `issue-workflow` skill in
+`.claude/skills/issue-workflow/SKILL.md`. It coordinates the issue-to-deploy
+workflow and the supporting skills below.
+
 Branches are boundaries of work, not just places to push. Before starting a
 multi-part request, use the `task-triage` skill. Then follow `branch-per-concern`
 (one topic per branch and PR, base chosen by dependency) and `parallel-subagents`
@@ -45,7 +49,7 @@ built-in `pr-stack` skill whenever work builds on an open, unmerged PR.
 In Remote sessions, follow `remote-session-auth`: check and renew GitHub access
 before pushes and on any authentication error instead of stopping.
 
-For delegated PRs, request Copilot code review at Lite effort and follow
+For PRs, request Copilot code review at Lite effort and follow
 `pr-review-followup`: the author addresses each substantive comment with a
 fix or an evidence-based explanation. Do not silently substitute another
 review level.
