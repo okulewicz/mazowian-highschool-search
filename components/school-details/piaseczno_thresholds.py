@@ -183,9 +183,13 @@ def merge(archive, schools, classes):
     results = []
     for row in archive["records"]:
         candidates = by_address[address_key(row["school"])]
-        if len(candidates) != 1 or "ambiguous_key" in candidates[0].get("flags", []):
+        if len(candidates) != 1:
             raise ValueError(f"{source}: missing or ambiguous school for {row['school']}")
-        school_id = candidates[0]["school_id"]
+        school = candidates[0]
+        school_id = school["school_id"]
+        unresolved = sorted({"ambiguous_key", "possible_rename"}.intersection(school.get("flags", [])))
+        if unresolved:
+            raise ValueError(f"{source}: unresolved school identity for {school_id}: {', '.join(unresolved)}")
         details = row["class"]
         results.append(resolved_class_record(builder, school_id, True, details, metadata,
                                              prefix=f"prog-{details['points_kind']}-"))

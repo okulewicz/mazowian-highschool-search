@@ -35,6 +35,9 @@ class ThresholdsTest(unittest.TestCase):
         self.assertEqual(pts.merge(archive, schools, merged), merged)
         with self.assertRaisesRegex(ValueError, "missing or ambiguous"):
             pts.merge(archive, {"records": [school, {**school, "school_id": "other-lo"}]}, classes)
+        for flag in ("ambiguous_key", "possible_rename"):
+            with self.subTest(flag=flag), self.assertRaisesRegex(ValueError, f"unresolved school identity.*{flag}"):
+                pts.merge(archive, {"records": [{**school, "flags": [flag]}]}, classes)
 
     def test_county_rejects_unexpected_columns_and_reports_bad_rows(self):
         with self.assertRaisesRegex(ValueError, "worksheet"):
