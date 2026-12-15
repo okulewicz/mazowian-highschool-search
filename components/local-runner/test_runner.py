@@ -306,7 +306,7 @@ class EntrypointTests(unittest.TestCase):
         self.assertEqual(args[args.index("--token") + 1], "synthetic-one-time-token")
         self.assertIn("--ephemeral", args)
         self.assertIn("--disableupdate", args)
-        self.assertEqual(args[args.index("--labels") + 1], "local-docker-release")
+        self.assertEqual(args[args.index("--labels") + 1], "mazowian-release")
 
     def test_entrypoint_removes_token_copy_before_config_failure(self):
         config = self.source / "config.sh"

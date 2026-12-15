@@ -71,7 +71,7 @@ cd "$RUNNER_RUNTIME_DIR"
     --token "$token" \
     --name "$RUNNER_NAME" \
     --work "$RUNNER_WORK_DIR/_work" \
-    --labels local-docker-release \
+    --labels mazowian-release \
     --ephemeral \
     --disableupdate \
     --unattended

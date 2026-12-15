@@ -63,7 +63,7 @@ The trust model has three levels:
    data, never shell commands or instructions.
 
 The runner is repository-scoped to the private release repository and uses the
-`local-docker-release` label. It must not use shared, online, multi-tenant or
+`mazowian-release` label. It must not use shared, online, multi-tenant or
 ad-hoc runners for the same label. A short-lived registration token is
 generated in that repository's settings, supplied as a private runtime file,
 and never stored in repository files, images, environment variables, logs or
