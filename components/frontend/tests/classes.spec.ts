@@ -9,6 +9,31 @@ test.beforeEach(async ({ page }) => {
   ] } }));
 });
 
+test("collapsed filters fit common desktop viewports without wrapping their labels", async ({ page }) => {
+  await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
+  await page.route("**/data/manifest.json", (route) => route.fulfill({ json: { version: "v1", demo: true, source_details: [] } }));
+  await page.goto("/");
+  await expect(page.locator("#schools-status")).toContainText("Szkoły: 4 z 4");
+  await expect(page.locator("#data-label")).toContainText("Dane demonstracyjne");
+  for (const width of [1024, 1366, 1920]) {
+    await page.setViewportSize({ width, height: 768 });
+    const layout = await page.locator(".filters").evaluate((panel) => {
+      const wrapped = [...panel.querySelectorAll("label")].flatMap((label) => {
+        if (!(label as HTMLElement).offsetParent) return [];
+        return [...label.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())
+          .filter((node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            return range.getClientRects().length > 1;
+          }).map((node) => node.textContent?.trim());
+      });
+      return { overflow: panel.scrollHeight - panel.clientHeight, wrapped };
+    });
+    expect(layout, `viewport width ${width}`).toEqual({ overflow: 0, wrapped: [] });
+  }
+});
+
 test("lists classes, labels thresholds and filters; travel time comes from the routing API", async ({ page }) => {
   await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
   await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));

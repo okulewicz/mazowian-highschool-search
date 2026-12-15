@@ -135,7 +135,8 @@ browsing, a short readable comparison once chosen.
   with the point B search and the coordinate fields), route legs, privacy notes,
   schedule validity and sources. "Powiększ mapę" expands the map to a full
   overlay (`body.map-expanded`, Escape closes it). Below 1100 px the side column
-  moves under the list; below 760 px everything is one column.
+  narrows to preserve space for the filters; below 760 px everything is one
+  column.
 - Scope: `src/school-classes.ts` is the pure model (validation, join, plan/points
   deduplication, filters, sorting, threshold and travel text),
   `src/profile-tags.ts` the classification, `src/specialization.ts` the school

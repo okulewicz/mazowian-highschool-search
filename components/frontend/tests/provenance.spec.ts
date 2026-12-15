@@ -28,7 +28,9 @@ test("the prototype banner is always visible and the sources panel lists origin,
   await expect(page.locator("#prototype-banner")).toContainText("prototyp, nie oficjalny serwis naboru");
   await expect(page.locator("#prototype-banner")).toContainText("źródła w stopce");
   await expect(page.locator("#data-label")).toHaveText("Dane lokalne, tylko do użytku lokalnego.");
-  await expect(page.getByRole("link", { name: /Postaw mi kawę/ })).toHaveAttribute("href", "https://buycoffee.to/okulewicz");
+  const supportLink = page.getByRole("link", { name: /Postaw mi kawę/ });
+  await expect(supportLink).toHaveAttribute("href", "https://buycoffee.to/okulewicz");
+  await expect(supportLink).toBeInViewport();
   await page.getByRole("link", { name: "Źródła danych" }).click();
   const panel = page.locator("#data-sources");
   await expect(panel).toBeVisible();
@@ -41,6 +43,9 @@ test("the prototype banner is always visible and the sources panel lists origin,
   await expect(panel).toContainText("Warszawska Kolej Dojazdowa");
   await expect(panel).toContainText("© OpenStreetMap contributors");
   await expect(page.locator("#schools-list")).toContainText("Źródło: synthetic-fixture (dane syntetyczne)");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(supportLink).toBeInViewport();
 });
 
 test("demo data is labelled as synthetic", async ({ page }) => {

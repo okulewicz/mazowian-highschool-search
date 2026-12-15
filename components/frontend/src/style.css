@@ -155,14 +155,13 @@ body.map-expanded .map-toggle { left: 1rem; top: 1rem; }
 
 /* Narrow screens: one column; the map comes first and the table rows stack. */
 @media (max-width: 1100px) {
-  .layout { grid-template-columns: 260px minmax(0, 1fr); }
-  .side { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); }
+  .layout { grid-template-columns: 260px minmax(0, 1fr) minmax(220px, 30%); }
 }
 @media (max-width: 760px) {
   body { height: auto; }
   .layout { display: flex; flex-direction: column; }
   .panel { overflow: visible; }
-  .side { order: -1; }
+  .side { order: -1; border-left: 0; border-top: 1px solid var(--line); }
   #map { height: 50vh; }
   .list-head { display: none; }
   .school-row > summary { grid-template-columns: 1fr 1fr; }
