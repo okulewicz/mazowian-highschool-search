@@ -386,12 +386,15 @@ def package_locked(version_dir, manifest, base_image, output_image, revision,
             labels = config.get("Labels") or {}
             expected_labels = {
                 "org.opencontainers.image.revision": revision,
+                "org.mazowian.source_repository": "https://github.com/okulewicz/mazowian-highschool-search",
                 "org.mazowian.geocoder.index.version": manifest["version"],
                 "org.mazowian.geocoder.snapshot.id": manifest["snapshot_id"],
                 "org.mazowian.geocoder.index.sha256": manifest["index_sha256"],
             }
             if any(labels.get(key) != value for key, value in expected_labels.items()):
                 raise PackageError("bundled image labels do not match the verified index manifest")
+            if labels.get("org.opencontainers.image.source"):
+                raise PackageError("bundled image must not link its private package to a source repository")
             if image_exists(output_image):
                 raise PackageError(f"refusing to overwrite existing output image: {output_image}")
             docker_call(["image", "tag", staging_image, output_image])

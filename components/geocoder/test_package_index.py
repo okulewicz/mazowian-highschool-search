@@ -87,6 +87,7 @@ class FakeDocker:
         self.context_manifest = None
         self.staging_image = None
         self.bundle_labels = None
+        self.extra_labels = {}
         self.locks = {}
         self.lock_guard = threading.Lock()
         self.output_appears_after_build = False
@@ -130,10 +131,12 @@ class FakeDocker:
             values = dict(item.split("=", 1) for item in build_args)
             self.bundle_labels = {
                 "org.opencontainers.image.revision": values["GEOCODER_REVISION"],
+                "org.mazowian.source_repository": "https://github.com/okulewicz/mazowian-highschool-search",
                 "org.mazowian.geocoder.index.version": values["GEOCODER_INDEX_VERSION"],
                 "org.mazowian.geocoder.snapshot.id": values["GEOCODER_SNAPSHOT_ID"],
                 "org.mazowian.geocoder.index.sha256": values["GEOCODER_INDEX_SHA256"],
             }
+            self.bundle_labels.update(self.extra_labels)
             context = Path(args[-1])
             self.context_files = {
                 path.relative_to(context).as_posix()
@@ -299,6 +302,16 @@ class PackageIndexTest(unittest.TestCase):
         self.docker.features = 0
 
         with self.assertRaisesRegex(pi.PackageError, "returned no results"):
+            self.package()
+
+        self.assertFalse(any(call[1:3] == ["image", "tag"] for call in self.docker.calls))
+
+    def test_refuses_source_label_that_could_link_a_public_repository(self):
+        self.docker.extra_labels["org.opencontainers.image.source"] = (
+            "https://github.com/okulewicz/mazowian-highschool-search"
+        )
+
+        with self.assertRaisesRegex(pi.PackageError, "must not link"):
             self.package()
 
         self.assertFalse(any(call[1:3] == ["image", "tag"] for call in self.docker.calls))
