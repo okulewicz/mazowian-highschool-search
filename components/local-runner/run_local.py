@@ -31,25 +31,33 @@ class RunnerLaunchError(Exception):
     """A safe local runner precondition or launch failed."""
 
 
+def validate_token_stat(token_stat):
+    if not stat.S_ISREG(token_stat.st_mode):
+        raise RunnerLaunchError("token file must be a regular, non-symlink file")
+    if stat.S_IMODE(token_stat.st_mode) & 0o077:
+        raise RunnerLaunchError("token file must not grant group or other access")
+    if token_stat.st_uid != os.getuid():
+        raise RunnerLaunchError("token file must be owned by the current user")
+    if token_stat.st_size == 0:
+        raise RunnerLaunchError("token file must be non-empty and readable")
+
+
 def validate_token_file(token_file):
     path = Path(token_file).expanduser()
     if not path.is_absolute():
         raise RunnerLaunchError("token file path must be absolute")
-    if path.is_symlink() or not path.is_file():
+    if path.is_symlink():
+        raise RunnerLaunchError("token file must be a regular, non-symlink file")
+    resolved_path = path.resolve()
+    if not resolved_path.is_file():
         raise RunnerLaunchError("token file must be a regular, non-symlink file")
 
-    token_stat = path.stat()
-    mode = stat.S_IMODE(token_stat.st_mode)
-    if mode & 0o077:
-        raise RunnerLaunchError("token file must not grant group or other access")
-    if token_stat.st_uid != os.getuid():
-        raise RunnerLaunchError("token file must be owned by the current user")
-    parent_stat = path.parent.stat()
+    validate_token_stat(resolved_path.stat())
+    parent_stat = resolved_path.parent.stat()
     if parent_stat.st_uid != os.getuid() or stat.S_IMODE(parent_stat.st_mode) & 0o022:
         raise RunnerLaunchError("token file directory must be user-owned and not group/world writable")
-    if token_stat.st_size == 0 or not os.access(path, os.R_OK):
+    if not os.access(resolved_path, os.R_OK):
         raise RunnerLaunchError("token file must be non-empty and readable")
-    resolved_path = path.resolve()
     if any(char in str(resolved_path) for char in (",", "\n", "\r")):
         raise RunnerLaunchError("token file path cannot contain commas or newlines")
     return resolved_path
@@ -59,7 +67,9 @@ def create_runtime_token_copy(token_file):
     secret_dir = Path(tempfile.mkdtemp(prefix="local-release-token-", dir="/tmp"))
     try:
         token_copy = secret_dir / TOKEN_FILE_NAME
-        with Path(token_file).open("rb") as source:
+        source_fd = os.open(token_file, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(source_fd, "rb") as source:
+            validate_token_stat(os.fstat(source.fileno()))
             descriptor = os.open(
                 token_copy,
                 os.O_WRONLY | os.O_CREAT | os.O_EXCL,
