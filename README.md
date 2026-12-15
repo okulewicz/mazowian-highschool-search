@@ -46,6 +46,9 @@ manifest, map tiles and any locally prepared school catalog at the paths used
 by the local deployment. School data with unconfirmed redistribution terms is
 not included in the images. A missing catalog is shown as missing data. Use
 the OSM snapshot recorded by the geocoder image for matching map tiles.
+Release publication belongs to the separate private release repository. New
+GHCR packages must remain private and must not inherit access from the public
+application repository.
 
 ```powershell
 $env:RELEASE_VERSION = "1.0.0"
@@ -61,6 +64,9 @@ HTTPS is bound to `127.0.0.1:8443` by default. Change
 another host is required. The unencrypted frontend port is not published by
 this configuration. The release project is separate from the local build
 project; it reads the existing data volume without changing it.
+GHCR tags can move: for a reproducible deployment, set `FRONTEND_IMAGE` and
+`GEOCODER_IMAGE` to the verified `@sha256:...` references from the release
+record instead of relying on the version tags alone.
 
 ```sh
 git clone https://github.com/okulewicz/mazowian-highschool-search.git
