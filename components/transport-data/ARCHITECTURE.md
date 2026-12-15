@@ -118,8 +118,10 @@ The tile schema (layers `place`, `transportation`, `waterway`, `water`,
 `transportation.class` is limited to the road/path classes used by the
 frontend. It carries optional `name`, `service`, `oneway`, `bridge`, `tunnel`,
 `layer` and `lanes` attributes; per-class minimum zooms keep smaller roads and
-paths out of small-scale tiles. The frontend uses bridge/tunnel casing and
-one-way arrows when those source attributes are present.
+paths out of small-scale tiles. The frontend styles bridges and tunnels by
+their ordinary road class, without feature-specific casing or dashes; it uses
+one-way arrows when the source attribute is present. Bridge and tunnel
+attributes remain available to other consumers.
 
 The tile generator uses a checksum-verified local OSM snapshot and a pinned
 Tilemaker image without network access. It produces PMTiles v3 with Mapbox

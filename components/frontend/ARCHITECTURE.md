@@ -32,13 +32,13 @@ No project backend, accounts, or server-side project storage.
   requests to the public OSM tile service.
 - The `poi` layer holds OSM points only: `class` is `school` (`amenity=school`,
   from z11) or `stop` (`highway=bus_stop`, `railway=tram_stop|halt|station`,
-  from z13) with an optional `name`; areas become centroids. The style draws
-  schools as large red and stops as small blue circles, with name labels from
-  z13 (schools) and z15 (stops), and a legend marks both as OSM. These are map
-  features, not the school catalog: catalog schools (stable `school_id`) must
-  use a separate frontend layer with a visibly different marker. Stops are
-  OSM, not GTFS stop IDs. Tiles generated before this layer existed lack it
-  and simply show no markers until the update job regenerates them.
+  from z13) with an optional `name`; areas become centroids. The basemap omits
+  OSM school points and labels; it draws stops as small blue circles with name
+  labels from z15 and shows only stops as OSM in the map legend. These are map
+  features, not the school catalog: catalog schools (stable `school_id`) use a
+  separate frontend layer with a visibly different marker. Stops are OSM, not
+  GTFS stop IDs. Tiles generated before this layer existed lack it and simply
+  show no stop markers until the update job regenerates them.
 - The frontend-owned `src/map-style.ts` can be changed independently of the
   tile generator; its source layers and properties must match the existing
   tile schema. Road classes use graded casing/fill widths through zoom 19;

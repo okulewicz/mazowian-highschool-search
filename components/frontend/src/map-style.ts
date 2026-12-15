@@ -81,8 +81,10 @@ const ONEWAY_LAYER: LayerSpecification = {
 
 const ROAD_LAYERS: LayerSpecification[] = [
   PATH_LAYER,
-  ...ROAD_GROUPS.map((group) => roadLayer(group, "casing")),
-  ...ROAD_GROUPS.map((group) => roadLayer(group, "fill")),
+  ...ROAD_GROUPS.flatMap((group) => [
+    roadLayer(group, "casing"),
+    roadLayer(group, "fill"),
+  ]),
   ONEWAY_LAYER,
 ];
 
