@@ -25,6 +25,7 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- A bilingual BuyCoffee support link in the README.
 - A BuyCoffee funding link in the frontend footer and GitHub sponsorship configuration.
 - A shared issue-driven development skill for Claude Code, Copilot and
   OpenCode, covering a `grill-with-docs` interview, draft PRs, CI, Lite review,
