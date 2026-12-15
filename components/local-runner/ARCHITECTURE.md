@@ -353,8 +353,10 @@ The implementation in this component consists of `Dockerfile`,
   than registering a duplicate. Persistent mode omits `--ephemeral` and stays
   online for future jobs. The private release repository owns the Compose
   service and must use `restart: unless-stopped`; on Windows, Docker Desktop
-  must start at user sign-in. This makes the runner available after sign-in and
-  Docker startup, not before a user session exists. Neither host auto-start nor
+  is expected to start at user sign-in. The actual Docker and runner
+  availability on the target host has not been verified. If Docker Desktop
+  requires interactive sign-in, the runner will not be available before that
+  session; do not claim pre-login availability. Neither host auto-start nor
   registration is installed by this repository change.
 - The token is not baked into the image or printed; the official config
   process can expose its argument to host-level administrators while it runs.

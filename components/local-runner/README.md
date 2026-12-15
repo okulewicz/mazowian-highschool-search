@@ -54,10 +54,13 @@ copies the token into `/run` tmpfs and removes the Windows bind-mounted copy
 before configuration.
 
 The private release Compose service must use `restart: unless-stopped`. On
-Windows, configure Docker Desktop to start when the trusted operator signs in;
-the runner becomes available after that user session and Docker daemon start,
-not before sign-in. These host and Compose settings are owned by the private
-release repository and are not installed by this project change.
+Windows, the intended setup is Docker Desktop starting when the trusted
+operator signs in. Actual Docker and runner availability on the target host
+has not been verified; if Docker Desktop requires interactive sign-in, the
+runner is unavailable before that session. Do not claim pre-login availability
+without verifying it on the target machine. These host and Compose settings
+are owned by the private release repository and are not installed by this
+project change.
 
 Only a trusted actor's manual `workflow_dispatch` starts a release, but the
 runner accepts an eligible job automatically: there is no local queue

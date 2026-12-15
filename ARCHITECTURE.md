@@ -212,7 +212,7 @@ Technical details within the agreed boundaries remain Copilot's responsibility.
 | How should GHCR releases access the local Docker data? | Answered 15 Dec 2026: use a self-hosted GitHub Actions runner beside the local Docker installation and document its architecture. |
 | How should the Dockerized release runner be isolated from untrusted workflows in this public repository? | Answered 15 Dec 2026: register it only with a separate private release repository restricted to trusted people; the runner uses the existing local Docker installation. |
 | How should private release jobs be approved when GitHub Free cannot enforce required environment reviewers for the private repository? | Clarified 15 Dec 2026: a trusted operator manually dispatches each release workflow; the always-online runner accepts the eligible job automatically. There is no local queue inspection or separate per-run approval. GitHub Free cannot enforce a separate environment reviewer approval, so only trusted people may access or change the private release repository and host. This supersedes the earlier requirement to inspect the queue before every start. |
-| Must the Windows runner be available before interactive user logon, or is Docker Desktop starting at sign-in sufficient? | Open; this implementation assumes availability after sign-in. No host auto-start has been installed. |
+| Must the Windows runner be available before interactive user logon, or is Docker Desktop starting at sign-in sufficient? | Open; actual Docker and runner availability without interactive logon has not been verified, and no host auto-start has been installed. Do not promise pre-login availability. |
 
 ## Suggested implementation order
 
