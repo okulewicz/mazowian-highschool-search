@@ -139,15 +139,18 @@ test("says so when the classes artifact is not published", async ({ page }) => {
 
 test("shows sourced thresholds in the archive and keeps a historical comparison selection", async ({ page }) => {
   const classes = JSON.parse(await fixture("classes"));
+  const schoolId = "wola-liceum-testowe-1";
+  classes.records = classes.records.filter((row: { school_id: string }) => row.school_id !== schoolId);
   const sourceUrl = "https://example.org/official?year=2025%2F2026";
   classes.records.push({
-    school_id: "wola-liceum-testowe-1", class_id: "archive-a", class_label_raw: "Dawny profil testowy",
+    school_id: schoolId, class_id: "archive-a", class_label_raw: "Dawny profil testowy",
     school_year: "2025/2026", id_status: "confirmed", min_points: 127.5, points_kind: "przyjeci", points_year: 2025,
-    source_kind: "official_public", source_url: sourceUrl,
+    source: "piaseczno-thresholds-school-2025-2026", source_kind: "official_public", source_url: sourceUrl,
   });
   await page.route("**/data/classes.json", (route) => route.fulfill({ json: classes }));
   await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
   await page.goto("/");
+  await expect(page.locator(`[data-id="${schoolId}"]`)).toContainText("Brak opublikowanej aktualnej oferty.");
   const archive = page.locator(".historical-thresholds").filter({ hasText: "Dawny profil testowy" });
   await expect(archive).toContainText("Próg przyjętych 2025: min 127,5.");
   await expect(archive.getByRole("link", { name: "źródło" })).toHaveAttribute("href", sourceUrl);

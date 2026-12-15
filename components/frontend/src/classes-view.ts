@@ -272,12 +272,16 @@ function schoolRow(
   if (school.plan) {
     body.append(text("p", `Plan naboru: ${school.plan.seats ?? "?"} miejsc w ${school.plan.groups === null ? "?" : pl(school.plan.groups)} oddziałach (łącznie).`, "muted small"));
   }
-  if ((total ?? school).classes.every((item) => isMissingThreshold(item.threshold))) {
-    body.append(school.historicalClasses.length
-      ? text("p", "Brak oficjalnych progów dla aktualnej oferty. Zobacz progi archiwalne poniżej.", "muted")
-      : missingThresholdNotice("p", "warning"));
+  if (!school.classes.length) {
+    body.append(text("p", "Brak opublikowanej aktualnej oferty.", "muted"));
+  } else {
+    if ((total ?? school).classes.every((item) => isMissingThreshold(item.threshold))) {
+      body.append(school.historicalClasses.length
+        ? text("p", "Brak oficjalnych progów dla aktualnej oferty. Zobacz progi archiwalne poniżej.", "muted")
+        : missingThresholdNotice("p", "warning"));
+    }
+    body.append(classTable(school, total, handlers, config, options.myPoints, options.specialization));
   }
-  body.append(classTable(school, total, handlers, config, options.myPoints, options.specialization));
   if (school.historicalClasses.length) {
     const archive = document.createElement("section");
     archive.className = "historical-thresholds";

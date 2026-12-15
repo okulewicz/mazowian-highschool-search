@@ -112,6 +112,9 @@ Common fields:
 | `source_url`, `retrieved_at`, `parse_status` | URL of the file actually downloaded or the source page when the page itself supplies the data; older imports may only have a reference page. Retrieval timestamp; parsed / partial / unparsed |
 | `source_kind` | `official_public` (owner rule of 13 Dec 2026: only official public sources, i.e. school websites and the organ prowadzacy's portals; secondary or commercial sources are not ingested); adapters set it per source |
 
+`source` IDs starting with `piaseczno-thresholds-` identify archived thresholds,
+not an admission offer, regardless of which intake years are present for a school.
+
 Extra fields by school type or class type (flat, `null` when not applicable):
 
 - **technikum** (school type): `profession`, `profession_raw`. The Warsaw label embeds the

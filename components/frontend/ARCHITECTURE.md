@@ -163,8 +163,10 @@ browsing, a short readable comparison once chosen.
   a source note. Thresholds are context, not a prediction.
 - Older, confirmed records with official thresholds are shown separately in
   "Progi archiwalne" on the school row, with the intake year, threshold kind
-  and original source. They can be selected in the comparison without being
-  assigned to today's classes. Current offer filters and sorting are unchanged.
+  and original source. Records from `piaseczno-thresholds-*` stay in the archive
+  even when the school has no published offer. They can be selected in the
+  comparison without affecting current-offer filters or threshold sorting.
+  Schools that have only archival records remain visible when no class filter is active.
 - Directions (issue #45, classification v2; a proposal awaiting the owner, see
   the open-questions table). `config/profile-tags.json` (version 2, bundled by
   Vite, reviewed like data) holds:

@@ -84,6 +84,24 @@ test("outside Warsaw the city stands in for the district", () => {
   assert.equal(bare.district, null);
 });
 
+test("archive sources are never current, even with no offer or an offer of the same year", () => {
+  const school = { school_id: "s", city: "Piaseczno" };
+  const archive = {
+    school_id: "s", class_id: "archive", school_year: "2025/2026", id_status: "confirmed",
+    source: "piaseczno-thresholds-school-2025-2026", source_kind: "official_public", min_points: 125,
+  };
+  const [archiveOnly] = buildSchools([school], [archive]);
+  assert.deepEqual(archiveOnly.classes, []);
+  assert.deepEqual(ids(archiveOnly.historicalClasses), ["archive"]);
+  assert.deepEqual(ids(filterSchools([archiveOnly], { ...NO_FILTERS, district: "Piaseczno" })), ["s"]);
+  assert.deepEqual(filterSchools([archiveOnly], { ...NO_FILTERS, myPoints: 150 }), []);
+
+  const offer = { ...archive, class_id: "offer", source: "omikron-powiat-piaseczynski-2025-2026", min_points: null };
+  const [both] = buildSchools([school], [offer, archive]);
+  assert.deepEqual(ids(both.classes), ["offer"]);
+  assert.deepEqual(ids(both.historicalClasses), ["archive"]);
+});
+
 test("shows profile, language and bilingual information", () => {
   const wola = schools().find((school) => school.id === "wola-liceum-testowe-1")!;
   const [general, bilingual] = wola.classes;

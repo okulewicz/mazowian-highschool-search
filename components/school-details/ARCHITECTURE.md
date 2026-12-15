@@ -420,9 +420,10 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   offers or into the current catalog on its own. It uses the registry's existing
   school ID only on a unique county/city/full address/school type match.
   Unmatched or ambiguous schools stop publication rather than creating duplicate
-  schools or guessing. Historical rows keep their own intake year and source;
-  they do not fill threshold columns on current Omikron offer rows. The
-  [frontend](../frontend/ARCHITECTURE.md) shows them under archive.
+  schools or guessing. Historical rows keep their own intake year and a
+  `piaseczno-thresholds-*` source ID; they do not fill thresholds on current
+  Omikron offer rows. The [frontend](../frontend/ARCHITECTURE.md) uses that
+  source prefix to keep them in the archive even without a current offer.
 
 ## Source adapter: Nabor PCSS (issues #54, #55)
 
