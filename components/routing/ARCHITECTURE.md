@@ -36,7 +36,9 @@ See the README for synthetic-model and early-boarding limitations.
 - Build output: a versioned graph associated with the exact input checksums,
   OTP image digest, and recorded invocation/configuration checksum. The graph
   is smoke-tested against the v2.10 GTFS GraphQL endpoint before atomically
-  updating the volume's `routing/active` pointer.
+  updating the volume's `routing/active` pointer. The frontend exposes the
+  active `graph-manifest.json` read-only and uses its graph checksum and matching
+  transport snapshot to invalidate browser-local school route estimates.
 - Retained OTP build caches are performance aids, not graph artifacts. Keep them
   separate from published graphs and associate them with the exact OTP version,
   build-configuration checksum, and input checksums from the manifest. The

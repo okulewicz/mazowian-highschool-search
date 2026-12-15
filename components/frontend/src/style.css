@@ -24,7 +24,7 @@ button:disabled { opacity: .45; cursor: default; }
 label.inline { display: flex; gap: .5rem; align-items: center; }
 label.inline input { width: auto; }
 
-/* Header: origin, point-to-point mode and school arrival time. */
+/* Header: origin and school arrival time. */
 .app-header { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; align-items: flex-start; padding: .6rem 1rem; background: white; border-bottom: 1px solid var(--line); }
 .app-header h1 { flex: 0 0 auto; padding-top: 1.4rem; }
 .home-search { flex: 1 1 26rem; max-width: 40rem; position: relative; }
@@ -45,6 +45,7 @@ label.compact { margin: 0; min-width: 11rem; }
 .filters label { margin: .3rem 0; font-size: .85rem; }
 .filters input:not([type="checkbox"]), .filters select { padding: .3rem .4rem; }
 .filters #travel-status { margin: .3rem 0; font-size: .8rem; }
+#route-cache-status:empty, #origin-storage-status:empty { display: none; }
 .results { background: #f7f9fa; }
 .side { border-left: 1px solid var(--line); }
 #f-tags, #f-subjects { display: flex; flex-wrap: wrap; gap: 0 .7rem; }
@@ -65,6 +66,9 @@ label.compact { margin: 0; min-width: 11rem; }
 .list-head, .school-row > summary { display: grid; grid-template-columns: minmax(14rem, 2.2fr) minmax(12rem, 2fr) minmax(9rem, 1.2fr) 4.5rem minmax(10rem, 1fr); gap: .75rem; align-items: start; }
 .list-head { position: sticky; top: -.9rem; z-index: 2; background: #f7f9fa; padding: .5rem .75rem; font-size: .78rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; border-bottom: 1px solid var(--line); }
 .school-row { background: white; border: 1px solid var(--line); border-radius: 6px; margin: .4rem 0; }
+@media (min-width: 761px) {
+  .list-head, .school-row { min-width: calc(54rem + 2px); }
+}
 .school-row[open] { box-shadow: 0 2px 10px rgb(0 0 0 / .08); border-color: #9fb3bd; }
 .school-row > summary { list-style: none; cursor: pointer; padding: .6rem .75rem; }
 .school-row > summary::-webkit-details-marker { display: none; }
@@ -131,6 +135,8 @@ table.classes input[type="checkbox"] { width: 1.1rem; height: 1.1rem; }
 /* Side column: auxiliary map (can be enlarged) and the comparison tray. */
 #map-wrap { position: relative; }
 #map { height: 320px; border-radius: 6px; overflow: hidden; }
+.maplibregl-popup-content { padding-right: 1.8rem; }
+.maplibregl-popup-close-button { width: auto; margin: 0; padding: 0 .35rem; background: transparent; color: #172033; font-size: 1.2rem; }
 .map-toggle { position: absolute; z-index: 5; left: .5rem; top: .5rem; width: auto; margin: 0; padding: .3rem .7rem; font-size: .85rem; box-shadow: 0 1px 4px rgb(0 0 0 / .25); }
 body.map-expanded #map-wrap { position: fixed; z-index: 100; inset: 1rem; background: white; padding: .5rem; border-radius: 8px; box-shadow: 0 10px 40px rgb(0 0 0 / .35); }
 body.map-expanded #map { height: 100%; }
@@ -138,7 +144,7 @@ body.map-expanded .map-toggle { left: 1rem; top: 1rem; }
 .legend { font-size: .8rem; margin: .4rem 0; }
 .swatch { display: inline-block; width: 10px; height: 10px; margin: 0 .3rem 0 .5rem; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #888; }
 .swatch.stop { background: #0b57d0; }
-.swatch.catalog { background: #6a2c91; width: 12px; height: 12px; }
+.school-symbol { display: inline-block; width: 20px; height: 20px; margin: 0 .3rem 0 .5rem; vertical-align: middle; background-size: contain; }
 #tray { margin: .6rem 0; padding: .6rem; border: 1px solid var(--line); border-radius: 6px; background: #fbfcfd; }
 #tray-list { max-height: 16rem; overflow-y: auto; overscroll-behavior: contain; list-style: none; margin: 0; padding: 0 .25rem 0 0; }
 #tray-list li { display: flex; flex-wrap: wrap; gap: .3rem .5rem; align-items: center; padding: .35rem 0; border-bottom: 1px solid #edf1f3; font-size: .86rem; }

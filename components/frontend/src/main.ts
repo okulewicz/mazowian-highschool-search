@@ -1,10 +1,11 @@
 import maplibregl from "maplibre-gl";
 import { Protocol } from "pmtiles";
-import { arrivalTimestamp, parseResponse, routeQuery, validPoint, type Mode, type Point } from "./route";
+import { arrivalTimestamp, validPoint, type Point } from "./route";
 import { oldestTuesdayForWtp, scheduleSummary } from "./sources";
 import { MIN_QUERY_LENGTH, normalizeQuery, searchAddress, type Candidate } from "./geocode";
 import { mapStyle } from "./map-style";
 import { setupClassesView } from "./classes-view";
+import type { SchoolType } from "./school-classes";
 import { loadSchoolManifest, renderProvenance } from "./provenance-view";
 import "./style.css";
 
@@ -14,17 +15,16 @@ const byId = <T extends HTMLElement>(id: string): T => {
   return element as T;
 };
 const input = (id: string) => byId<HTMLInputElement>(id);
-const status = byId<HTMLElement>("status");
 const mapStatus = byId<HTMLElement>("map-status");
-const legs = byId<HTMLOListElement>("legs");
-const mode = byId<HTMLSelectElement>("mode");
 const arrival = input("arrival");
 const arrivalDateNote = byId<HTMLElement>("arrival-date-note");
 let scheduleSources: Record<string, unknown>[] | undefined;
 let transportManifest: unknown = null;
 let travelDate: string | null = null;
+let graphRevision: string | null = null;
+let metadataReady = false;
 arrival.value = "07:50";
-const arrivalTime = () => travelDate && arrival.value ? arrivalTimestamp(travelDate, arrival.value) : null;
+const arrivalTime = () => metadataReady && travelDate && arrival.value ? arrivalTimestamp(travelDate, arrival.value) : null;
 
 async function showSources() {
   const output = byId<HTMLElement>("sources");
@@ -58,6 +58,24 @@ async function showSources() {
     output.textContent = `Nie można wczytać informacji o źródłach: ${error instanceof Error ? error.message : "błąd"}`;
     validity.textContent = "Nie można sprawdzić ważności rozkładów.";
   }
+  try {
+    const response = await fetch("/routing/graph-manifest.json", { cache: "no-store" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const graph: unknown = await response.json();
+    if (!graph || typeof graph !== "object" || !("graph_sha256" in graph) ||
+        typeof graph.graph_sha256 !== "string" || !/^[0-9a-f]{64}$/.test(graph.graph_sha256) ||
+        !("transport_snapshot_id" in graph) || typeof graph.transport_snapshot_id !== "string" ||
+        !transportManifest || typeof transportManifest !== "object" || !("snapshot_id" in transportManifest) ||
+        graph.transport_snapshot_id !== transportManifest.snapshot_id) {
+      throw new Error("wersja grafu i danych transportowych jest niezgodna lub nieznana");
+    }
+    graphRevision = graph.graph_sha256;
+  } catch (error) {
+    graphRevision = null;
+    byId<HTMLElement>("route-cache-status").textContent =
+      `Nie można użyć zapisanych tras: ${error instanceof Error ? error.message : "błąd wersji grafu"}.`;
+  }
+  metadataReady = true;
   document.dispatchEvent(new Event("route-inputs-changed"));
 }
 void showSources().then(async () => renderProvenance(await loadSchoolManifest(), transportManifest));
@@ -92,63 +110,69 @@ const map = new maplibregl.Map({
 map.addControl(new maplibregl.NavigationControl(), "top-right");
 map.on("error", () => { mapStatus.textContent = "Nie można wczytać lokalnej mapy. Sprawdź, czy wygenerowano kafelki."; });
 
-let markers: maplibregl.Marker[] = [];
-let currentRequest: AbortController | undefined;
-let requestVersion = 0;
+let origin: Point = { latitude: NaN, longitude: NaN };
+let originMarker: maplibregl.Marker | undefined;
+const invalidateRoute = () => queueMicrotask(() => document.dispatchEvent(new Event("route-inputs-changed")));
 
-function invalidateRoute() {
-  queueMicrotask(() => document.dispatchEvent(new Event("route-inputs-changed")));
-  requestVersion++;
-  currentRequest?.abort();
-  legs.replaceChildren();
-  if (map.getLayer("route")) map.removeLayer("route");
-  if (map.getSource("route")) map.removeSource("route");
+function setOrigin(value: Point) {
+  origin = { latitude: Number(value.latitude.toFixed(6)), longitude: Number(value.longitude.toFixed(6)) };
 }
 
-function point(prefix: string): Point {
-  const lat = input(`${prefix}-lat`), lon = input(`${prefix}-lon`);
-  return {
-    latitude: lat.value.trim() ? Number(lat.value) : NaN,
-    longitude: lon.value.trim() ? Number(lon.value) : NaN,
-  };
-}
-
-function setPoint(prefix: string, value: Point) {
-  input(`${prefix}-lat`).value = value.latitude.toFixed(6);
-  input(`${prefix}-lon`).value = value.longitude.toFixed(6);
-}
-
-function updateMarkers() {
-  markers.forEach((marker) => marker.remove());
-  markers = [];
-  for (const [prefix, label] of [["from", "A"], ["to", "B"]] as const) {
-    const position = point(prefix);
-    if (!validPoint(position)) continue;
-    const element = document.createElement("div");
-    element.className = "marker";
-    element.textContent = label;
-    markers.push(new maplibregl.Marker({ element }).setLngLat([position.longitude, position.latitude]).addTo(map));
+const ORIGIN_KEY = "mazowian-origin-v1";
+const originStorageStatus = byId<HTMLElement>("origin-storage-status");
+function saveOrigin(label?: string) {
+  try {
+    if (validPoint(origin)) localStorage.setItem(ORIGIN_KEY, JSON.stringify({ ...origin, ...(label ? { label } : {}) }));
+    else localStorage.removeItem(ORIGIN_KEY);
+    originStorageStatus.textContent = "";
+  } catch (error) {
+    originStorageStatus.textContent = `Nie można zapisać punktu A w przeglądarce: ${error instanceof Error ? error.message : "błąd zapisu"}.`;
   }
 }
 
-// Each point has its own search box; Photon matches addresses and named places (POI) alike.
-function setupSearch(prefix: "from" | "to", name: "A" | "B") {
-  const query = input(`${prefix}-query`);
-  const statusLine = byId<HTMLElement>(`${prefix}-status`);
-  const results = byId<HTMLUListElement>(`${prefix}-results`);
+try {
+  const saved = localStorage.getItem(ORIGIN_KEY);
+  if (saved !== null) {
+    const value: unknown = JSON.parse(saved);
+    if (!value || typeof value !== "object" || !("latitude" in value) || !("longitude" in value) ||
+        typeof value.latitude !== "number" || typeof value.longitude !== "number" ||
+        !validPoint({ latitude: value.latitude, longitude: value.longitude }) ||
+        ("label" in value && typeof value.label !== "string")) {
+      throw new Error("nieprawidłowy format zapisanego punktu");
+    }
+    setOrigin({ latitude: value.latitude, longitude: value.longitude });
+    input("from-query").value = "label" in value && typeof value.label === "string"
+      ? value.label : `${value.latitude.toFixed(6)}, ${value.longitude.toFixed(6)}`;
+  }
+} catch (error) {
+  originStorageStatus.textContent = `Nie można odczytać punktu A z przeglądarki: ${error instanceof Error ? error.message : "błąd odczytu"}.`;
+}
+
+function updateMarkers() {
+  originMarker?.remove();
+  originMarker = undefined;
+  if (!validPoint(origin)) return;
+  const element = document.createElement("div");
+  element.className = "marker";
+  element.textContent = "A";
+  originMarker = new maplibregl.Marker({ element }).setLngLat([origin.longitude, origin.latitude]).addTo(map);
+}
+
+function setupSearch() {
+  const query = input("from-query");
+  const statusLine = byId<HTMLElement>("from-status");
+  const results = byId<HTMLUListElement>("from-results");
   let timer: ReturnType<typeof setTimeout> | undefined;
   let request: AbortController | undefined;
 
   function choose(candidate: Candidate) {
     invalidateRoute();
-    setPoint(prefix, candidate);
+    setOrigin(candidate);
+    query.value = candidate.label;
+    saveOrigin(candidate.label);
     updateMarkers();
-    map.flyTo({ center: [candidate.longitude, candidate.latitude], zoom: Math.max(map.getZoom(), 14) });
     results.replaceChildren();
-    statusLine.textContent = `Ustawiono punkt ${name}: ${candidate.label}.`;
-    const other = prefix === "from" ? "to" : "from";
-    status.textContent = validPoint(point(other)) ? "Punkty wybrane. Wyznacz trasę."
-      : `Wybierz punkt ${prefix === "from" ? "B" : "A"}.`;
+    statusLine.textContent = "";
   }
 
   async function search() {
@@ -156,7 +180,7 @@ function setupSearch(prefix: "from" | "to", name: "A" | "B") {
     results.replaceChildren();
     const text = normalizeQuery(query.value);
     if (text.length < MIN_QUERY_LENGTH) {
-      statusLine.textContent = text ? `Wpisz co najmniej ${MIN_QUERY_LENGTH} znaki albo podaj współrzędne ręcznie.` : "";
+      statusLine.textContent = text ? `Wpisz co najmniej ${MIN_QUERY_LENGTH} znaki albo wskaż punkt na mapie.` : "";
       return;
     }
     const controller = new AbortController();
@@ -166,15 +190,15 @@ function setupSearch(prefix: "from" | "to", name: "A" | "B") {
       const result = await searchAddress(text, controller.signal);
       if (controller.signal.aborted) return;
       if (result.kind === "unavailable") {
-        statusLine.textContent = "Wyszukiwanie adresów i miejsc jest niedostępne. Podaj współrzędne ręcznie lub wskaż punkt na mapie.";
+        statusLine.textContent = "Wyszukiwanie adresów i miejsc jest niedostępne. Wskaż punkt na mapie.";
       } else if (result.kind === "error") {
-        statusLine.textContent = "Nie udało się wyszukać. Spróbuj ponownie albo podaj współrzędne ręcznie.";
+        statusLine.textContent = "Nie udało się wyszukać. Spróbuj ponownie albo wskaż punkt na mapie.";
       } else if (result.items.length === 0) {
-        statusLine.textContent = "Nie znaleziono adresu ani miejsca. Sprawdź pisownię albo podaj współrzędne ręcznie.";
+        statusLine.textContent = "Nie znaleziono adresu ani miejsca. Sprawdź pisownię albo wskaż punkt na mapie.";
       } else {
         statusLine.textContent = result.items.length === 1
-          ? `Znaleziono 1 wynik. Potwierdź go, aby ustawić punkt ${name}.`
-          : `Znaleziono ${result.items.length} wyników. Wybierz właściwy, aby ustawić punkt ${name}.`;
+          ? "Znaleziono 1 wynik. Potwierdź go, aby ustawić punkt A."
+          : `Znaleziono ${result.items.length} wyników. Wybierz właściwy, aby ustawić punkt A.`;
         for (const candidate of result.items) {
           const item = document.createElement("li");
           const button = document.createElement("button");
@@ -185,12 +209,14 @@ function setupSearch(prefix: "from" | "to", name: "A" | "B") {
           results.append(item);
         }
       }
-    } catch {
-      // Aborted by a newer search.
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        statusLine.textContent = `Nie udało się wyszukać: ${error instanceof Error ? error.message : "błąd"}.`;
+      }
     }
   }
 
-  byId<HTMLFormElement>(`${prefix}-search`).addEventListener("submit", (event) => {
+  byId<HTMLFormElement>("from-search").addEventListener("submit", (event) => {
     event.preventDefault();
     clearTimeout(timer);
     void search();
@@ -200,112 +226,116 @@ function setupSearch(prefix: "from" | "to", name: "A" | "B") {
     request?.abort();
     results.replaceChildren();
     statusLine.textContent = "";
+    if (validPoint(origin)) {
+      origin = { latitude: NaN, longitude: NaN };
+      saveOrigin();
+      updateMarkers();
+      invalidateRoute();
+    }
     timer = setTimeout(() => void search(), 500);
+  });
+  byId<HTMLButtonElement>("clear-origin").addEventListener("click", () => {
+    clearTimeout(timer);
+    request?.abort();
+    results.replaceChildren();
   });
 }
 
-setupSearch("from", "A");
-setupSearch("to", "B");
+setupSearch();
 
 map.on("click", (event) => {
-  // A click on a catalog school opens its popup and must not move the route points.
   if (map.getLayer("catalog") && map.queryRenderedFeatures(event.point, { layers: ["catalog"] }).length) return;
-  const prefix = validPoint(point("from")) && !validPoint(point("to")) ? "to" : "from";
-  if (prefix === "from") {
-    input("to-lat").value = "";
-    input("to-lon").value = "";
-  }
   invalidateRoute();
-  setPoint(prefix, { latitude: event.lngLat.lat, longitude: event.lngLat.lng });
+  setOrigin({ latitude: event.lngLat.lat, longitude: event.lngLat.lng });
+  input("from-query").value = `${origin.latitude.toFixed(6)}, ${origin.longitude.toFixed(6)}`;
+  saveOrigin();
   updateMarkers();
-  status.textContent = prefix === "from" ? "Wybierz punkt B." : "Punkty wybrane. Wyznacz trasę.";
+  byId<HTMLElement>("from-status").textContent = "";
 });
-for (const id of ["from-lat", "from-lon", "to-lat", "to-lon"]) {
-  input(id).addEventListener("input", () => { invalidateRoute(); updateMarkers(); });
-}
-for (const element of [mode, arrival]) {
-  element.addEventListener("change", invalidateRoute);
-}
+arrival.addEventListener("change", invalidateRoute);
 arrival.addEventListener("change", () => {
   if (scheduleSources) byId<HTMLElement>("schedule-validity").textContent = scheduleSummary(scheduleSources, travelDate ?? "");
 });
-byId<HTMLButtonElement>("clear").addEventListener("click", () => {
+byId<HTMLButtonElement>("clear-origin").addEventListener("click", () => {
   invalidateRoute();
-  for (const id of ["from-lat", "from-lon", "to-lat", "to-lon"]) input(id).value = "";
+  origin = { latitude: NaN, longitude: NaN };
+  input("from-query").value = "";
+  byId<HTMLElement>("from-status").textContent = "";
+  saveOrigin();
   updateMarkers();
-  status.textContent = "Wybierz punkt A.";
 });
-
-byId<HTMLFormElement>("route-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  invalidateRoute();
-  const version = requestVersion;
-  const controller = new AbortController();
-  currentRequest = controller;
-  try {
-    const time = arrivalTime();
-    if (!time) throw new Error("Nie można ustalić daty przyjazdu z dostępnego rozkładu WTP.");
-    const query = routeQuery(point("from"), point("to"), time, mode.value as Mode);
-    status.textContent = "Szukam trasy…";
-    const response = await fetch("/otp/gtfs/v1", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query }),
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new Error(`Serwer tras jest niedostępny (HTTP ${response.status}).`);
-    const result = parseResponse(await response.json(), mode.value as Mode, time);
-    if (version !== requestVersion) return;
-    if (!result) { status.textContent = "Nie znaleziono trasy."; return; }
-    const minutes = Math.round((Date.parse(result.end) - Date.parse(result.start)) / 60000);
-    status.textContent = mode.value === "transit" && !result.legs.some((leg) => leg.transit)
-      ? `Nie znaleziono połączenia komunikacją; pokazuję trasę pieszą. Czas podróży: ${minutes} min.`
-      : `Czas podróży: ${minutes} min.`;
-    const coordinates = result.legs.flatMap((leg) => leg.geometry);
-    for (const leg of result.legs) {
-      const item = document.createElement("li");
-      item.textContent = `${leg.mode}${leg.route ? ` ${leg.route}` : ""}: ${leg.from} → ${leg.to}`;
-      legs.append(item);
-    }
-    if (coordinates.length >= 2 && map.isStyleLoaded()) {
-      map.addSource("route", { type: "geojson", data: {
-        type: "Feature", properties: {}, geometry: { type: "LineString", coordinates },
-      } });
-      map.addLayer({ id: "route", type: "line", source: "route", paint: { "line-color": "#d94827", "line-width": 5 } });
-      const bounds = coordinates.reduce(
-        (box, coordinate) => box.extend(coordinate), new maplibregl.LngLatBounds(coordinates[0], coordinates[0]),
-      );
-      map.fitBounds(bounds, { padding: 45 });
-    }
-  } catch (error) {
-    if (version !== requestVersion || controller.signal.aborted) return;
-    status.textContent = error instanceof Error ? error.message : "Nie udało się wyznaczyć trasy.";
-  }
-});
-
-function setDestination(position: Point, label: string) {
-  invalidateRoute();
-  setPoint("to", position);
-  updateMarkers();
-  map.flyTo({ center: [position.longitude, position.latitude], zoom: Math.max(map.getZoom(), 14) });
-  byId<HTMLElement>("to-status").textContent = `Ustawiono punkt B: ${label}.`;
-  byId<HTMLElement>("to-results").replaceChildren();
-  status.textContent = validPoint(point("from")) ? "Punkty wybrane. Wyznacz trasę." : "Wybierz punkt A.";
-}
+updateMarkers();
 
 // Map layers driven by the school list: catalog schools, numbered compared schools and their routes.
 const whenStyle = (action: () => void) => (map.isStyleLoaded() ? action() : map.once("load", action));
 const emptyCollection = (): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features: [] });
 let catalogClick: ((id: string) => void) | undefined;
+const schoolIcons = [
+    ["liceum", "#147a45"], ["technikum", "#b85b00"], ["branzowa", "#b12744"], ["unknown", "#626b75"],
+  ].map(([type, color]) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Nie można przygotować ikon szkół na mapie.");
+    context.fillStyle = color;
+    context.beginPath();
+    context.arc(32, 32, 30, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = "#fff";
+    context.fillStyle = "#fff";
+    context.lineWidth = 4;
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    if (type === "liceum") {
+      context.beginPath();
+      context.moveTo(9, 26); context.lineTo(32, 16); context.lineTo(55, 26);
+      context.lineTo(32, 36); context.closePath(); context.fill();
+      context.beginPath();
+      context.moveTo(19, 34); context.lineTo(19, 42); context.quadraticCurveTo(32, 51, 45, 42);
+      context.lineTo(45, 34); context.moveTo(54, 28); context.lineTo(54, 40); context.stroke();
+    } else if (type === "technikum") {
+      context.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const angle = i * Math.PI / 8;
+        const radius = i % 2 === 0 ? 22 : 17;
+        const x = 32 + Math.cos(angle) * radius, y = 32 + Math.sin(angle) * radius;
+        if (i === 0) context.moveTo(x, y); else context.lineTo(x, y);
+      }
+      context.closePath(); context.fill();
+      context.fillStyle = color;
+      context.beginPath(); context.arc(32, 32, 7, 0, Math.PI * 2); context.fill();
+    } else if (type === "branzowa") {
+      context.lineWidth = 7;
+      context.beginPath(); context.moveTo(20, 49); context.lineTo(43, 23); context.stroke();
+      context.lineWidth = 8;
+      context.beginPath(); context.moveTo(32, 15); context.lineTo(50, 30); context.stroke();
+    } else {
+      context.font = "bold 40px sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText("?", 32, 34);
+    }
+    const legend = document.querySelector<HTMLElement>(`[data-school-symbol="${type}"]`);
+    if (!legend) throw new Error(`Brak symbolu legendy: ${type}`);
+    legend.style.backgroundImage = `url("${canvas.toDataURL()}")`;
+    return { type, image: context.getImageData(0, 0, 64, 64) };
+  });
 whenStyle(() => {
+  for (const { type, image } of schoolIcons) map.addImage(`school-${type}`, image, { pixelRatio: 2 });
   map.addSource("catalog", { type: "geojson", data: emptyCollection() });
-  map.addLayer({ id: "catalog", type: "circle", source: "catalog", paint: {
-    "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 4, 14, 8],
-    "circle-color": "#6a2c91", "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.5,
+  map.addLayer({ id: "catalog", type: "symbol", source: "catalog", layout: {
+    "icon-image": ["match", ["get", "schoolType"], "liceum", "school-liceum",
+      "technikum", "school-technikum", "branzowa", "school-branzowa", "school-unknown"],
+    "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.6, 14, 1],
+    "icon-allow-overlap": true,
   } });
   map.addSource("compare-routes", { type: "geojson", data: emptyCollection() });
   map.addLayer({ id: "compare-routes", type: "line", source: "compare-routes",
+    filter: ["==", ["get", "mode"], "transit"],
     paint: { "line-color": ["get", "color"], "line-width": 4, "line-opacity": 0.85 } });
+  map.addLayer({ id: "compare-bike-routes", type: "line", source: "compare-routes",
+    filter: ["==", ["get", "mode"], "bike"],
+    paint: { "line-color": ["get", "color"], "line-width": 4, "line-opacity": 0.85, "line-dasharray": [2, 2] } });
   map.on("click", "catalog", (event) => {
     const feature = event.features?.[0];
     const id = feature?.properties?.id;
@@ -325,11 +355,11 @@ whenStyle(() => {
 
 let comparedMarkers: maplibregl.Marker[] = [];
 const schoolMap = {
-  setCatalog(points: { id: string; name: string; detail: string; latitude: number; longitude: number }[]) {
+  setCatalog(points: { id: string; name: string; detail: string; schoolType: SchoolType | null; latitude: number; longitude: number }[]) {
     whenStyle(() => (map.getSource("catalog") as maplibregl.GeoJSONSource | undefined)?.setData({
       type: "FeatureCollection",
-      features: points.map(({ id, name, detail, latitude, longitude }) => ({
-        type: "Feature", properties: { id, name, detail }, geometry: { type: "Point", coordinates: [longitude, latitude] },
+      features: points.map(({ id, name, detail, schoolType, latitude, longitude }) => ({
+        type: "Feature", properties: { id, name, detail, schoolType }, geometry: { type: "Point", coordinates: [longitude, latitude] },
       })),
     }));
   },
@@ -345,11 +375,11 @@ const schoolMap = {
       return new maplibregl.Marker({ element }).setLngLat([longitude, latitude]).addTo(map);
     });
   },
-  setRoutes(lines: { color: string; coordinates: [number, number][] }[]) {
+  setRoutes(lines: { color: string; mode: "transit" | "bike"; coordinates: [number, number][] }[]) {
     whenStyle(() => (map.getSource("compare-routes") as maplibregl.GeoJSONSource | undefined)?.setData({
       type: "FeatureCollection",
-      features: lines.filter((line) => line.coordinates.length >= 2).map(({ color, coordinates }) => ({
-        type: "Feature", properties: { color }, geometry: { type: "LineString", coordinates },
+      features: lines.filter((line) => line.coordinates.length >= 2).map(({ color, mode, coordinates }) => ({
+        type: "Feature", properties: { color, mode }, geometry: { type: "LineString", coordinates },
       })),
     }));
   },
@@ -375,9 +405,8 @@ document.addEventListener("keydown", (event) => {
 });
 
 void setupClassesView({
-  setDestination,
-  origin: () => point("from"),
+  origin: () => origin,
   arrival: arrivalTime,
-  mode: () => mode.value as Mode,
+  graphRevision: () => graphRevision,
   map: schoolMap,
 });

@@ -1,17 +1,13 @@
 # Browser-local school comparison frontend
 
-Status: a local point-to-point map and routing interface exists. A regional
-map and walking route have been exercised locally; access from another LAN
-device has not been verified. A school classes view with filters, profile tags,
-comparison selections persisted in browser IndexedDB, XLSX export, and "set as
-point B" exists on synthetic data. Named comparison projects and JSON
+Status: a local map and school commute interface exists. A school classes view
+with filters, profile tags, browser-local comparison selections, XLSX export,
+and transit and bicycle estimates exists on synthetic data. Named comparison projects and JSON
 import/export remain unimplemented.
 Read [the main architecture](../../ARCHITECTURE.md) first.
 
-The first milestone is a LAN-accessible map using self-hosted OSM tiles and
-point-to-point routing against the local OTP process. School selection and
-comparison projects remain later work. The interface must disclose that
-selected coordinates are sent to the local routing service.
+The map uses self-hosted OSM tiles and routes to schools against the local OTP
+process. The interface discloses that coordinates are sent to that service.
 
 ## Responsibility and boundary
 
@@ -126,14 +122,13 @@ browsing, a short readable comparison once chosen.
   the header. The footer links to sources and retains OSM attribution. The
   data notice distinguishes synthetic data from local-only data; detailed
   source names and provenance remain in the sources panel. The header has the app title, "Skąd
-  dojeżdżasz?" (point A search), point-to-point mode and arrival time; the
+  dojeżdżasz?" (point A search) and arrival time; the
   arrival date is the oldest Tuesday within the current WTP feed's service
   bounds and is shown beside the time. Three columns that scroll
   independently: filters (left), schools (middle, tabs "Lista szkół" and
   "Porównanie"), and the side column (right) with the auxiliary map, the
-  comparison tray, the point-to-point route panel (collapsed `#route-panel`
-  with the point B search and the coordinate fields), route legs, privacy notes,
-  schedule validity and sources. "Powiększ mapę" expands the map to a full
+  comparison tray and sources. Schedule validity and privacy disclosures are
+  inside the sources panel. "Powiększ mapę" expands the map to a full
   overlay (`body.map-expanded`, Escape closes it). Below 1100 px the side column
   narrows to preserve space for the filters; below 760 px everything is one
   column.
@@ -163,8 +158,8 @@ browsing, a short readable comparison once chosen.
   the user's points; values above 200 from extra tests are clamped to the end of
   the bar), class count and commute. Sort by name, highest or lowest threshold, or
   commute time (unknown values last). Rows open automatically when at most 5
-  schools match; at most 60 rows are rendered. The opened row shows "Ustaw jako
-  punkt B", the website, the plan summary and a class table: "Porównaj"
+  schools match; at most 60 rows are rendered. The opened row shows the website,
+  the plan summary and a class table: "Porównaj"
   checkbox, code and label, directions, extended subjects (readable names) or
   profession, languages ("angielski (kontynuacja), niemiecki (od podstaw)"),
   threshold "min · mediana · max" (the full labelled text in the tooltip), a "wyraźnie wyżej niż reszta szkoły" badge, the margin to "my points", seats and the
@@ -261,35 +256,52 @@ browsing, a short readable comparison once chosen.
   warnings, plus a separate sheet with source URLs; it is generated in the
   browser and sends no project data to a service.
   "Pokaż na mapie i policz dojazd" estimates transit and cycling separately
-  from point A for each distinct compared school, one request at a time
-  (250 ms gap), using the existing local routing service. It retains geometry
-  for both modes and draws the selected mode in the tray colours before fitting
-  the map; the point-to-point walking mode selects transit for the comparison.
+  from point A for each distinct compared school, using up to ten concurrent
+  requests to the existing local routing service. It retains geometry
+  for both modes and draws both in the tray colours;
+  solid lines show transit and dashed lines show bicycle routes.
   Estimates use compact times with optional details, including a walking-only
   fallback and approximate school locations, without exposing routing engine
   jargon.
-- Map: a catalog layer of the filtered schools with coordinates (popup with
+- Map: a catalog layer of the filtered schools with coordinates, using a cap,
+  gear or hammer for school type and a question mark for unknown type (popup with
   "Pokaż w tabeli", which opens and scrolls to the school row), numbered markers
-  of compared schools and the compared routes.
-- Point B: a school with coordinates has "Ustaw jako punkt B"; it opens the
-  route panel, fills the point B fields, sets the marker and flies the map there
-  (same path as a search result); "Wyznacz trasę" uses the existing routing.
+  of compared schools and the compared routes. Its bounds fit point A and
+  either the filtered school list or the compared schools, according to the
+  active middle tab. Bounds are updated when those points change, not on
+  unrelated rerenders.
+  Comparison columns, tray entries and numbered markers follow the selected
+  school sort order; multiple classes from the same school keep selection order.
 - Travel time (issue #39): Once point A is set, the frontend automatically
   sends separate transit and bicycle `planConnection` requests (`route.ts`,
-  latest arrival) from point A to every catalog school with coordinates, one
-  at a time (250 ms gap), with a progress bar. The school list displays both
-  estimates independently; the route-mode selector remains for point-to-point
-  routing. OTP leg durations (seconds) give transfers, walking and waiting
+  latest arrival) from point A to every catalog school with coordinates, up to
+  ten at a time, with a progress bar. The school list displays both
+  estimates independently. OTP leg durations (seconds) give transfers, walking and waiting
   (`itineraryStats`); the burden reads "łatwy" (no transfer, at most 12 min
   walking, 45 min total),
   "średni" (at most 1 transfer, 18 min walking, 60 min) or "uciążliwy". The
-  maximum-time filter hides only schools whose computed time is higher for the
-  selected commute mode (public transport or bicycle). Changing point A or
-  arrival time clears and recomputes the estimates; changing point-to-point
-  mode does not invalidate them. The date is the oldest Tuesday within WTP's
+  maximum-time filter and travel sort use public transport. Changing point A or
+  arrival time clears and recomputes the displayed estimates. The date is the oldest Tuesday within WTP's
   service range; it is never substituted from another feed. Without a valid WTP
   range, the frontend points to a local configuration containing WTP (for
   example, `docker-compose.wtp.yml`) and does not issue routing requests.
+- Origin and route persistence: the selected point A (including its search
+  label, when present) stays in browser localStorage. Successful route times,
+  statistics and geometry are stored in browser IndexedDB by school ID, mode,
+  origin and destination coordinates, arrival timestamp, cache schema and
+  active graph checksum. Failures are retried, not cached. Before reuse, the
+  client fetches the active graph manifest and verifies its transport snapshot
+  matches the current transport manifest; if it cannot verify that version,
+  it reports the problem and calculates without persistent route reuse. The
+  image's root startup helper copies only the graph manifest from the
+  root-owned active graph into container-local `/var/run` once per second;
+  nginx workers can read that copy without changing the shared data volume.
+  The copy is removed if the active manifest cannot be read. During an active
+  graph update the copy may lag by up to one second; refresh the page after
+  an update finishes.
+  localStorage and IndexedDB data remain private to that browser origin;
+  storage errors are visible. Clearing the origin removes the selected point,
+  not cached route history.
 ## Versioned image and rollout
 
 Compose names the frontend image
@@ -327,12 +339,11 @@ frontend`. Volumes, binds and OTP are untouched.
 ## Implementation round
 
 1. The TypeScript client renders locally generated tiles, lets the user choose
-   points by map or coordinates, and requests routes through the local proxy.
+   an origin by map or search, and requests school routes through the local proxy.
    Source attribution and coordinate disclosure are displayed.
 2. Later, add create/edit/delete projects, school selection/comparison, browser
    persistence, and validated import/export. Imported files are data, not code.
-3. Later, add clickable school and home points. Current point-to-point routes
-   have mode/time controls, geometry, duration and coordinate inputs.
+3. School routes show transit and bicycle geometry and durations.
 4. Cancel obsolete routing requests and ignore stale responses when clicks
    change. Show loading, no-route, error, and unsupported-mode states.
 5. Add a static serving container, focused CI checks, and attribution. Disclose

@@ -14,22 +14,17 @@
     <header class="app-header">
       <h1 id="title">Wybór szkoły średniej</h1>
       <form id="from-search" class="home-search" role="search" autocomplete="off">
-        <label for="from-query">Skąd dojeżdżasz? (punkt A, np. dom)</label>
+        <label for="from-query">Skąd dojeżdżasz? (dane będą przechowane tylko w twojej przeglądarce)</label>
         <div class="row">
           <input id="from-query" type="search" maxlength="200" placeholder="np. Marszałkowska 1, Warszawa">
-          <button type="submit">Szukaj punktu A</button>
+          <button type="submit">Szukaj</button>
+          <button type="button" id="clear-origin" class="secondary">Wyczyść</button>
         </div>
         <p id="from-status" aria-live="polite"></p>
+        <p id="origin-storage-status" class="warning" aria-live="polite"></p>
         <ul id="from-results"></ul>
       </form>
-      <label class="compact">Tryb trasy do punktu B
-        <select id="mode" form="route-form">
-          <option value="transit">Komunikacja publiczna</option>
-          <option value="walk">Pieszo</option>
-          <option value="bike">Rowerem</option>
-        </select>
-      </label>
-      <label class="compact">Godzina przyjazdu <input id="arrival" form="route-form" type="time" required></label>
+      <label class="compact">Godzina przyjazdu do szkoły <input id="arrival" type="time" required></label>
       <small id="arrival-date-note" class="muted" aria-live="polite">Ustalam datę na podstawie rozkładów WTP…</small>
     </header>
     <main class="layout">
@@ -57,8 +52,9 @@
           </label>
           <label>Moje punkty <span class="sr-only">(pokaż klasy z zeszłorocznym progiem do tej wartości)</span><input id="f-points" type="number" min="0" max="200" step="0.5"></label>
           <label class="inline"><input id="f-hide-no-threshold" type="checkbox"> Tylko klasy z progiem <span class="sr-only">oficjalnym</span></label>
-          <label>Maksymalny dojazd (min) <span class="sr-only">(tylko szkoły z obliczonym dojazdem)</span><input id="f-travel" type="number" min="1" max="300" step="1"></label>
+          <label>Limit komunikacji (min) <span class="sr-only">(tylko szkoły z obliczonym dojazdem)</span><input id="f-travel" type="number" min="1" max="300" step="1"></label>
           <p id="travel-status" aria-live="polite">Wybierz punkt A, aby automatycznie obliczyć dojazdy.</p>
+          <p id="route-cache-status" class="warning" aria-live="polite"></p>
           <progress id="travel-progress" max="1" value="0" aria-labelledby="travel-status" hidden></progress>
           <details id="more-filters">
             <summary>Więcej filtrów</summary>
@@ -106,7 +102,7 @@
               <option value="name">nazwa</option>
               <option value="threshold-desc">najwyższy próg</option>
               <option value="threshold-asc">najniższy próg</option>
-              <option value="travel">czas dojazdu</option>
+              <option value="travel" selected>czas komunikacją</option>
             </select>
           </label>
         </div>
@@ -137,9 +133,10 @@
         <h2 id="map-title" class="sr-only">Mapa dojazdu</h2>
         <div id="map-wrap">
           <button type="button" id="map-toggle" class="secondary map-toggle" aria-pressed="false">Powiększ mapę</button>
-          <div id="map" aria-label="Mapa. Możesz też wpisać współrzędne w formularzu."></div>
+          <div id="map" aria-label="Mapa. Kliknij, aby ustawić punkt A."></div>
         </div>
-        <p class="legend" aria-label="Legenda mapy"><span class="swatch catalog" aria-hidden="true"></span>szkoła z listy <span class="swatch stop" aria-hidden="true"></span>przystanek (OSM)</p>
+        <p class="legend" aria-label="Legenda mapy"><span class="school-symbol" data-school-symbol="liceum" aria-hidden="true"></span>liceum <span class="school-symbol" data-school-symbol="technikum" aria-hidden="true"></span>technikum <span class="school-symbol" data-school-symbol="branzowa" aria-hidden="true"></span>szkoła branżowa <span class="school-symbol" data-school-symbol="unknown" aria-hidden="true"></span>typ nieznany <span class="swatch stop" aria-hidden="true"></span>przystanek (OSM)</p>
+        <p class="legend">Trasy: linia ciągła – komunikacja, przerywana – rower.</p>
         <p id="map-status" class="warning" aria-live="polite"></p>
         <section id="tray" aria-labelledby="tray-title">
           <h2 id="tray-title">Do porównania <span id="tray-count">(0)</span></h2>
@@ -153,38 +150,12 @@
           </div>
           <p id="tray-status" aria-live="polite"></p>
         </section>
-        <details id="route-panel">
-          <summary>Trasa do dowolnego punktu (A → B) i współrzędne</summary>
-          <form id="to-search" role="search" autocomplete="off">
-            <label for="to-query">Szukaj adresu lub miejsca dla punktu B</label>
-            <input id="to-query" type="search" maxlength="200" placeholder="np. I Liceum Ogólnokształcące Warszawa">
-            <button type="submit">Szukaj punktu B</button>
-            <p id="to-status" aria-live="polite"></p>
-            <ul id="to-results"></ul>
-          </form>
-          <form id="route-form">
-            <fieldset>
-              <legend>Punkt A</legend>
-              <label>Szerokość <input id="from-lat" type="number" step="any" min="-90" max="90" required></label>
-              <label>Długość <input id="from-lon" type="number" step="any" min="-180" max="180" required></label>
-            </fieldset>
-            <fieldset>
-              <legend>Punkt B</legend>
-              <label>Szerokość <input id="to-lat" type="number" step="any" min="-90" max="90" required></label>
-              <label>Długość <input id="to-lon" type="number" step="any" min="-180" max="180" required></label>
-            </fieldset>
-            <button type="submit">Wyznacz trasę</button>
-            <button type="button" id="clear" class="secondary">Wyczyść punkty</button>
-          </form>
-        </details>
-        <p id="status" role="status" aria-live="polite">Wybierz punkt A.</p>
-        <ol id="legs"></ol>
-        <p class="privacy">Wpisany adres lub nazwa miejsca jest wysyłany do lokalnego geokodera na tym serwerze, nie do usług zewnętrznych, i nie jest zapisywany.</p>
-        <p id="schedule-validity" class="warning" aria-live="polite">Sprawdzam ważność rozkładów…</p>
-        <p class="privacy">Współrzędne są wysyłane do lokalnego serwera wyznaczania tras.</p>
         <details id="sources-panel">
           <summary>Źródła i atrybucje danych</summary>
           <div id="data-sources"></div>
+          <p id="schedule-validity" class="warning" aria-live="polite">Sprawdzam ważność rozkładów…</p>
+          <p class="privacy">Wpisany adres lub nazwa miejsca jest wysyłany do lokalnego geokodera. Współrzędne są wysyłane do lokalnego serwera wyznaczania tras.</p>
+          <p class="privacy">Punkt A i obliczone trasy do szkół są zapisywane lokalnie w tej przeglądarce.</p>
           <p>Dane zostały przetworzone na potrzeby wyznaczania tras i mapy.</p>
           <p>Katalog i opracowanie danych GTFS: <a href="https://mkuran.pl/gtfs/">Mikołaj Kuranowski</a>. Szczegółowe atrybucje znajdują się poniżej.</p>
           <pre id="sources">Wczytywanie źródeł…</pre>

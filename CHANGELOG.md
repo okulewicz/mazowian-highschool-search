@@ -9,6 +9,12 @@ All notable changes to this project are documented here, following
 
 - Prototype UI: combine the prototype and data notices, highlight community
   support above the header, and compact the filter column.
+- Fit the map to the active list or comparison and point A, distinguish school
+  types on the map, and apply the selected school sort to comparison columns.
+- Calculate up to ten school routes concurrently.
+- Remove arbitrary point-to-point controls; show current schedule and privacy
+  details in sources and retain transit and bicycle school routes locally
+  alongside the selected origin.
 - GitHub Actions skips draft PR jobs and runs checks when PRs become ready;
   push-triggered checks run on `master` rather than every feature branch.
 - School commute estimates now display public transport and bicycle routes on
@@ -20,6 +26,7 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- Keep the map popup's close control from covering school names.
 - Copilot Lite review workflow reuses existing reviews for the current PR head
   and avoids duplicate requests while a review is pending.
 - Comparison map routes now retain transit and bicycle geometry, so changing the

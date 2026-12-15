@@ -1,12 +1,25 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import type { Page } from "@playwright/test";
 
 const fixture = (name: string) => readFile(new URL(`./fixtures/${name}.synthetic.json`, import.meta.url), "utf8");
 
+async function setOrigin(page: Page, latitude: number, longitude: number) {
+  await page.route("**/geocode/**", (route) => route.fulfill({ json: { type: "FeatureCollection", features: [{
+    type: "Feature", geometry: { type: "Point", coordinates: [longitude, latitude] }, properties: { name: "Adres testowy" },
+  }] } }));
+  await page.locator("#from-query").fill(`Adres ${latitude}`);
+  await page.getByRole("button", { name: "Szukaj", exact: true }).click();
+  await page.locator("#from-results button").first().click();
+}
+
 test.beforeEach(async ({ page }) => {
-  await page.route("**/sources/manifest.json", (route) => route.fulfill({ json: { sources: [
+  await page.route("**/sources/manifest.json", (route) => route.fulfill({ json: { snapshot_id: "fixture", sources: [
     { kind: "static-gtfs", id: "warsaw", service_valid_from: "2026-12-14", service_valid_to: "2027-01-11" },
   ] } }));
+  await page.route("**/routing/graph-manifest.json", (route) => route.fulfill({ json: {
+    graph_sha256: "a".repeat(64), transport_snapshot_id: "fixture",
+  } }));
 });
 
 test("collapsed filters fit common desktop viewports without wrapping their labels", async ({ page }) => {
@@ -16,6 +29,7 @@ test("collapsed filters fit common desktop viewports without wrapping their labe
   await page.goto("/");
   await expect(page.locator("#schools-status")).toContainText("Szkoły: 4 z 4");
   await expect(page.locator("#data-label")).toContainText("Dane demonstracyjne");
+  await expect(page.locator("#f-sort")).toHaveValue("travel");
   for (const width of [1024, 1366, 1920]) {
     await page.setViewportSize({ width, height: 768 });
     const layout = await page.locator(".filters").evaluate((panel) => {
@@ -31,7 +45,53 @@ test("collapsed filters fit common desktop viewports without wrapping their labe
       return { overflow: panel.scrollHeight - panel.clientHeight, wrapped };
     });
     expect(layout, `viewport width ${width}`).toEqual({ overflow: 0, wrapped: [] });
+    const rowLayout = await page.locator(".school-row").first().evaluate((row) => ({
+      contentWidth: row.scrollWidth,
+      backgroundWidth: row.clientWidth,
+      background: getComputedStyle(row).backgroundColor,
+    }));
+    expect(rowLayout.background).toBe("rgb(255, 255, 255)");
+    expect(rowLayout.contentWidth).toBeLessThanOrEqual(rowLayout.backgroundWidth);
   }
+});
+
+test("map fits the active list or comparison together with the origin", async ({ page }) => {
+  await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
+  await page.route("**/otp/gtfs/v1", (route) => route.fulfill({ status: 503 }));
+  await page.goto("/");
+  await page.getByLabel(/^Porównaj: 1A - \(O\) - mat/).check();
+  await setOrigin(page, 52.15, 21.05);
+  await page.locator("#f-name").fill("Branżowa");
+  const markerWithinMap = () => page.locator(".marker.compared").first().evaluate((marker) => {
+    const point = marker.getBoundingClientRect();
+    const map = document.querySelector("#map")!.getBoundingClientRect();
+    return point.left >= map.left && point.right <= map.right && point.top >= map.top && point.bottom <= map.bottom;
+  });
+  await expect.poll(markerWithinMap).toBe(false);
+  await page.locator("#tab-compare").click();
+  await expect.poll(markerWithinMap).toBe(true);
+  await page.locator("#tab-list").click();
+  await expect.poll(markerWithinMap).toBe(false);
+});
+
+test("comparison follows the selected school sort and removes the intended entry", async ({ page }) => {
+  await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
+  await page.goto("/");
+  await page.getByLabel("Porównaj: 1A - (O) - mat, geo, ang (ang - niem)", { exact: true }).check();
+  await page.getByLabel("Porównaj: 1A - (O) - pol, hist", { exact: true }).check();
+  await page.locator("#f-sort").selectOption("threshold-asc");
+  await page.locator("#tab-compare").click();
+  const headers = page.locator("#compare-head th");
+  await expect(headers.nth(1)).toContainText("unknown-school-9");
+  await expect(headers.nth(2)).toContainText("Liceum Testowe nr 1");
+  await page.locator("#f-sort").selectOption("threshold-desc");
+  await expect(headers.nth(1)).toContainText("Liceum Testowe nr 1");
+  await expect(headers.nth(2)).toContainText("unknown-school-9");
+  await headers.nth(1).getByRole("button", { name: /Usuń z porównania/ }).click();
+  await expect(headers).toHaveCount(2);
+  await expect(headers.nth(1)).toContainText("unknown-school-9");
 });
 
 test("lists classes, labels thresholds and filters; travel time comes from the routing API", async ({ page }) => {
@@ -75,11 +135,9 @@ test("lists classes, labels thresholds and filters; travel time comes from the r
   await expect(list).not.toContainText("Technik programista");
   await page.locator("#f-bilingual").uncheck();
 
-  await page.locator("#route-panel summary").click();
   await expect(page.locator("#arrival")).toHaveValue("07:50");
   await expect(page.locator("#arrival-date-note")).toContainText("2026-12-15");
-  await page.locator("#from-lat").fill("52.23");
-  await page.locator("#from-lon").fill("21.0");
+  await setOrigin(page, 52.23, 21);
   await expect(page.locator("#travel-status")).toContainText("Obliczono dojazdy komunikacją i rowerem dla 2 szkół");
   await expect(page.locator("#travel-progress")).toHaveJSProperty("value", 4);
   await expect(list.locator(".col-travel").first()).toContainText("Komunikacja: 40 min");
@@ -93,7 +151,7 @@ test("lists classes, labels thresholds and filters; travel time comes from the r
   await page.locator("#f-travel").fill("30");
   await expect(list).not.toContainText("Liceum Testowe nr 1");
   await expect(list).toContainText("Technikum Testowe nr 2");
-  await page.locator("#from-lat").fill("52.24");
+  await setOrigin(page, 52.24, 21);
   await expect.poll(() => routingBodies).toBe(8);
   await expect(page.locator("#travel-status")).toContainText("Obliczono dojazdy komunikacją i rowerem");
 });
@@ -108,6 +166,7 @@ test("comparison displays languages on separate lines and computes both commute 
     const bike = route.request().postData()?.includes("direct: [BICYCLE]");
     modes.push(bike ? "bike" : "transit");
     maxPending = Math.max(maxPending, ++pending);
+    await new Promise((resolve) => setTimeout(resolve, 50));
     const start = bike ? "2026-12-15T06:32:00Z" : "2026-12-15T06:16:00Z";
     const end = "2026-12-15T06:50:00Z";
     await route.fulfill({ json: { data: { planConnection: { edges: [{ node: {
@@ -133,27 +192,160 @@ test("comparison displays languages on separate lines and computes both commute 
   ]);
   await expect(cells("Dojazd komunikacją")).toHaveText(["nie obliczono", "nie obliczono"]);
   await expect(cells("Dojazd rowerem")).toHaveText(["nie obliczono", "nie obliczono"]);
-  await page.locator("#route-panel summary").click();
-  await page.locator("#from-lat").fill("52.23");
-  await page.locator("#from-lon").fill("21.0");
-  await page.locator("#mode").selectOption("bike");
+  await setOrigin(page, 52.23, 21);
   await expect(cells("Dojazd komunikacją")).toHaveText(["34 min (bez przesiadek)", "34 min (bez przesiadek)"]);
   await expect(cells("Dojazd rowerem")).toHaveText(["18 min", "18 min"]);
   await page.locator("#compare-travel").click();
   await expect(cells("Dojazd komunikacją")).toHaveText(["34 min (bez przesiadek)", "34 min (bez przesiadek)"]);
   await expect(cells("Dojazd rowerem")).toHaveText(["18 min", "18 min"]);
-  await expect(page.locator("#tray-status")).toHaveText("Liceum Testowe nr 1: 18 min.");
+  await expect(page.locator("#tray-status")).toContainText("komunikacja 34 min");
+  await expect(page.locator("#tray-status")).toContainText("rower 18 min");
   await expect(page.locator("#tray-list li").first()).toContainText("18 min");
   await expect(table.getByRole("rowheader", { name: "Dojazd", exact: true })).toHaveCount(0);
   await expect(table).not.toContainText("OTP");
   await page.locator("#compare-travel").click();
-  expect(modes).toEqual(["transit", "bike", "transit", "bike"]);
-  expect(maxPending).toBe(1);
+  expect(modes.filter((mode) => mode === "transit")).toHaveLength(2);
+  expect(modes.filter((mode) => mode === "bike")).toHaveLength(2);
+  expect(maxPending).toBeGreaterThan(1);
+  expect(maxPending).toBeLessThanOrEqual(10);
   await page.locator("#arrival").fill("08:00");
   await expect.poll(() => modes.length).toBe(8);
   await expect(cells("Dojazd komunikacją")).toHaveText(["34 min (bez przesiadek)", "34 min (bez przesiadek)"]);
   await expect(cells("Dojazd rowerem")).toHaveText(["18 min", "18 min"]);
   await expect(page.locator("#tray-status")).toBeEmpty();
+});
+
+test("limits concurrent route requests to ten and completes the queue", async ({ page }) => {
+  const schoolData = JSON.parse(await fixture("schools"));
+  const classData = JSON.parse(await fixture("classes"));
+  const school = schoolData.records[0], item = classData.records[0];
+  schoolData.records = Array.from({ length: 8 }, (_, index) => ({
+    ...school, school_id: `fixture-school-${index}`, name: `Szkoła testowa ${index}`,
+  }));
+  classData.records = schoolData.records.map((record: { school_id: string }, index: number) => ({
+    ...item, school_id: record.school_id, class_id: `fixture-class-${index}`,
+  }));
+  await page.route("**/data/classes.json", (route) => route.fulfill({ json: classData }));
+  await page.route("**/data/schools.json", (route) => route.fulfill({ json: schoolData }));
+  let pending = 0, peak = 0, total = 0;
+  await page.route("**/otp/gtfs/v1", async (route) => {
+    total++;
+    peak = Math.max(peak, ++pending);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await route.fulfill({ status: 503 });
+    pending--;
+  });
+  await page.goto("/");
+  await expect(page.locator("#schools-status")).toContainText("Szkoły: 8 z 8");
+  await setOrigin(page, 52.23, 21);
+  await expect(page.locator("#travel-status")).toContainText("Obliczono dojazdy komunikacją i rowerem dla 8 szkół.");
+  expect(total).toBe(16);
+  expect(peak).toBe(10);
+  await expect(page.locator("#travel-progress")).toHaveJSProperty("value", 16);
+});
+
+test("restores successful routes by school and recalculates when route inputs or graph change", async ({ page }) => {
+  const schools = JSON.parse(await fixture("schools"));
+  await page.route("**/data/classes.json", async (route) => route.fulfill({ body: await fixture("classes") }));
+  await page.route("**/data/schools.json", (route) => route.fulfill({ json: schools }));
+  let graph = "a".repeat(64);
+  await page.route("**/routing/graph-manifest.json", (route) => route.fulfill({ json: {
+    graph_sha256: graph, transport_snapshot_id: "fixture",
+  } }));
+  const requests: string[] = [];
+  await page.route("**/otp/gtfs/v1", (route) => {
+    const body = route.request().postData() ?? "";
+    requests.push(body);
+    const bike = body.includes("direct: [BICYCLE]");
+    return route.fulfill({ json: { data: { planConnection: { edges: [{ node: {
+      start: "2026-12-15T06:20:00Z", end: "2026-12-15T06:50:00Z", generalizedCost: 1000,
+      legs: [{ mode: bike ? "BICYCLE" : "BUS", from: { name: "A" }, to: { name: "B" },
+        route: bike ? null : { shortName: "1" }, legGeometry: { points: "_p~iF~ps|U_ulLnnqC_mqNvxq`@" } }],
+    } }] } } } });
+  });
+  await page.goto("/");
+  await setOrigin(page, 52.23, 21);
+  await expect(page.locator("#travel-status")).toContainText("Obliczono dojazdy komunikacją i rowerem");
+  expect(requests).toHaveLength(4);
+  const saved = await page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("mazowian-school-routes", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const values = await new Promise<{ coordinates: number[][] }[]>((resolve, reject) => {
+      const request = database.transaction("routes").objectStore("routes").getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    database.close();
+    return values;
+  });
+  expect(saved).toHaveLength(4);
+  expect(saved.every((route) => route.coordinates.length >= 2)).toBe(true);
+  await page.reload();
+  await expect(page.locator("#travel-status")).toContainText("Obliczono dojazdy komunikacją i rowerem");
+  await expect(page.locator("#from-query")).toHaveValue("Adres testowy");
+  await expect(page.locator(".col-travel").first()).toContainText("Rower: 30 min");
+  expect(requests).toHaveLength(4);
+  await page.locator("#arrival").fill("08:00");
+  await expect.poll(() => requests.length).toBe(8);
+  await expect(page.locator("#travel-status")).toContainText("Obliczono dojazdy komunikacją i rowerem");
+  graph = "b".repeat(64);
+  await page.reload();
+  await expect(page.locator("#travel-status")).toContainText("Obliczono dojazdy komunikacją i rowerem");
+  expect(requests).toHaveLength(12);
+  const school = schools.records.find((record: { lat: number | null }) => typeof record.lat === "number");
+  expect(school).toBeDefined();
+  school.lat += 0.001;
+  await page.reload();
+  await expect(page.locator("#travel-status")).toContainText("Obliczono dojazdy komunikacją i rowerem");
+  expect(requests).toHaveLength(14);
+  await setOrigin(page, 52.22, 21);
+  await expect(page.locator("#travel-status")).toContainText("Obliczono dojazdy komunikacją i rowerem");
+  expect(requests).toHaveLength(18);
+  await setOrigin(page, 52.23, 21);
+  await expect(page.locator("#travel-status")).toContainText("Obliczono dojazdy komunikacją i rowerem");
+  expect(requests).toHaveLength(18);
+  await page.locator("#clear-origin").click();
+  await page.reload();
+  await expect(page.locator("#from-query")).toHaveValue("");
+  expect(requests).toHaveLength(18);
+});
+
+test("does not cache failed routes and retries them after reload", async ({ page }) => {
+  await page.route("**/data/classes.json", async (route) => route.fulfill({ body: await fixture("classes") }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ body: await fixture("schools") }));
+  let requests = 0;
+  await page.route("**/otp/gtfs/v1", (route) => {
+    requests++;
+    const bike = route.request().postData()?.includes("direct: [BICYCLE]");
+    if (bike) return route.fulfill({ status: 503 });
+    return route.fulfill({ json: { data: { planConnection: { edges: [{ node: {
+      start: "2026-12-15T06:20:00Z", end: "2026-12-15T06:50:00Z", generalizedCost: 1000,
+      legs: [{ mode: "BUS", from: { name: "A" }, to: { name: "B" }, route: { shortName: "1" } }],
+    } }] } } } });
+  });
+  await page.goto("/");
+  await setOrigin(page, 52.23, 21);
+  await expect(page.locator("#travel-status")).toContainText("Nie udało się obliczyć 2 tras");
+  expect(requests).toBe(4);
+  await page.reload();
+  await expect(page.locator("#travel-status")).toContainText("Nie udało się obliczyć 2 tras");
+  expect(requests).toBe(6);
+});
+
+test("reports an unavailable route cache and still calculates both modes", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, "indexedDB", { configurable: true, value: undefined }));
+  await page.route("**/data/classes.json", async (route) => route.fulfill({ body: await fixture("classes") }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ body: await fixture("schools") }));
+  let requests = 0;
+  await page.route("**/otp/gtfs/v1", (route) => { requests++; return route.fulfill({ status: 503 }); });
+  await page.goto("/");
+  await setOrigin(page, 52.23, 21);
+  await expect(page.locator("#route-cache-status")).toContainText("Nie można odczytać zapisanych tras");
+  await expect(page.locator("#travel-status")).toContainText("Nie udało się obliczyć 4 tras");
+  expect(requests).toBe(4);
 });
 
 test("says so when the classes artifact is not published", async ({ page }) => {
@@ -206,31 +398,14 @@ test("explains the required local WTP configuration when the active manifest lac
   await page.goto("/");
   await expect(page.locator("#arrival-date-note")).toContainText("docker-compose.wtp.yml");
   await expect(page.locator("#schools-status")).toContainText("Szkoły: 4 z 4");
-  await page.locator("#route-panel summary").click();
-  await page.locator("#from-lat").fill("52.23");
-  await page.locator("#from-lon").fill("21.0");
+  await setOrigin(page, 52.23, 21);
   await expect(page.locator("#travel-status")).toContainText("Nie można obliczyć dojazdu bez dostępnego dnia");
-  await page.locator("#to-lat").fill("52.24");
-  await page.locator("#to-lon").fill("20.98");
-  await page.getByRole("button", { name: "Wyznacz trasę" }).click();
-  await expect(page.locator("#status")).toContainText("Nie można ustalić daty przyjazdu");
   expect(routingRequests).toBe(0);
 });
 
-test("filters by profile tags and subjects, compares classes side by side and sets a school as point B", async ({ page }) => {
+test("filters by profile tags and subjects and compares classes side by side", async ({ page }) => {
   await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
   await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
-  const queries: string[] = [];
-  await page.route("**/otp/gtfs/v1", async (route) => {
-    const body = route.request().postData() ?? "";
-    queries.push(body);
-    const bike = body.includes("direct: [BICYCLE]");
-    const start = bike ? "2026-12-15T06:35:00Z" : "2026-12-15T06:15:00Z";
-    const end = "2026-12-15T06:55:00Z";
-    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { planConnection: { edges: [
-      { node: { start, end, generalizedCost: 1000, legs: [{ mode: bike ? "BICYCLE" : "BUS", from: { name: "A" }, to: { name: "B" }, route: bike ? null : { shortName: "1" }, legGeometry: null }] } },
-    ] } } }) });
-  });
   await page.goto("/");
   const list = page.locator("#schools-list");
   await expect(page.locator("#schools-status")).toContainText("Szkoły: 4 z 4");
@@ -271,19 +446,7 @@ test("filters by profile tags and subjects, compares classes side by side and se
   await expect(page.locator("#compare-status")).toContainText("Porównanie: 1 pozycji");
 
   await page.locator("#tab-list").click();
-  await page.getByRole("button", { name: "Ustaw jako punkt B: Liceum Testowe nr 1" }).click();
-  await expect(page.locator("#to-lat")).toHaveValue("52.240000");
-  await expect(page.locator("#to-lon")).toHaveValue("20.980000");
-  await expect(page.locator("#to-status")).toContainText("Ustawiono punkt B: Liceum Testowe nr 1");
-  await expect(page.getByRole("button", { name: /Ustaw jako punkt B: Technikum/ })).toHaveCount(0);
-  await page.locator("#arrival").fill("07:55");
-  await page.locator("#from-lat").fill("52.23");
-  await page.locator("#from-lon").fill("21.0");
-  await expect(page.locator("#travel-progress")).toHaveJSProperty("value", 4);
-  await page.getByRole("button", { name: "Wyznacz trasę" }).click();
-  await expect(page.locator("#status")).toContainText("Czas podróży: 40 min.");
-  expect(JSON.parse(queries.at(-1) ?? "{}").query).toContain('latestArrival: "2026-12-15T06:55:00.000Z"');
-  expect(queries.at(-1)).toContain("52.24");
+  await expect(page.getByRole("button", { name: /Ustaw jako punkt B/ })).toHaveCount(0);
 });
 
 test("comparison splits the threshold into coloured min, med and max rows with notes", async ({ page }) => {
@@ -302,9 +465,9 @@ test("comparison splits the threshold into coloured min, med and max rows with n
   await page.locator("#compare-open").click();
   const table = page.locator("#compare-table");
   const cells = (label: string) => table.getByRole("row", { name: new RegExp(`^${label}`) }).getByRole("cell");
-  await expect(cells("Próg 2026 min")).toHaveText(["99,5", "100", "—*", "590*"]);
-  await expect(cells("Próg 2026 med")).toHaveText(["150", "—", "—*", "670*"]);
-  await expect(cells("Próg 2026 max")).toHaveText(["200", "—", "—*", "830*"]);
+  await expect(cells("Próg 2026 min")).toHaveText(["99,5", "—*", "590*", "100"]);
+  await expect(cells("Próg 2026 med")).toHaveText(["150", "—*", "670*", "—"]);
+  await expect(cells("Próg 2026 max")).toHaveText(["200", "—*", "830*", "—"]);
 
   const colour = (css: string) => page.evaluate((value) => {
     const probe = document.createElement("div");
@@ -317,16 +480,16 @@ test("comparison splits the threshold into coloured min, med and max rows with n
   const transparent = "rgba(0, 0, 0, 0)";
   await expect(cells("Próg 2026 min").nth(0)).toHaveCSS("color", "rgb(0, 0, 0)");
   await expect(cells("Próg 2026 min").nth(0)).toHaveCSS("background-color", transparent);
-  await expect(cells("Próg 2026 min").nth(1)).toHaveCSS("background-color", await colour("hsl(130 75% 87%)"));
+  await expect(cells("Próg 2026 min").nth(3)).toHaveCSS("background-color", await colour("hsl(130 75% 87%)"));
   await expect(cells("Próg 2026 med").nth(0)).toHaveCSS("background-color", await colour("hsl(50 75% 87%)"));
   await expect(cells("Próg 2026 max").nth(0)).toHaveCSS("background-color", await colour("hsl(0 75% 87%)"));
-  await expect(cells("Próg 2026 med").nth(1)).toHaveCSS("background-color", transparent);
-  await expect(cells("Próg 2026 max").nth(3)).toHaveCSS("background-color", transparent);
-  await expect(cells("Próg 2026 max").nth(3)).toHaveAttribute("aria-describedby", "compare-notes");
+  await expect(cells("Próg 2026 med").nth(3)).toHaveCSS("background-color", transparent);
+  await expect(cells("Próg 2026 max").nth(2)).toHaveCSS("background-color", transparent);
+  await expect(cells("Próg 2026 max").nth(2)).toHaveAttribute("aria-describedby", "compare-notes");
 
   const notes = page.locator("#compare-notes");
-  await expect(notes).toContainText("Rodzaj progu: zakwalifikowanych (kolumny 1, 2); przyjętych (kolumna 4).");
-  await expect(notes).toContainText("Kolumna 3 (Liceum Testowe nr 1: 1C - (S) - mat, fiz, ang): uwaga ze źródła: Laureat.");
+  await expect(notes).toContainText("Rodzaj progu: zakwalifikowanych (kolumny 1, 4); przyjętych (kolumna 3).");
+  await expect(notes).toContainText("Kolumna 2 (Liceum Testowe nr 1: 1C - (S) - mat, fiz, ang): uwaga ze źródła: Laureat.");
   await expect(notes).toContainText("uwaga ze źródła: powyżej 200 pkt: skala nieznana.");
   await expect(page.locator("#compare-legend")).toBeVisible();
   await expect(page.locator("#compare-warnings")).toContainText("zakwalifikowanych i przyjętych");
