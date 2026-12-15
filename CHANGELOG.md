@@ -5,7 +5,7 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-15
+## [1.0.0] - 2026-12-16
 
 ### Added
 
