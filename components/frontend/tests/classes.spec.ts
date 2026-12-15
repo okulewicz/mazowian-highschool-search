@@ -98,6 +98,10 @@ test("comparison displays languages on separate lines and computes both commute 
   await page.locator("#compare-open").click();
   const table = page.locator("#compare-table");
   const cells = (label: string) => table.getByRole("row", { name: new RegExp(`^${label} `) }).getByRole("cell");
+  const sourceCells = cells("Źródło danych");
+  await expect(sourceCells.first().getByRole("link", { name: "źródło" })).toHaveAttribute("href", "https://example.invalid/plan");
+  await expect(sourceCells.nth(1)).toContainText("synthetic-fixture");
+  await expect(sourceCells.nth(1).getByRole("link")).toHaveCount(0);
   await expect(cells("Język").first()).toHaveCSS("white-space", "pre-line");
   expect(await cells("Język").allTextContents()).toEqual([
     "angielski\nniemiecki", "angielski\nhiszpański (wiodący w klasie dwujęzycznej)",
@@ -135,17 +139,18 @@ test("says so when the classes artifact is not published", async ({ page }) => {
 
 test("shows sourced thresholds in the archive and keeps a historical comparison selection", async ({ page }) => {
   const classes = JSON.parse(await fixture("classes"));
+  const sourceUrl = "https://example.org/official?year=2025%2F2026";
   classes.records.push({
     school_id: "wola-liceum-testowe-1", class_id: "archive-a", class_label_raw: "Dawny profil testowy",
     school_year: "2025/2026", id_status: "confirmed", min_points: 127.5, points_kind: "przyjeci", points_year: 2025,
-    source_kind: "official_public", source_url: "https://example.org/official",
+    source_kind: "official_public", source_url: sourceUrl,
   });
   await page.route("**/data/classes.json", (route) => route.fulfill({ json: classes }));
   await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
   await page.goto("/");
   const archive = page.locator(".historical-thresholds").filter({ hasText: "Dawny profil testowy" });
   await expect(archive).toContainText("Próg przyjętych 2025: min 127,5.");
-  await expect(archive.getByRole("link", { name: "źródło" })).toHaveAttribute("href", "https://example.org/official");
+  await expect(archive.getByRole("link", { name: "źródło" })).toHaveAttribute("href", sourceUrl);
   const checkbox = archive.getByRole("checkbox", { name: "Porównaj: Dawny profil testowy" });
   await checkbox.check();
   await expect(page.locator("#tray-list")).toContainText("Dawny profil testowy");
@@ -153,7 +158,10 @@ test("shows sourced thresholds in the archive and keeps a historical comparison 
   await page.reload();
   await expect(checkbox).toBeChecked();
   await page.locator("#compare-open").click();
-  await expect(page.locator("#compare-table").getByRole("row", { name: /^Próg 2025 min/ })).toContainText("127,5");
+  const table = page.locator("#compare-table");
+  await expect(table.getByRole("row", { name: /^Próg 2025 min/ })).toContainText("127,5");
+  await expect(table.getByRole("row", { name: /^Źródło danych/ }).getByRole("link", { name: "źródło" }))
+    .toHaveAttribute("href", sourceUrl);
 });
 
 test("explains the required local WTP configuration when the active manifest lacks WTP", async ({ page }) => {

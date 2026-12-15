@@ -260,6 +260,8 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- Link to the exact Warsaw PDF and XLSX in source attribution and make
+  current and historical class sources clickable in the comparison.
 - Warsaw writer: classes whose points-table label lists more than three subjects
   (a pool to choose from) broke the classes schema and stopped publication; they now
   get `extended_subjects: null` and `parse_status: partial`, with the list kept in the label.

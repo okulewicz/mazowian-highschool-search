@@ -147,7 +147,7 @@ records. It must not create a separate school identity scheme or scrape rankings
   XLSX: one visit to the article, exactly one PDF link whose text or path contains
   "Minimalna liczba punkt" (https on the page host or cdn.um.warszawa.pl), one click,
   no retries; a non-200 page or a CAPTCHA stops the run. It writes `OUT.pdf.meta.json`
-  (`source_url` = the article, `retrieved_at`), which `warsaw_thresholds.py` copies
+  (`source_url` = the downloaded PDF's exact URL, `retrieved_at`), which `warsaw_thresholds.py` copies
   into its metadata, so points classes carry provenance.
 - `warsaw_thresholds.py INPUT.pdf OUTPUT.json` (install the pinned `pypdf` with
   `pip install -r components/school-details/requirements.txt`) writes `metadata`
@@ -225,7 +225,9 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   confirmed; pass the flag only after confirming them). With the flag it makes
   one visit to the page, downloads exactly one
   XLSX with an ordinary Chromium, stops if the page does not offer exactly one,
-  and writes the sidecar `plan.xlsx.meta.json` (`source_url`, `retrieved_at`).
+  and writes the sidecar `plan.xlsx.meta.json` (`source_url` = the downloaded
+  XLSX's exact URL, `retrieved_at`). Re-import older downloads with a verified
+  file URL in the sidecar; don't use the current link to label a different edition.
   Browser mode is the recommended way to fetch by hand and locally: the plain
   `urllib` connectors may get HTTP 403 from the same public pages that an ordinary
   browser opens without trouble (confirmed for the Warsaw page, which links the file

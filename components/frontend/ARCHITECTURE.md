@@ -216,7 +216,8 @@ browsing, a short readable comparison once chosen.
   district, class, direction, extended subjects/profession, class type,
   language, bilingual, seats, three threshold rows "Próg <rok> min/med/max",
   "your points vs threshold" (when entered), school profile, commute, school
-  year and source. The threshold rows hold numbers only (Polish decimal comma):
+  year and source, with a link to the class record's source URL when available.
+  The threshold rows hold numbers only (Polish decimal comma):
   "—" when a value is missing (never 0) and "*" when a footnote below the table
   explains it. The year is the newest threshold year among the compared classes
   with numbers; a class with another or unknown year shows "—*" and its full

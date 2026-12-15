@@ -8,7 +8,7 @@ export type CompareOptions = {
   labels?: Record<string, string>; profiles?: Map<string, string>; myPoints?: number | null;
 };
 // Threshold rows carry the value to colour per cell (null = not coloured); notes are footnotes shown below the table.
-export type CompareRow = { label: string; cells: string[]; scores?: (number | null)[] };
+export type CompareRow = { label: string; cells: string[]; scores?: (number | null)[]; sourceUrls?: (string | null)[] };
 export type CompareTable = {
   headers: string[]; rows: CompareRow[]; warnings: string[];
   notes: string[]; missingThreshold: boolean;
@@ -131,7 +131,6 @@ export function compareTable(entries: CompareEntry[], options: CompareOptions = 
     ["Dojazd komunikacją", ({ school, travel }) => travelText(school, travel?.transit)],
     ["Dojazd rowerem", ({ school, travel }) => travelText(school, travel?.bike)],
     ["Nabór", ({ item }) => item.schoolYear ?? unknown],
-    ["Źródło danych", ({ item }) => recordSourceText(item)],
   ];
   // Entries that carry any threshold information, also a kind without a usable number.
   const numeric = entries.filter(({ item: { threshold } }) =>
@@ -145,7 +144,14 @@ export function compareTable(entries: CompareEntry[], options: CompareOptions = 
   ].filter((warning) => warning !== null);
   return {
     headers,
-    rows: rows.flatMap(([name, cell]) => (name === THRESHOLDS ? thresholds.rows : [{ label: name, cells: entries.map(cell) }])),
+    rows: [
+      ...rows.flatMap(([name, cell]) => (name === THRESHOLDS ? thresholds.rows : [{ label: name, cells: entries.map(cell) }])),
+      {
+        label: "Źródło danych",
+        cells: entries.map(({ item }) => recordSourceText(item)),
+        sourceUrls: entries.map(({ item }) => item.sourceUrl),
+      },
+    ],
     warnings,
     notes: thresholds.notes,
     missingThreshold: entries.some(({ item }) => isMissingThreshold(item.threshold)),

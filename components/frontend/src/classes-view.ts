@@ -63,6 +63,16 @@ function text(tag: string, content: string, className?: string): HTMLElement {
   return element;
 }
 
+function appendSourceLink(cell: HTMLElement, url: string | null) {
+  if (!url) return;
+  const link = document.createElement("a");
+  link.href = url;
+  link.rel = "noopener noreferrer";
+  link.target = "_blank";
+  link.textContent = "źródło";
+  cell.append(" ", link);
+}
+
 const pl = (value: number) => String(Math.round(value * 100) / 100).replace(".", ",");
 
 function chips(ids: string[], config: TagConfig): HTMLElement {
@@ -179,14 +189,7 @@ function classTable(
     const source = document.createElement("td");
     source.className = "small";
     source.append(text("span", recordSourceText(item), "muted"));
-    if (item.sourceUrl) {
-      const link = document.createElement("a");
-      link.href = item.sourceUrl;
-      link.rel = "noopener noreferrer";
-      link.target = "_blank";
-      link.textContent = "źródło";
-      source.append(" ", link);
-    }
+    appendSourceLink(source, item.sourceUrl);
     tr.append(pick, label, direction, profile, languages, threshold, seats, source);
     body.append(tr);
   }
@@ -329,6 +332,7 @@ function compareView(
     th.setAttribute("scope", "row");
     tr.append(th, ...row.cells.map((cell, index) => {
       const td = text("td", cell);
+      appendSourceLink(td, row.sourceUrls?.[index] ?? null);
       if (row.label === "Język") td.className = "language-lines";
       const value = row.scores?.[index];
       if (row.scores) td.className = "score";

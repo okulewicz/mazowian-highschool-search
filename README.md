@@ -115,8 +115,9 @@ is limited to 8 GB; the Photon index build peaks at about 6 GB).
 
    The Warsaw files each get a `.meta.json` sidecar and the Omikron directory
    one `offer.meta.json` (for `search.json` and all `school-<id>.json`); they
-   record the source URL and retrieval time, which the parsers carry into the
-   data, so keep them with the files. Each parser prints
+   record the source URL (the exact downloaded file for Warsaw; the offer
+   page for Omikron) and retrieval time, which the parsers carry into the data,
+   so keep them with the files. Each parser prints
    its row count and the number of `unparsed` rows; review any unparsed rows
    before publishing. The Omikron data do not state the admission cycle, so
    `2026/2027` is your choice and is recorded in the output. Details:
