@@ -393,8 +393,21 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   Compose service `school-data-real-geocoded` joins the main stack's network to reach
   its local Photon (`--photon http://geocoder:2322`); nothing is sent outside the machine.
 - Not verified: the HTML-table layout for other areas (header aliases are an
-  assumption). Historical XLS points returned 403 and are out of scope. The reuse
-  terms of the Omikron data are unconfirmed, so the data stays local-only.
+  assumption). The reuse terms of the Omikron data are unconfirmed, so the data
+  stays local-only.
+
+## Piaseczno threshold sources (issue #50)
+
+- The county's [2024/2025 original XLS](https://piaseczno.pl/wp-content/uploads/2025/02/Punkty-zakwalifikowanych-rekrutacja-zasadnicza-2024-4.xls)
+  was accessible on 15 Dec 2026 via an ordinary public request (HTTP 200);
+  it covers candidates qualified in the main round, not candidates admitted.
+- [Zespol Szkol Nr 1](https://t1piaseczno.edupage.org/a/zasady-rekrutacji?eqa=dGV4dD10ZXh0L3RleHQxNCZzdWJwYWdlPTEmc2tnZHllYXI9MjAyNg%3D%3D)
+  publishes 2025/2026 admitted minima by technikum profession and, where a
+  profession has multiple groups, by second language. The year in the
+  threshold heading governs, not the year of the surrounding offer.
+- Neither source is an Omikron offer. Use only the aggregate values with their
+  own year and attribution; do not ingest individual applicant lists. Reuse
+  terms for public redistribution remain unconfirmed (local/LAN only).
 
 ## Source adapter: Nabor PCSS (issues #54, #55)
 
