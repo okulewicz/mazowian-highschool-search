@@ -83,6 +83,14 @@ class PublishTest(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             pub.publish(self.source, self.root, local_use_only=True)
 
+    def test_refuses_source_restrictions_instead_of_discarding_them(self):
+        classes = wa.read_json(os.path.join(self.source, "classes.json"))
+        classes["records"][0]["distribution"] = "local-only"
+        wa.write_json(os.path.join(self.source, "classes.json"), classes)
+        with self.assertRaisesRegex(ValueError, "unsupported source metadata distribution"):
+            pub.publish(self.source, self.root, local_use_only=True)
+        self.assertFalse(os.path.exists(self.current))
+
     def test_manifest_describes_every_source(self):
         pub.publish(self.source, self.root, local_use_only=True)
         with open(os.path.join(self.current, "manifest.json"), encoding="utf-8") as f:
@@ -134,6 +142,15 @@ class PublishTest(unittest.TestCase):
 
 
 class RunLocalTest(unittest.TestCase):
+    def test_refuses_restrictions_in_parser_input(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_inputs(tmp)
+            plan = wa.read_json(os.path.join(tmp, "plan.json"))
+            plan["metadata"]["terms_status"] = "confirmed"
+            wa.write_json(os.path.join(tmp, "plan.json"), plan)
+            with self.assertRaisesRegex(ValueError, "unsupported source metadata terms_status"):
+                pub.run_local(tmp, tmp)
+
     def test_builds_from_parser_output_geocodes_and_publishes(self):
         with tempfile.TemporaryDirectory() as tmp:
             inputs, root = os.path.join(tmp, "in"), os.path.join(tmp, "data")

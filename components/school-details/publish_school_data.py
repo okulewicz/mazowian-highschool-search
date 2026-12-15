@@ -38,11 +38,24 @@ NOTICE = ("Reuse terms are unconfirmed. Verify every source and its attribution 
 PROCESSING = "Dane wyodrębniono i znormalizowano."
 
 
+def reject_source_terms(value):
+    """Refuse source restrictions this publisher cannot yet retain reliably."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key in ("terms_status", "distribution") and item is not None:
+                raise ValueError("unsupported source metadata %s; refusing to discard it" % key)
+            reject_source_terms(item)
+    elif isinstance(value, list):
+        for item in value:
+            reject_source_terms(item)
+
+
 def read_documents(directory):
     documents = {}
     for name in FILES:
         with open(os.path.join(directory, name), encoding="utf-8") as f:
             documents[name] = json.load(f)
+        reject_source_terms(documents[name])
         errors = schema_check.validate(documents[name], schema_check.load_schema(name.split(".")[0]))
         if errors:
             raise ValueError("%s does not match the schema: %s" % (name, "; ".join(errors[:5])))
@@ -188,6 +201,8 @@ def seed_documents(work, previous_dir):
         schools = warsaw_artifacts.read_json(os.path.join(directory, "schools.json"))
         classes = warsaw_artifacts.read_json(os.path.join(directory, "classes.json"))
         if schools is not None and classes is not None:
+            reject_source_terms(schools)
+            reject_source_terms(classes)
             return schools, classes
     return None, None
 
@@ -214,8 +229,16 @@ def run_local(input_dir, data_root, fetch=None, local_use_only=True):
     warsaw = os.path.exists(plan) or os.path.exists(points)
     if not (warsaw or offers or thresholds):
         raise FileNotFoundError("no plan.json, points.json, offers/*.json or thresholds/*.json in %s" % input_dir)
+    for path in ([p for p in (plan, points) if os.path.exists(p)] + offers + thresholds):
+        with open(path, encoding="utf-8") as source:
+            reject_source_terms(json.load(source))
     base = os.path.join(data_root, "school-data")
     previous = os.path.join(base, "current")
+    for name in FILES:
+        path = os.path.join(previous, name)
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as source:
+                reject_source_terms(json.load(source))
     os.makedirs(base, exist_ok=True)
     work = tempfile.mkdtemp(prefix=".build-", dir=base)
     try:

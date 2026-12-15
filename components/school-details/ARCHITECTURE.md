@@ -109,7 +109,9 @@ records. It must not create a separate school identity scheme or scrape rankings
   `--local-use-only` it refuses; there is no public mode. Since issue #147
   superseded the blanket owner restriction, unverified distribution is `null`,
   not `local-only` or permission to redistribute. Check each source's terms and
-  required attribution before any public deployment.
+  required attribution before any public deployment. Non-null `terms_status`
+  or `distribution` in input documents or catalog records is rejected rather
+  than discarded; this publisher cannot yet carry source-specific restrictions.
 - Compose (service `school-data`, profile `jobs`, image from
   `components/school-details/Dockerfile`): the parser outputs `plan.json` and
   `points.json` go to `.data/school-input/` (git-ignored; override with
