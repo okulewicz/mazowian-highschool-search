@@ -67,6 +67,12 @@ No project backend, accounts, or server-side project storage.
   Keep the validation file outside Git and place it directly in that directory;
   no other mounted files have a URL. The public HTTP endpoint must route this
   request to the frontend.
+- The frontend image includes an empty `/etc/nginx/tls.conf` by default, so
+  existing HTTP deployments are unchanged. Mount `nginx-tls.conf` at that path
+  to enable HTTPS on port 8443, and mount the certificate chain and private key
+  as `/run/secrets/tls_certificate` and `/run/secrets/tls_private_key`.
+  Neither secret belongs in an image, Git, or an Actions log. Publish only the
+  HTTPS port for TLS deployments; Nginx still listens on 8080 internally.
 - Address search (issue #24, implemented): the client queries the self-hosted
   `geocoder` through the same-origin `/geocode/` proxy only (nginx rewrites it
   to `http://geocoder:2322/api`, GET only, rate limited, 10 s timeout, access

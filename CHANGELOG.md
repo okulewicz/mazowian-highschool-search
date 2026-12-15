@@ -40,6 +40,8 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- An optional frontend HTTPS configuration that reads the certificate chain
+  and private key from runtime secrets rather than embedding them in the image.
 - A bilingual BuyCoffee support link in the README.
 - A BuyCoffee funding link in the frontend footer and GitHub sponsorship configuration.
 - A shared issue-driven development skill for Claude Code, Copilot and

@@ -196,6 +196,7 @@ Technical details within the agreed boundaries remain Copilot's responsibility.
 | Where should the interface disclose that address searches and route coordinates are sent to the application's services? | Answered 15 Dec 2026: keep this disclosure in the expandable sources section, rather than adding it beside the origin field. |
 | Is browser-local storage sufficient, or must the app also work offline? What project-size limits are expected? | Partly answered: the owner requires the selected comparison, point A and successful school routes to survive reload in browser-local storage. Offline operation and size limits for future full projects remain open. |
 | Where will public catalogs, routing, refresh jobs, and graph builds be hosted, and with what resource budget? | First deploy locally using Docker Compose, with the frontend reachable from the local subnet. Future cloud hosting, public catalogs, and resource budget remain open. |
+| What access should the GHCR release images have? | Answered 15 Dec 2026: private images; include school data only when each source's redistribution rights have been verified and retain attribution. Secrets remain outside images. |
 
 ## Suggested implementation order
 

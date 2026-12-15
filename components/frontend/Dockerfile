@@ -25,6 +25,7 @@ COPY components/frontend/graph-manifest.sh /docker-entrypoint.d/40-graph-manifes
 COPY components/frontend/routing-queue.sh /docker-entrypoint.d/50-routing-queue.sh
 COPY --from=routing-queue-build /routing-queue /usr/local/bin/routing-queue
 RUN sed -i 's/\r$//' /docker-entrypoint.d/40-graph-manifest.sh /docker-entrypoint.d/50-routing-queue.sh \
-    && chmod 755 /docker-entrypoint.d/40-graph-manifest.sh /docker-entrypoint.d/50-routing-queue.sh
+    && chmod 755 /docker-entrypoint.d/40-graph-manifest.sh /docker-entrypoint.d/50-routing-queue.sh \
+    && touch /etc/nginx/tls.conf
 COPY --from=build /app/dist /usr/share/nginx/html
-EXPOSE 8080
+EXPOSE 8080 8443

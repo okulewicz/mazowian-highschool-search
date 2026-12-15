@@ -84,5 +84,7 @@ jobs:
           npm run build
       - name: Build integration images
         run: docker compose --profile jobs --profile tests build update frontend e2e
+      - name: Verify frontend HTTPS with synthetic certificate
+        run: sh tests/integration/tls.sh
       - name: Run Playwright against synthetic data
         run: bash tests/integration/run.sh
