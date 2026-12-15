@@ -156,6 +156,38 @@ test("lists classes, labels thresholds and filters; travel time comes from the r
   await expect(page.locator("#travel-status")).toContainText("Obliczono dojazdy komunikacją i rowerem");
 });
 
+test("shows the latest historical threshold as a school-level fallback with its uncertainty and source", async ({ page }) => {
+  const classes = JSON.parse(await fixture("classes"));
+  const schools = JSON.parse(await fixture("schools"));
+  schools.records.push({
+    school_id: "piaseczno-lo", name: "Liceum Piaseczyńskie", school_type: "LO",
+    city: "Piaseczno", district: null, street: "ul. Testowa", number: "1", flags: [],
+  });
+  classes.records.push({
+    class_id: "piaseczno-current", school_id: "piaseczno-lo", school_year: "2026/2027",
+    id_status: "confirmed", class_label_raw: "Klasa A", min_points: null, max_points: null, median_points: null,
+  }, {
+    class_id: "piaseczno-archive", school_id: "piaseczno-lo", school_year: "2024/2025",
+    id_status: "confirmed", class_label_raw: "Profil X", min_points: 120, max_points: 150, median_points: null,
+    points_year: 2024, points_kind: "zakwalifikowani", points_scale: null,
+    source: "piaseczno-thresholds-county", source_kind: "official_public", source_url: "https://example.org/archive",
+  });
+  await page.route("**/data/classes.json", (route) => route.fulfill({ json: classes }));
+  await page.route("**/data/schools.json", (route) => route.fulfill({ json: schools }));
+  await page.goto("/");
+  await page.locator("#f-points").fill("100");
+  const row = page.locator('.school-row[data-id="piaseczno-lo"]');
+  await expect(row).toContainText("progi archiwalne 2024/2025");
+  await expect(row).toContainText("Najnowsze progi archiwalne (2024/2025; zakwalifikowanych)");
+  await expect(row).toContainText("Nie porównuję ich automatycznie");
+  await expect(row.locator("table.classes").first()).toContainText("brak oficjalnego progu");
+  await expect(row.locator("table.classes").first()).not.toContainText("120");
+  const archive = row.locator(".historical-thresholds");
+  await expect(archive).toContainText("Próg zakwalifikowanych 2024/2025: min 120, max 150");
+  await expect(archive).toContainText("skala nieznana; bez automatycznego porównania");
+  await expect(archive.getByRole("link", { name: "źródło" })).toHaveAttribute("href", "https://example.org/archive");
+});
+
 test("comparison displays languages on separate lines and computes both commute modes once per school", async ({ page }) => {
   await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
   await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
@@ -394,7 +426,7 @@ test("shows sourced thresholds in the archive and keeps a historical comparison 
   await page.goto("/");
   await expect(page.locator(`[data-id="${schoolId}"]`)).toContainText("Brak opublikowanej aktualnej oferty.");
   const archive = page.locator(".historical-thresholds").filter({ hasText: "Dawny profil testowy" });
-  await expect(archive).toContainText("Próg przyjętych 2025: min 127,5.");
+  await expect(archive).toContainText("Próg przyjętych 2025/2026: min 127,5 (skala nieznana; bez automatycznego porównania).");
   await expect(archive.getByRole("link", { name: "źródło" })).toHaveAttribute("href", sourceUrl);
   const checkbox = archive.getByRole("checkbox", { name: "Porównaj: Dawny profil testowy" });
   await checkbox.check();
@@ -404,7 +436,8 @@ test("shows sourced thresholds in the archive and keeps a historical comparison 
   await expect(checkbox).toBeChecked();
   await page.locator("#compare-open").click();
   const table = page.locator("#compare-table");
-  await expect(table.getByRole("row", { name: /^Próg 2025 min/ })).toContainText("127,5");
+  await expect(table.getByRole("row", { name: /^Próg 2025\/2026 min/ })).toContainText("127,5");
+  await expect(page.locator("#compare-warnings")).toContainText("Skala archiwalnych progów nie jest potwierdzona jako 200 punktów");
   await expect(table.getByRole("row", { name: /^Źródło danych/ }).getByRole("link", { name: "źródło" }))
     .toHaveAttribute("href", sourceUrl);
 });

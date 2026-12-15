@@ -160,6 +160,21 @@ test("another year's or an unknown year's threshold is not shown under the newes
   assert.equal(compareTable([withThreshold({ year: "2025" })]).rows.some((item) => item.label === "Próg 2025 min"), true);
 });
 
+test("Piaseczno archive comparisons show the full cycle and leave unknown-scale values uncoloured", () => {
+  const [school] = buildSchools([{ school_id: "archive-school", name: "LO", city: "Piaseczno" }], [{
+    school_id: "archive-school", class_id: "archive", school_year: "2024/2025", id_status: "confirmed",
+    min_points: 120, points_year: 2024, points_kind: "zakwalifikowani", points_scale: null,
+    source: "piaseczno-thresholds-county", source_kind: "official_public",
+  }]);
+  const table = compareTable([{ school, item: school.historicalClasses[0] }]);
+  assert.deepEqual(thresholdCells(table), [
+    ["Próg 2024/2025 min", ["120"], [null]],
+    ["Próg 2024/2025 med", ["—"], [null]],
+    ["Próg 2024/2025 max", ["—"], [null]],
+  ]);
+  assert.match(table.warnings.join(" "), /surowe wartości nie są przeliczane ani kolorowane/);
+});
+
 test("colours: black below 100, soft green at 100, yellow at 150, red from 200 (clamped)", () => {
   assert.deepEqual(scoreStyle(99.9), { color: "#000000", background: null });
   assert.deepEqual(scoreStyle(100), { color: "hsl(130 65% 22%)", background: "hsl(130 75% 87%)" });

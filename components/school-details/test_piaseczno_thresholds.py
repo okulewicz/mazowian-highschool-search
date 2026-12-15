@@ -31,6 +31,7 @@ class ThresholdsTest(unittest.TestCase):
         self.assertEqual((first["school_id"], first["school_year"], first["points_kind"]),
                          ("frozen-id", "2024/2025", "zakwalifikowani"))
         self.assertEqual((first["min_points"], first["median_points"], first["max_points"]), (111.05, None, 144.8))
+        self.assertIsNone(first["points_scale"])
         self.assertNotEqual(first["class_id"], second["class_id"])
         self.assertEqual(pts.merge(archive, schools, merged), merged)
         with self.assertRaisesRegex(ValueError, "missing or ambiguous"):

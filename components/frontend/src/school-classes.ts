@@ -36,6 +36,12 @@ export type SchoolView = {
   classes: ClassView[];
   historicalClasses: ClassView[];
 };
+export type HistoricalThresholdFilter = {
+  state: "none" | "match" | "no-match" | "unknown";
+  year: string | null;
+  kinds: string[];
+  hasUncomparable: boolean;
+};
 export type TravelStats = { transfers: number | null; walkMinutes: number | null; waitMinutes: number | null };
 export type Travel = ({ minutes: number; onFootOnly?: boolean } & Partial<TravelStats>) | { status: "noroute" | "error" | "nocoords" };
 export type Filters = {
@@ -193,13 +199,42 @@ export function buildSchools(
   }).sort((a, b) => a.name.localeCompare(b.name, "pl"));
 }
 
+function historicalCycleYear(item: ClassView): number | null {
+  for (const value of [item.schoolYear, item.threshold.year]) {
+    const year = value?.match(/^\d{4}/)?.[0];
+    if (year) return Number(year);
+  }
+  return null;
+}
+
+export function latestHistoricalThresholds(school: SchoolView): ClassView[] {
+  const years = school.historicalClasses.flatMap((item) => historicalCycleYear(item) ?? []);
+  if (!years.length) return [];
+  const latest = Math.max(...years);
+  return school.historicalClasses.filter((item) => historicalCycleYear(item) === latest);
+}
+
+export function historicalThresholdFilter(school: SchoolView, points: number): HistoricalThresholdFilter {
+  const latest = latestHistoricalThresholds(school);
+  if (!latest.length) return { state: "none", year: null, kinds: [], hasUncomparable: false };
+  const comparable = latest.filter((item) =>
+    item.threshold.min !== null && item.threshold.scale === 200 && item.threshold.kind !== null);
+  const hasUncomparable = comparable.length !== latest.length;
+  const kinds = [...new Set(latest.map((item) => item.threshold.kind === "zakwalifikowani" ? "zakwalifikowanych"
+    : item.threshold.kind === "przyjeci" ? "przyjętych" : "rodzaj nieznany"))];
+  const state = comparable.some((item) => item.threshold.min! <= points) ? "match"
+    : hasUncomparable ? "unknown" : "no-match";
+  const year = latest.map((item) => item.schoolYear ?? item.threshold.year).find((value) => value !== null) ?? null;
+  return { state, year, kinds, hasUncomparable };
+}
+
 const pl = (value: number) => String(value).replace(".", ",");
 
 // True when there is nothing to show but the "no official threshold" notice (a published 0 counts as missing).
 export const isMissingThreshold = (value: Threshold): boolean =>
   value.min === null && value.median === null && value.max === null && !value.note;
 
-export function thresholdText(value: Threshold): string {
+export function thresholdText(value: Threshold, year = value.year, showUnknownScale = false): string {
   const parts = [
     value.min !== null ? `min ${pl(value.min)}` : null,
     value.median !== null ? `mediana ${pl(value.median)}` : null,
@@ -208,10 +243,11 @@ export function thresholdText(value: Threshold): string {
   if (!parts.length && !value.note) return `${NO_THRESHOLD_TEXT} ${REPORT_PROMPT} ${REPORT_LINK_TEXT}`;
   const kind = value.kind === "zakwalifikowani" ? "zakwalifikowanych"
     : value.kind === "przyjeci" ? "przyjętych" : "(rodzaj progu nieznany)";
-  const year = value.year ? ` ${value.year}` : "";
-  const scale = value.scale !== null && parts.length ? ` (skala ${pl(value.scale)} pkt)` : "";
+  const yearText = year ? ` ${year}` : "";
+  const scale = value.scale !== null && parts.length ? ` (skala ${pl(value.scale)} pkt)`
+    : showUnknownScale && parts.length ? " (skala nieznana; bez automatycznego porównania)" : "";
   const note = value.note ? ` Uwaga ze źródła: ${value.note}.` : "";
-  return `Próg ${kind}${year}: ${parts.length ? parts.join(", ") : "brak liczbowego progu"}${scale}.${note}`;
+  return `Próg ${kind}${yearText}: ${parts.length ? parts.join(", ") : "brak liczbowego progu"}${scale}.${note}`;
 }
 
 // Approximate locations (e.g. the middle of the street) are labelled wherever coordinates are used.
@@ -286,16 +322,24 @@ function matchesClass(item: ClassView, filters: Filters, type: SchoolType | null
 // Unknown thresholds and unknown travel times never exclude a school by themselves.
 export function filterSchools(schools: SchoolView[], filters: Filters, travel: Map<string, Travel> = new Map()): SchoolView[] {
   const name = fold(filters.name);
-  const classFilters = fold(filters.profile) || fold(filters.language) || filters.bilingualOnly || filters.classType
+  const otherClassFilters = fold(filters.profile) || fold(filters.language) || filters.bilingualOnly || filters.classType
     || fold(filters.profession) || filters.tags.length > 0 || filters.subjects.length > 0
-    || filters.myPoints !== null || filters.hideNoThreshold;
+    || filters.hideNoThreshold;
+  const classFilters = otherClassFilters || filters.myPoints !== null;
   return schools.flatMap((school) => {
     if (name && !fold(`${school.name} ${school.street ?? ""}`).includes(name)) return [];
     if (filters.district && school.district !== filters.district) return [];
     if (filters.schoolType && school.schoolType !== filters.schoolType) return [];
     const time = travel.get(school.id);
     if (filters.maxTravel !== null && time && "minutes" in time && time.minutes > filters.maxTravel) return [];
-    if (!school.classes.length) return school.historicalClasses.length && !classFilters ? [school] : [];
+    const hasCurrentThreshold = school.classes.some((item) => item.threshold.min !== null);
+    const archiveFilter = filters.myPoints !== null && !hasCurrentThreshold
+      ? historicalThresholdFilter(school, filters.myPoints) : null;
+    if (archiveFilter?.state === "no-match") return [];
+    if (!school.classes.length) {
+      if (archiveFilter && archiveFilter.state !== "none" && !otherClassFilters) return [school];
+      return school.historicalClasses.length && !classFilters ? [school] : [];
+    }
     const classes = school.classes.filter((item) => matchesClass(item, filters, school.schoolType));
     return classes.length ? [{ ...school, classes }] : [];
   });

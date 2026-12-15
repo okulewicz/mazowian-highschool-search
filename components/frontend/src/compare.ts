@@ -63,6 +63,8 @@ function noteStats(note: string | null): Set<Stat> {
 }
 
 const hasNumbers = (t: CompareEntry["item"]["threshold"]) => t.min !== null || t.median !== null || t.max !== null;
+const isPiasecznoArchive = (item: ClassView) => item.source?.startsWith("piaseczno-thresholds-") === true;
+const thresholdYear = (item: ClassView) => isPiasecznoArchive(item) ? item.schoolYear ?? item.threshold.year : item.threshold.year;
 
 // Black below 100 points; a soft green (100) - yellow (150) - red (200) background with dark text, clamped above 200.
 export function scoreStyle(value: number): { color: string; background: string | null } {
@@ -74,23 +76,33 @@ export function scoreStyle(value: number): { color: string; background: string |
 
 // Three numeric threshold rows for one year: values of another or an unknown year are never shown under it.
 function thresholdRows(entries: CompareEntry[], headers: string[]) {
-  const years = entries.flatMap(({ item: { threshold } }) => (hasNumbers(threshold) && threshold.year ? [threshold.year] : []));
+  const years = entries.flatMap(({ item }) => (hasNumbers(item.threshold) && thresholdYear(item) ? [thresholdYear(item)!] : []));
   const year = years.sort().at(-1) ?? null;
   const notes: string[] = [];
-  const marked = entries.map(({ item: { threshold } }, index) => {
+  const marked = entries.map(({ item }, index) => {
+    const { threshold } = item;
+    const itemYear = thresholdYear(item);
     const column = `${NOTE_MARK} Kolumna ${index + 1} (${headers[index]}): `;
-    if (year !== null && hasNumbers(threshold) && threshold.year !== year) {
-      const why = threshold.year ? `próg z roku ${threshold.year}` : "rok progu nieznany";
-      notes.push(`${column}${why}, więc nie wpisano go w wiersze ${year}. ${thresholdText(threshold)}`);
+    if (year !== null && hasNumbers(threshold) && itemYear !== year) {
+      const why = itemYear ? `próg z roku ${itemYear}` : "rok progu nieznany";
+      notes.push(`${column}${why}, więc nie wpisano go w wiersze ${year}. ${thresholdText(threshold, itemYear, isPiasecznoArchive(item))}`);
       return { shown: false, stats: new Set<Stat>(STATS.map(([, stat]) => stat)) };
     }
     if (threshold.note) notes.push(`${column}uwaga ze źródła: ${threshold.note}.`);
+    if (isPiasecznoArchive(item) && hasNumbers(threshold) && threshold.scale !== 200) {
+      notes.push(`${column}skala nieznana lub nieporównywalna; wartości pokazano bez przeliczenia.`);
+    }
     return { shown: true, stats: noteStats(threshold.note) };
   });
   const rows: CompareRow[] = STATS.map(([short, stat]) => {
     const values = entries.map(({ item }, index) => (marked[index].shown ? item.threshold[stat] : null));
     // Values above 200 without a known 200-point scale are not comparable results: shown raw but not coloured.
-    const scores = values.map((value, index) => (value !== null && (value <= 200 || entries[index].item.threshold.scale === 200) ? value : null));
+    const scores = values.map((value, index) => {
+      const item = entries[index].item;
+      const comparable = isPiasecznoArchive(item) ? item.threshold.scale === 200
+        : value !== null && (value <= 200 || item.threshold.scale === 200);
+      return value !== null && comparable ? value : null;
+    });
     return {
       label: `Próg${year ? ` ${year}` : ""} ${short}`,
       scores,
@@ -140,6 +152,8 @@ export function compareTable(entries: CompareEntry[], options: CompareOptions = 
   const warnings = [
     kinds.size > 1 ? "Progi zakwalifikowanych i przyjętych (lub o nieznanym rodzaju) to różne wielkości - nie porównuj ich wprost." : null,
     years.size > 1 ? "Progi pochodzą z różnych lat." : null,
+    entries.some(({ item }) => isPiasecznoArchive(item) && hasNumbers(item.threshold) && item.threshold.scale !== 200)
+      ? "Skala archiwalnych progów nie jest potwierdzona jako 200 punktów; surowe wartości nie są przeliczane ani kolorowane jako porównywalne." : null,
     entries.some(({ school }) => school.provisional) ? "Część danych jest niezweryfikowana (identyfikator wstępny lub niejednoznaczny)." : null,
   ].filter((warning) => warning !== null);
   return {

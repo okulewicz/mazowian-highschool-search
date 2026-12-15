@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { parseTagConfig } from "./profile-tags.ts";
 import {
-  NO_FILTERS, REPORT_URL, buildSchools, filterSchools, isApproximate, isMissingThreshold, parseEnvelope, safeUrl, sortSchools,
-  thresholdRange, thresholdText, travelBurden, travelMinutes, travelText,
+  NO_FILTERS, REPORT_URL, buildSchools, filterSchools, historicalThresholdFilter, isApproximate, isMissingThreshold, parseEnvelope,
+  safeUrl, sortSchools, thresholdRange, thresholdText, travelBurden, travelMinutes, travelText,
 } from "./school-classes.ts";
 import { groupMapSchools } from "./school-map.ts";
 
@@ -117,12 +117,48 @@ test("archive sources are never current, even with no offer or an offer of the s
   assert.deepEqual(archiveOnly.classes, []);
   assert.deepEqual(ids(archiveOnly.historicalClasses), ["archive"]);
   assert.deepEqual(ids(filterSchools([archiveOnly], { ...NO_FILTERS, district: "Piaseczno" })), ["s"]);
-  assert.deepEqual(filterSchools([archiveOnly], { ...NO_FILTERS, myPoints: 150 }), []);
+  assert.deepEqual(ids(filterSchools([archiveOnly], { ...NO_FILTERS, myPoints: 150 })), ["s"]);
+  assert.equal(historicalThresholdFilter(archiveOnly, 150).state, "unknown");
 
   const offer = { ...archive, class_id: "offer", source: "omikron-powiat-piaseczynski-2025-2026", min_points: null };
   const [both] = buildSchools([school], [offer, archive]);
   assert.deepEqual(ids(both.classes), ["offer"]);
   assert.deepEqual(ids(both.historicalClasses), ["archive"]);
+});
+
+test("the newest comparable archive filters the school without assigning its threshold to current classes", () => {
+  const school = { school_id: "s", city: "Piaseczno" };
+  const current = { school_id: "s", class_id: "offer", school_year: "2026/2027", id_status: "confirmed",
+    min_points: null, points_scale: null };
+  const archive = (id: string, schoolYear: string, min: number, kind: "zakwalifikowani" | "przyjeci") => ({
+    school_id: "s", class_id: id, school_year: schoolYear, id_status: "confirmed", min_points: min, points_year: Number(schoolYear.slice(0, 4)),
+    points_kind: kind, points_scale: 200, source: `piaseczno-thresholds-${id}`, source_kind: "official_public",
+  });
+  const [result] = buildSchools([school], [
+    current,
+    archive("older", "2024/2025", 100, "zakwalifikowani"),
+    archive("latest-qualified", "2025/2026", 170, "zakwalifikowani"),
+    archive("latest-admitted", "2025/2026", 130, "przyjeci"),
+  ]);
+  assert.equal(historicalThresholdFilter(result, 129).state, "no-match");
+  assert.deepEqual(filterSchools([result], { ...NO_FILTERS, myPoints: 129 }), []);
+  const [matched] = filterSchools([result], { ...NO_FILTERS, myPoints: 130 });
+  assert.deepEqual(matched.classes.map((item) => item.id), ["offer"]);
+  assert.deepEqual(matched.historicalClasses.map((item) => item.id), ["latest-qualified", "latest-admitted", "older"]);
+});
+
+test("unknown-scale archive thresholds do not exclude schools, including schools with no current offer", () => {
+  const archive = {
+    school_id: "s", class_id: "archive", school_year: "2024/2025", id_status: "confirmed",
+    min_points: 120, max_points: 150, points_year: 2024, points_kind: "zakwalifikowani", points_scale: null,
+    source: "piaseczno-thresholds-county", source_kind: "official_public", source_url: "https://example.org/archive",
+  };
+  const [school] = buildSchools([{ school_id: "s", city: "Piaseczno" }], [archive]);
+  assert.equal(historicalThresholdFilter(school, 100).state, "unknown");
+  assert.deepEqual(filterSchools([school], { ...NO_FILTERS, myPoints: 100 }).map((item) => item.id), ["s"]);
+  assert.equal(school.historicalClasses[0].sourceUrl, "https://example.org/archive");
+  assert.equal(thresholdText(school.historicalClasses[0].threshold, school.historicalClasses[0].schoolYear, true),
+    "Próg zakwalifikowanych 2024/2025: min 120, max 150 (skala nieznana; bez automatycznego porównania).");
 });
 
 test("shows profile, language and bilingual information", () => {
