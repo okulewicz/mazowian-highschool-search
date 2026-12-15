@@ -68,6 +68,8 @@ def validate_timestamp(value, name):
 def validate_snapshot(data_root):
     data_root = Path(data_root).resolve(strict=True)
     transport_root = (data_root / "transport").resolve(strict=True)
+    if data_root not in transport_root.parents:
+        raise PackageError("transport directory resolves outside the data volume")
     transport_dir = (transport_root / "current").resolve(strict=True)
     if transport_root not in transport_dir.parents:
         raise PackageError("transport/current resolves outside the data volume")
@@ -193,10 +195,10 @@ def validate_index(data_root):
     return version_dir, manifest
 
 
-def docker_call(args, capture=False, check=True):
+def docker_call(args, capture=False, check=True, env=None):
     try:
         result = subprocess.run(
-            ["docker", *args], check=False, text=True,
+            ["docker", *args], check=False, text=True, env=env,
             stdout=subprocess.PIPE if capture else None,
             stderr=subprocess.PIPE if capture or not check else None,
         )
@@ -241,6 +243,14 @@ def validate_base_image(image, revision):
         raise PackageError("base image does not run Photon as the expected unprivileged user")
     if "2322/tcp" not in (config.get("ExposedPorts") or {}):
         raise PackageError("base image does not expose the expected Photon port")
+
+
+def resolve_base_image(image):
+    result = docker_call(["image", "inspect", "--format", "{{.Id}}", image], capture=True)
+    image_id = result.stdout.strip()
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", image_id):
+        raise PackageError("Docker did not return a full immutable base image ID")
+    return image_id
 
 
 def image_exists(image):
@@ -350,9 +360,10 @@ def run_package(data_root, base_image, output_image, revision, query="Warszawa",
         raise PackageError("base image and output image must differ")
 
     version_dir, manifest = validate_index(data_root)
-    validate_base_image(base_image, revision)
-    with output_tag_lock(output_image, base_image):
-        return package_locked(version_dir, manifest, base_image, output_image,
+    base_image_id = resolve_base_image(base_image)
+    validate_base_image(base_image_id, revision)
+    with output_tag_lock(output_image, base_image_id):
+        return package_locked(version_dir, manifest, base_image_id, output_image,
                               revision, query, timeout, dockerfile)
 
 
@@ -379,7 +390,7 @@ def package_locked(version_dir, manifest, base_image, output_image, revision,
             "--build-arg", f"GEOCODER_SNAPSHOT_ID={manifest['snapshot_id']}",
             "--build-arg", f"GEOCODER_INDEX_SHA256={manifest['index_sha256']}",
             str(context),
-        ])
+        ], env={**os.environ, "DOCKER_BUILDKIT": "0"})
         try:
             smoke = smoke_check(staging_image, query, timeout)
             config = inspect_image_config(staging_image)

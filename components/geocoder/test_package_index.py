@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -15,6 +16,7 @@ import package_index as pi
 REVISION = "1" * 40
 PBF = b"synthetic mazowieckie osm snapshot"
 PBF_SHA = hashlib.sha256(PBF).hexdigest()
+BASE_IMAGE_ID = "sha256:" + "a" * 64
 
 
 def write_fixture(root):
@@ -92,6 +94,7 @@ class FakeDocker:
         self.lock_guard = threading.Lock()
         self.output_appears_after_build = False
         self.fail_lock_removal = False
+        self.base_image_id = BASE_IMAGE_ID
 
     def __call__(self, command, **kwargs):
         self.calls.append(command)
@@ -102,6 +105,8 @@ class FakeDocker:
         if args[:2] == ["image", "inspect"]:
             image = args[-1]
             if image == "mazowian-highschool-geocoder:runtime-test":
+                stdout = self.base_image_id
+            elif image == BASE_IMAGE_ID:
                 config = {
                     "Entrypoint": ["/opt/photon/serve.sh"],
                     "ExposedPorts": {"2322/tcp": {}},
@@ -123,6 +128,7 @@ class FakeDocker:
                 returncode = 1
                 stderr = f"No such image: {image}"
         elif args[0] == "build":
+            self.build_env = kwargs.get("env")
             self.staging_image = args[args.index("--tag") + 1]
             build_args = [
                 args[index + 1] for index, value in enumerate(args[:-1])
@@ -220,6 +226,13 @@ class PackageIndexTest(unittest.TestCase):
         build = next(call for call in self.docker.calls if call[1:2] == ["build"])
         self.assertIn("--pull=false", build)
         self.assertIn("--network=none", build)
+        self.assertIn(f"GEOCODER_BASE_IMAGE={BASE_IMAGE_ID}", build)
+        self.assertEqual(self.docker.build_env["DOCKER_BUILDKIT"], "0")
+        self.assertTrue(any(
+            call[1:3] == ["image", "inspect"]
+            and call[-1] == BASE_IMAGE_ID and "{{json .Config}}" in call
+            for call in self.docker.calls
+        ))
         self.assertTrue(any(call[1:3] == ["image", "tag"] for call in self.docker.calls))
         self.assertFalse(any(call[1:2] == ["push"] for call in self.docker.calls))
         self.assertEqual(
@@ -289,6 +302,18 @@ class PackageIndexTest(unittest.TestCase):
 
         self.assertEqual(self.docker.calls, [])
 
+    def test_rejects_transport_root_symlink_outside_data_volume(self):
+        with tempfile.TemporaryDirectory() as external:
+            transport = self.root / "transport"
+            outside = Path(external) / "transport"
+            shutil.move(str(transport), str(outside))
+            transport.symlink_to(outside, target_is_directory=True)
+
+            with self.assertRaisesRegex(pi.PackageError, "outside the data volume"):
+                self.package()
+
+        self.assertEqual(self.docker.calls, [])
+
     def test_refuses_existing_output_image(self):
         self.docker.existing.add("mazowian-highschool-geocoder:bundle-test")
 
@@ -297,6 +322,14 @@ class PackageIndexTest(unittest.TestCase):
 
         self.assertFalse(any(call[1:2] == ["build"] for call in self.docker.calls))
         self.assertFalse(any(call[1:3] == ["image", "tag"] for call in self.docker.calls))
+
+    def test_rejects_malformed_base_image_id(self):
+        self.docker.base_image_id = "sha256:not-a-full-image-id"
+
+        with self.assertRaisesRegex(pi.PackageError, "full immutable base image ID"):
+            self.package()
+
+        self.assertFalse(any(call[1:2] == ["build"] for call in self.docker.calls))
 
     def test_failed_image_smoke_never_assigns_output_tag(self):
         self.docker.features = 0

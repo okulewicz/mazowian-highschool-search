@@ -310,6 +310,9 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- Reject geocoder transport roots outside the data volume and build bundled
+  images from the validated immutable local base image ID.
+- Pin frontend and browser-test base images by digest for repeatable builds.
 - Permit packaging an existing geocoder index after an identical OSM snapshot
   is retrieved again, and serialize competing packagers for the same image tag.
 - Use the newest comparable historical minima for threshold sorting and show
