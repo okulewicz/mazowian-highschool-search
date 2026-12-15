@@ -21,6 +21,9 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- Frontend Nginx serves the Hostido PKI validation path from a read-only
+  host-directory mount (`PKI_VALIDATION_DIR`); the validation file stays
+  outside the repository and container image.
 - Frontend comparison: selected classes persist in browser IndexedDB across
   reloads and remain removable/clearable; selection has no fixed six-class cap,
   numbered colors no longer repeat after six entries, the tray scrolls

@@ -55,6 +55,12 @@ No project backend, accounts, or server-side project storage.
   changes. Version directories must remain available to clients while in use.
   Nginx gzip-compresses JavaScript, CSS, JSON and HTML for clients that accept
   it; PMTiles range responses remain uncompressed.
+- Nginx serves only `/.well-known/pki-validation/C6AD70B2815C674175A9DF2B604E7FA4.txt`
+  from the host directory `PKI_VALIDATION_DIR` (default
+  `/run/secrets/pki-validation`), mounted read-only at `/var/www/pki-validation`.
+  Keep the validation file outside Git and place it directly in that directory;
+  no other mounted files have a URL. The public HTTP endpoint must route this
+  request to the frontend.
 - Address search (issue #24, implemented): the client queries the self-hosted
   `geocoder` through the same-origin `/geocode/` proxy only (nginx rewrites it
   to `http://geocoder:2322/api`, GET only, rate limited, 10 s timeout, access
