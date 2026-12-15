@@ -7,6 +7,8 @@ All notable changes to this project are documented here, following
 
 ### Changed
 
+- Repository release skills now follow SemVer, reserve `1.0.0` for the first
+  stable release, and keep unreleased changes under Keep a Changelog categories.
 - Prototype UI: combine the prototype and data notices, highlight community
   support above the header, and compact the filter column.
 - Describe the support appeal as help for the author rather than the project.

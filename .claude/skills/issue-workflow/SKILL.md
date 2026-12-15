@@ -48,11 +48,20 @@ unless requested.
    never add an empty or unrelated change merely to create a PR. Reuse an
    existing matching PR. Keep one concern per branch and PR.
 5. **Implement and prepare.** Follow the issue's acceptance criteria, affected
-   architecture briefs and repository instructions. Run appropriate local
-   checks. The repository's CI skips draft PR jobs and checks ready PRs and
-   pushes to `master`; do not assume other workflows also skip drafts. Never
-   weaken or bypass required checks. When the change is ready, mark the PR
-   ready for review so its required checks can run on the current head.
+   architecture briefs and repository instructions. Record notable changes in
+   `CHANGELOG.md` under `Unreleased`, using Keep a Changelog categories. For a
+   release, choose the SemVer bump from the accumulated changes: increment
+   MAJOR (reset MINOR and PATCH) for incompatible changes, increment MINOR
+   (reset PATCH) for backward-compatible functionality, and increment PATCH
+   for backward-compatible fixes. The first stable release is `1.0.0`.
+   Move released entries into a dated `## [X.Y.Z] - YYYY-MM-DD` section and
+   leave `Unreleased` in place. Use `versioned-local-deploy` for authorized
+   release tagging and image versioning; do not create a release as part of
+   ordinary issue work. Run appropriate local checks. The repository's CI skips
+   draft PR jobs and checks ready PRs and pushes to `master`; do not assume
+   other workflows also skip drafts. Never weaken or bypass required checks.
+   When the change is ready, mark the PR ready for review so its required
+   checks can run on the current head.
 6. **CI and review loop.** Wait for the required CI checks on the current head;
    investigate and fix failures, then rerun or wait for fresh results. Once CI
    is green, use `pr-review-followup` to check for an existing Copilot review
