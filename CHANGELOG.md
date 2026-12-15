@@ -5,6 +5,20 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+### Added
+
+- Persistent local release-runner mode that reuses protected runner registration
+  state across container restarts and requires no registration token after
+  initial setup.
+
+### Changed
+
+- The private release runner remains online and automatically accepts an
+  eligible manually dispatched workflow; it no longer waits for local queue
+  inspection or a separate per-run approval. GitHub Free cannot enforce a
+  separate environment reviewer gate, so repository and host access remain
+  restricted to trusted people.
+
 ### Fixed
 
 - Prevent the release frontend from exposing an existing local school catalog

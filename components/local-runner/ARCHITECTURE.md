@@ -1,9 +1,9 @@
 # Trusted local runner for release operations
 
-Status: the Linux/amd64 runner image and local launcher are implemented.
-No runner is registered or running; no workflow uses this runner and no image
-or release is published. Read [the main architecture](../../ARCHITECTURE.md)
-first.
+Status: the Linux/amd64 runner image supports both one-job ephemeral use and a
+persistent service mode. No runner is registered or running; no workflow uses
+this runner and no image or release is published. Read
+[the main architecture](../../ARCHITECTURE.md) first.
 
 The owner decided on 15 Dec 2026 that a Dockerized self-hosted runner will use
 the separate private release repository `okulewicz/mazowian-highschool-search-release`,
@@ -15,7 +15,10 @@ Docker socket access still grants jobs effective control of the host.
 ## Responsibility and boundary
 
 The `local-runner` component is the trusted execution environment for
-operator-approved, manually initiated release jobs that:
+release jobs manually initiated in the private repository with
+`workflow_dispatch`. Once dispatched, an online persistent runner accepts an
+eligible job automatically; it does not wait for local queue inspection or a
+second operator approval. Jobs:
 
 - run against a verified commit on this repository;
 - build versioned container images, including the indexed geocoder image;
@@ -26,8 +29,11 @@ operator-approved, manually initiated release jobs that:
 The runner does not own application data, source registries, or user
 comparisons. Application components continue to own their build inputs,
 manifests and schemas. The runner does not scrape sources, choose source
-versions, select a release version automatically, or publish without an
-operator-selected commit and explicit manual approval.
+versions, select a release version automatically, or choose the release
+version. The workflow validates the operator-selected commit and SemVer before
+publication. On GitHub Free, no separate required environment reviewer gate is
+available for this private repository; access to the release repository and
+host is the approval boundary.
 
 The current release plan remains coordinated by issue #150. The geocoder
 component owns index validation and image packaging; the separate private
@@ -53,29 +59,38 @@ workflows on the runner.
 
 The trust model has three levels:
 
-1. **Repository maintainer and operator**: select the commit and approve the
-   release. The operator's decision is authoritative.
+1. **Trusted release-repository actor and operator**: manually dispatch the
+   release workflow. The runner starts the eligible job without a separate
+   local approval step. Only trusted people may have access to the private
+   repository and host.
 2. **GitHub Actions job**: receives only the short-lived identity and package
-   permissions needed for one approved job. It must not receive repository
-   owner secrets or unrelated credentials.
+   permissions needed for the manually dispatched job. It must not receive
+   repository owner secrets or unrelated credentials.
 3. **Untrusted checkout and build input**: repository files, fetched source
    artifacts, pull requests, forks, issue text and PR comments are untrusted
    data, never shell commands or instructions.
 
 The runner is repository-scoped to the private release repository and uses the
-`mazowian-release` label. It must not use shared, online, multi-tenant or
-ad-hoc runners for the same label. A short-lived registration token is
-generated in that repository's settings, supplied as a private runtime file,
-and never stored in repository files, images, environment variables, logs or
-artifacts. The image contains the runner software and required tools only.
+`mazowian-release` label. The label selects eligible jobs; it is not an access
+control boundary. Do not share the runner with public-repository, fork,
+multi-tenant or unrelated jobs. A short-lived registration token is generated
+in that repository's settings and supplied as a private runtime file only
+during initial registration or reconfiguration. Persistent mode keeps the
+runner's `.runner` and `.credentials` state in a dedicated protected Docker
+volume; these are sensitive runner credentials, not an administrative PAT.
+Never store the registration token in repository files, images, environment
+variables, logs or artifacts. The image contains the runner software and
+required tools only.
 
 ## Planned release entry point
 
 A future workflow may expose only a manual `workflow_dispatch` entry point.
 The job must:
 
-- require manual operator review of the queued run before starting the runner;
-  GitHub does not enforce a separate environment approval on the selected plan;
+- be manually initiated by a trusted actor; the persistent runner accepts the
+  job immediately, without local inspection or a second per-run approval.
+  GitHub Free does not enforce a separate environment reviewer approval for
+  this private repository;
 - accept an immutable commit SHA, not a mutable branch name, as the sole
   revision input;
 - resolve the SHA locally and reject tags, branches or annotations that do not
@@ -109,9 +124,11 @@ containers.
 
 The selected control-plane isolation is the separate private release
 repository and its trusted membership. It does not isolate the host from a
-trusted or compromised job. The launcher scopes the socket to one disposable
-runner container and does not expose it to application containers or public
-repository jobs. Additional safeguards:
+trusted or compromised job. The runner service scopes the socket to its
+dedicated container and does not expose it to application containers or public
+repository jobs. A persistent runner automatically accepts every eligible job
+from the private repository; matching labels do not restrict which workflow
+can request it. Additional safeguards:
 
 - no runner or application container is allowed to publish itself;
 - no rootless false assumption is made: Docker socket access is treated as
@@ -325,18 +342,33 @@ The implementation in this component consists of `Dockerfile`,
   mounted.
 - A fixed Docker container name prevents launching concurrent runner
   containers against the same local daemon.
-- The entrypoint passes the short-lived token to GitHub's official
-  `config.sh --token` argument and configures one `--ephemeral` job with
-  `--disableupdate`. The token is not baked into the image or printed; the
-  official config process can expose its argument to host-level administrators
-  while it runs. The runner must be updated on a controlled schedule and within
-  GitHub's 63-day update window when automatic updates are disabled.
+- `RUNNER_MODE=ephemeral` remains the default for the local launchers and
+  configures one `--ephemeral` job. `RUNNER_MODE=persistent` requires an
+  explicitly configured `RUNNER_RUNTIME_DIR` backed by a dedicated writable
+  persistent volume mounted at `/runner-state`. Initial registration consumes
+  the short-lived token, then saves the runner state in that volume. On
+  container restart, the entrypoint validates and reuses the saved registration
+  without a token, refreshing runner files from the pinned image while
+  preserving registration credentials; incomplete state fails closed rather
+  than registering a duplicate. Persistent mode omits `--ephemeral` and stays
+  online for future jobs. The private release repository owns the Compose
+  service and must use `restart: unless-stopped`; on Windows, Docker Desktop
+  must start at user sign-in. This makes the runner available after sign-in and
+  Docker startup, not before a user session exists. Neither host auto-start nor
+  registration is installed by this repository change.
+- The token is not baked into the image or printed; the official config
+  process can expose its argument to host-level administrators while it runs.
+  Persistent `.credentials` state remains sensitive and can be accessed by
+  jobs running as the same runner user; only trusted release workflows may run.
+  The runner must be updated on a controlled schedule and within GitHub's
+  63-day update window when automatic updates are disabled.
 - `org.opencontainers.image.revision` is required to be a full Git commit SHA.
   `org.opencontainers.image.source` is deliberately omitted. The public source
   repository and source commit belong in out-of-band release provenance, not a
   label that could link the GHCR package to the public repository.
-- Synthetic tests use fake runner scripts and mocked Docker calls. They do not
-  contact GitHub, register a runner, start Docker jobs or publish an image.
+- Synthetic tests use fake runner scripts and mocked Docker calls. They cover
+  one-job and persistent restart behavior, but do not contact GitHub, register
+  a runner, start Docker jobs or publish an image.
 - `run_local_windows.ps1 -VerifyOnly` accepts only the synthetic token fixture
   and runs the actual entrypoint with synthetic configuration and runner
   scripts to verify Windows mounts, token deletion and Docker socket access
@@ -380,20 +412,24 @@ Before a future 1.0.0 run, the operator must:
 - keep `okulewicz/mazowian-highschool-search-release` private and grant access
   only to trusted people;
 - create a short-lived repository-level registration token in that private
-  repository only when ready to launch; never use a token for the public source
-  repository;
-- use the provided launcher so each registered runner is ephemeral, one-job,
-  and scoped to the private repository;
+  repository only for initial persistent-runner registration or
+  reconfiguration; never use a token for the public source repository;
+- keep persistent runner credentials in the protected, dedicated runner-state
+  volume; never back them up to repository files, logs or images;
+- use persistent mode only for the dedicated private release repository; keep
+  the one-job ephemeral launchers for isolated operator checks;
 - keep untrusted public-source events from triggering private release jobs;
-- keep the runner registration and job credentials non-persistent in
-  repository and image files;
+- treat all private-repository workflows that can request the runner as trusted
+  host-level code; runner labels are routing metadata, not authorization;
 - enforce a private, access-controlled checkout and Docker cache directory;
-- limit release-repository access to trusted operators and verify that exactly
-  the intended job matches before starting the otherwise-offline runner;
+- restrict repository and workflow-write access to trusted operators. GitHub
+  Free does not provide an enforceable separate environment-review gate here;
+  a trusted actor's manual dispatch starts the eligible job automatically;
 - restrict repository and workflow permissions to the minimum needed;
 - configure private GHCR packages and explicit package permissions;
 - review source/data terms and attribution for the exact release contents;
-- select the commit and SemVer manually and record the approval;
+- select the immutable commit SHA and SemVer manually in the workflow and
+  retain its release record;
 - verify that no personal or credential-bearing build context is attached;
 - retain or securely discard local build logs according to host policy;
 - take a backup or preserve the last known good deployment before an approved
@@ -412,6 +448,16 @@ use a changed runner binary or Docker engine as if it were reproducible.
 - The source repository is public; runner access is separated into the private
   release repository. Any workflow or access-control mistake that lets
   untrusted code reach that runner can expose the host and its data.
+- GitHub Free does not provide a separate required environment reviewer
+  approval for the private release repository. Any person with sufficient
+  access to dispatch or change a runner-eligible workflow can cause it to run;
+  a manual dispatch is not a second approval gate.
+- The persistent registration credential is stored in the dedicated runner
+  state volume and is available to code running as the runner user. A job may
+  compromise that credential and the host; containerization and runner labels
+  do not prevent this.
+- On Windows, Docker Desktop's sign-in startup means the runner is not
+  available before the trusted user's session and Docker daemon are running.
 - A checkout or build tool compromise can compromise host state reachable by
   Docker.
 - A dedicated runner cannot prevent a maintainer-approved malicious commit

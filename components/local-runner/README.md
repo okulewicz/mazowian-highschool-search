@@ -1,9 +1,10 @@
 # Local Docker release runner
 
-Status: the pinned Linux/amd64 runner image, one-job entrypoint and Linux and
-Windows launchers are implemented. The runner is not registered, started or
-published by this change. See [the architecture brief](ARCHITECTURE.md) for the
-trust boundary and remaining operational risks.
+Status: the pinned Linux/amd64 runner image supports one-job ephemeral use and
+persistent service mode, with Linux and Windows launchers for one-job checks.
+The runner is not registered, started or published by this change. See
+[the architecture brief](ARCHITECTURE.md) for the trust boundary and remaining
+operational risks.
 
 The runner is intentionally bound to the private release repository
 `okulewicz/mazowian-highschool-search-release`. It is not for the public source
@@ -17,12 +18,53 @@ access to the private release repository and its Actions settings.
   context and Windows PowerShell 5.1. The native Windows launcher does not need
   a user-installed WSL distribution or host Python.
 - A GitHub self-hosted runner registration token created in the private
-  release repository. GitHub tokens are time-limited (one hour); do not create
-  one until you are ready to start the runner.
+  release repository for initial persistent registration or reconfiguration.
+  GitHub tokens are time-limited (one hour); the configured persistent service
+  does not need the token on restart.
 
 The runner container uses the local Docker daemon through its socket. Docker
 socket access grants jobs effective host-level Docker control; the container
 does not isolate the host from a malicious or compromised trusted job.
+
+## Keep the release runner online
+
+The private release repository's Compose service uses `RUNNER_MODE=persistent`
+and mounts a dedicated writable Docker volume at `/runner-state`, configured
+as `RUNNER_RUNTIME_DIR=/runner-state`. It mounts the local Docker socket and
+uses the `mazowian-release` label for job selection. The label is not an
+authorization boundary: any eligible workflow in the private release
+repository can request the runner, so only trusted people may access or change
+that repository's workflows and settings.
+
+On the first start, supply a short-lived registration token through the
+private runtime token directory. The entrypoint removes its mounted token copy
+before configuring the runner and stores the runner's registration state in
+the protected `/runner-state` volume. The token must not be baked into an
+image, stored in Compose environment values, or written to logs. Subsequent
+container starts refresh runner files from the pinned image and reuse that
+state without a registration token. If state is missing or incomplete, startup
+fails instead of silently creating another registration. The state volume
+contains sensitive runner credentials; it is not an administrative PAT, but
+jobs running as the same runner user may access it. Protect the volume and
+remove the GitHub runner registration before discarding or replacing its
+state.
+On Windows, mount the private token directory at `/run/windows-secrets` and
+set `RUNNER_WINDOWS_TOKEN_DIRECTORY=/run/windows-secrets`; the entrypoint
+copies the token into `/run` tmpfs and removes the Windows bind-mounted copy
+before configuration.
+
+The private release Compose service must use `restart: unless-stopped`. On
+Windows, configure Docker Desktop to start when the trusted operator signs in;
+the runner becomes available after that user session and Docker daemon start,
+not before sign-in. These host and Compose settings are owned by the private
+release repository and are not installed by this project change.
+
+Only a trusted actor's manual `workflow_dispatch` starts a release, but the
+runner accepts an eligible job automatically: there is no local queue
+inspection or separate per-run approval. GitHub Free cannot enforce a
+separate required environment reviewer for this private repository. Keep
+release-repository access restricted to trusted people and treat every workflow
+that can select this runner as host-level code.
 
 ## Build the local image
 
@@ -204,10 +246,10 @@ docker run --rm \
   compose version
 ```
 
-Runner registration uses GitHub's `--ephemeral` mode and processes one job.
+The one-job launcher uses GitHub's `--ephemeral` mode and processes one job.
 After the job, the runner deregisters and the launcher removes the container
-and temporary directories. If the container is stopped before it completes
-a job, check the private repository's runner settings and remove any stale
+and temporary directories. If that container is stopped before it completes a
+job, check the private repository's runner settings and remove any stale
 offline runner record. Remove the local token file after use; unused GitHub
 registration tokens expire.
 
@@ -231,6 +273,7 @@ On Windows, run those tests using Python in the built runner image:
 ```powershell
 docker run --rm `
   --user 10001:10001 `
+  --env HOME=/home/runner `
   --tmpfs /run:rw,nosuid,nodev,size=768m,uid=10001,gid=10001,mode=0755 `
   --volume "${PWD}:/workspace:ro" `
   --workdir /workspace `
