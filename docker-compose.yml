@@ -63,6 +63,23 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     profiles: ["jobs"]
 
+  geocoder-package:
+    image: ${COMPOSE_PROJECT_NAME:-mazowian-highschool-local}-geocoder-package:${GEOCODER_REVISION:-local}
+    build:
+      context: .
+      dockerfile: components/geocoder/Dockerfile
+      target: package-job
+      args:
+        REVISION: ${GEOCODER_REVISION:-unknown}
+    environment:
+      GEOCODER_BASE_IMAGE: ${GEOCODER_BASE_IMAGE:-}
+      GEOCODER_BUNDLED_IMAGE: ${GEOCODER_BUNDLED_IMAGE:-}
+      GEOCODER_REVISION: ${GEOCODER_REVISION:-}
+    volumes:
+      - transport-data:/data:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    profiles: ["jobs"]
+
   update:
     build:
       context: .

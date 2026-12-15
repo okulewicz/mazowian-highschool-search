@@ -46,6 +46,8 @@ All notable changes to this project are documented here, following
   and private key from runtime secrets rather than embedding them in the image.
 - A release Compose configuration for private GHCR images, HTTPS secrets and
   an existing external data volume; OTP remains the separately supplied image.
+- A local geocoder image packaging job that verifies the current Mazowieckie
+  Photon index and ODbL provenance before bundling the index and manifest.
 - A bilingual BuyCoffee support link in the README.
 - A BuyCoffee funding link in the frontend footer and GitHub sponsorship configuration.
 - A shared issue-driven development skill for Claude Code, Copilot and

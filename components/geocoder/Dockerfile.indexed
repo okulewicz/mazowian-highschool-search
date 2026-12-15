@@ -1,0 +1,23 @@
+ARG GEOCODER_BASE_IMAGE
+FROM ${GEOCODER_BASE_IMAGE}
+
+USER root
+ARG GEOCODER_REVISION
+ARG GEOCODER_INDEX_VERSION
+ARG GEOCODER_SNAPSHOT_ID
+ARG GEOCODER_INDEX_SHA256
+
+ENV GEOCODER_INDEX_DIR=/opt/photon/index
+LABEL org.opencontainers.image.revision="${GEOCODER_REVISION}" \
+      org.opencontainers.image.source="https://github.com/okulewicz/mazowian-highschool-search" \
+      org.opencontainers.image.licenses="ODbL-1.0 AND Apache-2.0" \
+      org.opencontainers.image.description="Photon with a verified Mazowieckie OSM index" \
+      org.mazowian.geocoder.index.version="${GEOCODER_INDEX_VERSION}" \
+      org.mazowian.geocoder.snapshot.id="${GEOCODER_SNAPSHOT_ID}" \
+      org.mazowian.geocoder.index.sha256="${GEOCODER_INDEX_SHA256}"
+
+COPY --chown=ubuntu:ubuntu photon_data/ /opt/photon/index/photon_data/
+COPY --chown=ubuntu:ubuntu manifest.json /opt/photon/index/manifest.json
+COPY ODbL-NOTICE.txt /usr/share/doc/mazowian-geocoder/ODbL-NOTICE.txt
+
+USER ubuntu

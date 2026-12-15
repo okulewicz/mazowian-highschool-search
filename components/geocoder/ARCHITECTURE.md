@@ -56,8 +56,9 @@ embeds OpenSearch 3.8.0 and reads Nominatim 5.x databases; compatibility of the
 index format was verified by importing and serving it with the same jar. The
 index stores `pl` and `en` names; the default language is `pl`.
 
-Files: `Dockerfile` (targets `serve`, the default, and `index-job`),
-`serve.sh`, `query.sh`, `build_index.py`, `test_build_index.py`.
+Files: `Dockerfile` (targets `serve`, `index-job` and `package-job`),
+`Dockerfile.indexed`, `serve.sh`, `query.sh`, `build_index.py`,
+`package_index.py`, `test_build_index.py`, and `test_package_index.py`.
 
 - **Service**: compose service `geocoder` (`mazowian-highschool-geocoder:${GEOCODER_VERSION}`)
   with `expose: 2322` only (no published port), a healthcheck
@@ -96,6 +97,59 @@ Files: `Dockerfile` (targets `serve`, the default, and `index-job`),
 - **Refresh**: run the job again after each transport update, then restart
   `geocoder` to serve the new `current`. It is not yet wired into
   `update.py` or the scheduler.
+
+### Bundled image preparation
+
+`package_index.py` creates a local runtime image containing the already-built
+Photon index. It does not rebuild or download OSM data. The package job mounts
+`transport-data` read-only and the Docker socket; it checks that the current
+transport manifest and PBF match the index provenance, verifies the complete
+index tree against `manifest.json`, and refuses unexpected files, symlinks,
+unknown licenses, mismatched runtime revisions, or an existing output tag.
+Only `photon_data`, its manifest, and an ODbL attribution notice enter the
+image build context; the source PBF and unrelated transport files are excluded.
+The image points Photon at `/opt/photon/index`, so the existing read-only
+`/data` mount cannot hide the bundled index. `serve.sh` still verifies the
+manifest checksum and copies the immutable index to the writable `/work`
+volume before starting Photon.
+
+The package job pins its Python and Docker CLI base images by digest. The image
+build uses `--pull=false --network=none`. It smoke-tests the resulting image
+in an isolated container on Docker's `none` network before
+assigning the requested local image tag. It never pushes an image or creates
+a Git tag or release. The image contains the OSM-derived search database under
+ODbL-1.0; its notice carries OSM attribution and the license URL, and its
+manifest retains the Geofabrik source URL, retrieval time, edition and source
+checksum.
+
+PowerShell commands for preparing a local image from a clean, committed
+revision (no service restart and no publication):
+
+```powershell
+$revision = (git rev-parse HEAD).Trim()
+if ((git status --porcelain).Length -ne 0) { throw "Commit or stash changes first" }
+$base = "mazowian-highschool-geocoder:runtime-$revision"
+$bundle = "mazowian-highschool-geocoder:mazovia-$revision"
+docker image inspect $base *> $null
+if ($LASTEXITCODE -eq 0) { throw "Refusing to overwrite existing base image $base" }
+docker build --file components\geocoder\Dockerfile --target serve `
+  --build-arg "REVISION=$revision" --tag $base .
+if ($LASTEXITCODE -ne 0) { throw "Runtime image build failed" }
+$env:GEOCODER_REVISION = $revision
+$env:GEOCODER_BASE_IMAGE = $base
+$env:GEOCODER_BUNDLED_IMAGE = $bundle
+docker compose --profile jobs build geocoder-package
+if ($LASTEXITCODE -ne 0) { throw "Package job build failed" }
+docker compose --profile jobs run --rm --no-deps geocoder-package
+if ($LASTEXITCODE -ne 0) { throw "Index image packaging failed" }
+Remove-Item Env:GEOCODER_REVISION, Env:GEOCODER_BASE_IMAGE, Env:GEOCODER_BUNDLED_IMAGE
+```
+
+The package job's only data mount is `transport-data:/data:ro`; it does not
+start, stop, or reconfigure the running `geocoder` service. Keep the local
+bundled image and its manifest together for later release coordination. Do not
+run the versioned deployment/publishing procedure until the release owner
+coordinates it.
 
 For a versioned local deployment, first run the tests below and ensure the
 working tree is clean. The following creates a new Git tag and builds both
@@ -153,6 +207,17 @@ and behaviour under the 3 GB limit with parallel queries. The build network
 is internal; the import needed no internet access. The Nominatim database is
 discarded with its container, so a rebuild repeats the import.
 
+### Bundled image verified locally (15 Dec 2026)
+
+The read-only `mazowian-highschool-data` volume contained matching transport
+and geocoder manifests for snapshot `8b31aa272d81457ab6582607942ef3aa`,
+edition `261211`. The source PBF checksum was
+`2d446c69d25af55e770c4d80ed83db162e0373bb94944c443bcba8bf23db991a`; the
+173-file Photon index was 484,584,720 bytes with checksum
+`564ebf51eebe33d8bd65cec61362beea78ed69eb30bfd28694eb4cd46d0cf450`.
+A local-only bundled image passed the `/status` and `Warszawa` smoke checks.
+No release or registry publication was performed.
+
 ## Implementation round
 
 1. Done: pin Photon and the index, compose service, refresh job with
@@ -160,6 +225,8 @@ discarded with its container, so a rebuild repeats the import.
 2. Open: nginx proxy route with logging disabled, then frontend address
    search (see the frontend brief).
 3. Done for part 1: local run, refresh and resource use are documented above.
+4. Done: package a verified current index into a local image without writing
+   to the transport volume; registry publication remains release-coordinated.
 
 ## Open points
 
