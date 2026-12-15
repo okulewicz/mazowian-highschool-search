@@ -35,8 +35,7 @@ table.
 - Publication is atomic with the last known good version retained, like the
   other data components. Data and schema are versioned separately from code and
   image tags.
-- **Publication gate:** the files are internal artifacts (local or LAN use) until
-  the reuse terms of each source are confirmed. Public publication of data
+- **Publication gate:** public publication of data
   derived from a source needs that permission and its attribution recorded
   first; sources with unverified terms (Warsaw files, CKE, powiat files, RSPO
   redistribution) stay out of any public deployment until then.
@@ -107,7 +106,7 @@ Common fields:
 | `extended_subjects` | list, up to three, for example `["mat","geo","ang"]` |
 | `language_track_raw`, `languages` | for example `ang - niem`; parsed form optional |
 | `groups_count`, `seats` | from the admission plan |
-| `min_points`, `max_points`, `median_points` | previous round; a missing official threshold is `null`, never `0` (the UI says "Oficjalnych progów nie ma - nie znaleziono źródła oficjalnych progów. Znasz je? Zgłoś w issue", linking to issue #121); `points_note` keeps text such as `Laureat`; `points_year`, `points_scale` (200 for the 8th-grade recruitment) |
+| `min_points`, `max_points`, `median_points` | previous round; a missing official threshold is `null`, never `0` (the UI says "Oficjalnych progów nie ma - nie znaleziono źródła oficjalnych progów. Znasz je? Zgłoś w issue", linking to issue #121); `points_note` keeps text such as `Laureat`; `points_year`, `points_scale` (200 for the 8th-grade recruitment). A null scale is unknown: preserve the raw value without normalization. The frontend may filter approximately using the raw historical minimum, with an explicit warning about possible wrongful exclusion. |
 | `points_kind` | which threshold `min_points`/`max_points`/`median_points` are: `zakwalifikowani` (qualified; the Warsaw table is "zakwalifikowani do przyjecia") or `przyjeci` (admitted), `null` when unknown. Never mix kinds in one record (owner decision, issue #38) |
 | `source_url`, `retrieved_at`, `parse_status` | URL of the file actually downloaded or the source page when the page itself supplies the data; older imports may only have a reference page. Retrieval timestamp; parsed / partial / unparsed |
 | `source_kind` | `official_public` (owner rule of 13 Dec 2026: only official public sources, i.e. school websites and the organ prowadzacy's portals; secondary or commercial sources are not ingested); adapters set it per source |
@@ -181,7 +180,7 @@ Details and links are in issue #34. A source marked "opened" was read in full;
 | Warsaw "Minimalna liczba punktow 2026" (PDF, about 840 parsed rows, from about 1010 source rows with numbering gaps) | district, school name, class code, type, extended subjects, language track, min/max/median points, `Laureat` cells, admission cycle in the footer | street, RSPO id, seats; technika keep the profession inside the label | Opened and parsed (PDF); terms of reuse not verified |
 | Warsaw "Plan naboru 2026/2027" (XLSX, about 340 rows) | district, school type, name, street, class type, profession or language, number of classes, seats | extended subjects, street number, RSPO id | Opened and parsed (`school-details/warsaw_plan.py`; one sheet, 325 class rows); terms of reuse not confirmed (downloader disabled without `--terms-confirmed`) |
 | RSPO (CSV export, API after approval) | school identity, type, address, operator, professions | thresholds, matura, EWD, class profiles (not confirmed) | Registry and API terms opened; the dane.gov.pl dataset 839 not checked; class profiles not confirmed |
-| Powiat piaseczynski and Technikum Nr 1 | county XLS: min/max of qualified candidates in the main round 2024/25; school page: admitted minima 2025/26 with language variants | county mean is not a median; no verified county-wide 2025/26 or 2026/27 edition | XLS and school HTML opened and parsed offline; published to the local/LAN catalog only; reuse terms unconfirmed |
+| Powiat piaseczynski and Technikum Nr 1 | county XLS: min/max of qualified candidates in the main round 2024/25; school page: admitted minima 2025/26 with language variants | county mean is not a median; no verified county-wide 2025/26 or 2026/27 edition; neither source establishes a comparable point scale | XLS and school HTML opened and parsed offline; `points_scale` remains null and no normalization is performed; reuse terms unconfirmed |
 | Nabor PCSS (`nabor.pcss.pl/plonsk`, `/zyrardow`; powiaty plonski and zyrardowski, issues #54, #55) | school, class label, school type, extended subjects, languages, seats (assumed layout) | thresholds, address, RSPO id | Adapter `school-details/pcss_nabor.py` on synthetic fixtures only; live layout not checked, terms unconfirmed (downloader needs `--terms-confirmed`) |
 | eNabor / ZETO (`powiatradomski.e-nabor.pl`; powiat radomski ziemski, issue #57) | school, class label, scored subjects, seats (assumed layout; offer partly public) | thresholds, address, RSPO id | Adapter `school-details/enabor_offer.py` on synthetic fixtures only; live layout not checked, terms unconfirmed (downloader needs `--terms-confirmed`) |
 | gmina Piaseczno | primary schools only | nothing for secondary schools | Snippets only |
@@ -192,7 +191,7 @@ Details and links are in issue #34. A source marked "opened" was read in full;
 | VULCAN Nabor Mazowsze (powiat nowodworski, #60; shared adapter config `nowodworski`) | school name, class label, extended subjects, seats, admission cycle (assumed table layout) | thresholds (LO 2025/26 range not parsed), street, RSPO id | Config and synthetic tests only; layout of mazowsze.edu.com.pl not checked; terms of reuse not confirmed (connector disabled without `--terms-confirmed`) |
 | Powiat grodziski (#52, config `grodziski` of the shared VULCAN adapter) | 5 schools; offer layout as assumed by the adapter | 2026/27 plan only as a scan (OCR or manual entry); thresholds unknown (`null`) | Config and synthetic tests only; `powiatgrodziski.edu.com.pl` not read; terms of reuse not confirmed |
 | CKE (matura, EWD) | per-school EWD (publisher to be verified), result reports as PDF/HTML | per-school machine-readable format not confirmed | Snippets only; publisher, format and terms not verified |
-| Asseco Omikron areas (powiat piaseczynski first, issue #50) | school name, class (recruitment group) label and code, type, languages, extended subjects, number of classes, official school coordinates | seats, thresholds (no usable values in Omikron; county and school archives are separate sources), school year (operator's choice), RSPO id | Adapter `school-details/omikron_offer.py` (`api` mode for the offer API the page itself calls, parsed from the page's own answers; HTML tables on synthetic fixtures only for other areas) and the shared writer `source_artifacts.py`; `source_kind` `official_public`; terms unconfirmed, local-only |
+| Asseco Omikron areas (powiat piaseczynski first, issue #50) | school name, class (recruitment group) label and code, type, languages, extended subjects, number of classes, official school coordinates | seats, thresholds (no usable values in Omikron; county and school archives are separate sources), school year (operator's choice), RSPO id | Adapter `school-details/omikron_offer.py` (`api` mode for the offer API the page itself calls, parsed from the page's own answers; HTML tables on synthetic fixtures only for other areas) and the shared writer `source_artifacts.py`; `source_kind` `official_public`; terms unconfirmed |
 | Asseco Omikron area: powiat legionowski (issue #51; 7 schools, offer 2026/27 partial; same adapter, config `powiat-legionowski`) | school name, class label, profession or profile, seats (empty = `null`) | thresholds (only secondary sources exist, not used), street, RSPO id | Synthetic fixture only (`test_omikron_legionowski.py`); real layout and reuse terms not verified; `source_kind` `official_public` |
 | Powiat pruszkowski (Asseco Omikron, issue #68; 7 schools; offer partial, free seats of the 2026 supplementary round) | as the Omikron row, plus `free_seats` (optional column `wolne miejsca`; 0 = none left, empty = `null`) | thresholds (history unknown), RSPO id | Same adapter, one `AREAS` entry `powiat-pruszkowski` with `extra_columns`; synthetic fixtures only; real layout and reuse terms not verified |
 
@@ -202,8 +201,38 @@ skipped. Adapters record this as `source_kind: "official_public"` in the parser
 metadata (an equivalent per-record provenance field in the `source` of the
 published files).
 
+### Current source terms review (15 Dec 2026, issue #147)
+
+- Warsaw's [plan](https://edukacja.um.warszawa.pl/plan-naboru) and
+  [points](https://edukacja.um.warszawa.pl/-/minimalna-liczba-punktow-1)
+  pages identify the files, but do not establish reuse conditions. The city's
+  [spatial-data conditions](https://architektura.um.warszawa.pl/warunki-ponownego-wykorzystania)
+  mention source, dates, modification and notification; their applicability
+  to these school files has not been established. Do not claim confirmation.
+- The [county XLS](https://piaseczno.pl/wp-content/uploads/2025/02/Punkty-zakwalifikowanych-rekrutacja-zasadnicza-2024-4.xls)
+  is on the county's site; the county BIP's
+  [reuse link](https://bip.piaseczno.pl/artykul/ponowne-wykorzystanie)
+  returned an error. The municipality's separate terms cannot be substituted.
+- The [school threshold page](https://t1piaseczno.edupage.org/a/zasady-rekrutacji)
+  and [Omikron portal](https://powiatpiaseczynski.e-omikron.pl) do not
+  establish reuse conditions in the pages checked. The portal redirects to
+  login; access restrictions must not be bypassed.
+
+These observations do not establish either a prohibition or permission.
+Each publisher's conditions and any third-party rights still need verification;
+retain source links, dates and disclosure of processing. No notice was sent.
+
 Consequences for the contract:
 
+- The owner decided on 15 Dec 2026 not to automatically label non-PLK sources
+  `local-only` based solely on the earlier owner decision; this does not
+  establish their reuse conditions. Manifest `distribution: null` means
+  unknown, not permission or prohibition;
+  source details retain unconfirmed terms, source URLs, retrieval time and
+  processing disclosure. The frontend recognizes the exact historical
+  owner-decision notice and five known source IDs in the current manifest
+  without rewriting catalog data;
+  other explicit `local-only` restrictions remain visible.
 - **Official sources only (owner, 13 Dec 2026):** published data comes only from
   official public sources, namely school websites and websites of the organs
   running the schools (and their admission portals). Secondary or commercial

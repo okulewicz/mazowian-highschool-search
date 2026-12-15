@@ -133,7 +133,10 @@ browsing, a short readable comparison once chosen.
   notice and a separate voluntary author-support banner with a BuyCoffee link
   above the header; support must not be presented as a transaction. The footer
   links to sources and retains OSM attribution. The
-  data notice distinguishes synthetic data from local-only data; detailed
+  data notice distinguishes synthetic data, unconfirmed terms and explicit
+  local-only restrictions; the exact obsolete owner-decision notice is treated
+  as unknown without changing the existing manifest. Source processing is shown
+  when supplied; detailed
   source names and provenance remain in the sources panel. The header has the app title, "Skąd
   dojeżdżasz?" (point A search) and arrival time; the
   arrival date is the oldest Tuesday within the current WTP feed's service
@@ -196,8 +199,24 @@ browsing, a short readable comparison once chosen.
   "Progi archiwalne" on the school row, with the intake year, threshold kind
   and original source. Records from `piaseczno-thresholds-*` stay in the archive
   even when the school has no published offer. They can be selected in the
-  comparison without affecting current-offer filters or threshold sorting.
+  comparison without affecting current-offer thresholds. Highest/lowest
+  threshold sorting falls back to the newest archive when the current offer has
+  no numeric minimum, using only the same comparable minima as the "Moje punkty"
+  filter; the collapsed school row shows that exact range and year, marking
+  unknown-scale values as approximate.
   Schools that have only archival records remain visible when no class filter is active.
+- The "Moje punkty" filter falls back to the newest historical threshold at
+  school level only when the current offer has no numeric minimum. It does not
+  assign that threshold to a current class; the archive stays separately
+  labelled with its full year, threshold kind and source link. Keep multiple
+  thresholds from the newest cycle separate. Compare records with a known kind
+  and a scale of 200 or null; a null scale is an approximate raw comparison,
+  never a conversion. Warn beside the filter results that it can wrongly exclude
+  schools, even when the affected school is hidden. Known non-200 scales and
+  unknown kinds remain incomparable. If the newest archive cannot be compared, keep the school visible and
+  explain why. This includes schools with no current offer, without presenting
+  their archive as one. In a historical comparison, show the full admission
+  cycle; raw archive values with an unknown scale are not coloured as comparable.
 - Directions (issue #45, classification v2; a proposal awaiting the owner, see
   the open-questions table). `config/profile-tags.json` (version 2, bundled by
   Vite, reviewed like data) holds:

@@ -1,9 +1,7 @@
-"""Build and publish the Warsaw school data for LOCAL use (``schools.json``, ``classes.json``).
+"""Build and publish school data locally (``schools.json``, ``classes.json``).
 
-Owner decision (14 Dec 2026): Warsaw files may be used locally or on the LAN; publishing
-redistributable artifacts stays gated until the reuse terms are confirmed. So the only
-mode here is ``--local-use-only`` and the manifest says ``distribution: local-only``.
-Do not deploy the data volume publicly while such a version is current.
+Public redistribution stays gated until each source's terms are confirmed.
+The local publishing mode is an operational safeguard, not a source license.
 
 ``run_local`` reads the parser outputs ``plan.json`` and/or ``points.json`` from the input
 directory, builds the two files (ids and coordinates stay frozen from the currently
@@ -35,8 +33,52 @@ import source_artifacts  # noqa: E402
 import warsaw_artifacts  # noqa: E402
 
 FILES = ("schools.json", "classes.json")
-NOTICE = ("Local/LAN use only (owner decision of 14 Dec 2026). The reuse terms of the source files (Warsaw, "
-          "powiat piaseczynski) are not confirmed, so do not redistribute or deploy this data publicly.")
+NOTICE = ("Reuse terms are unconfirmed. Verify every source and its attribution before public redistribution; "
+          "this publisher supports local/LAN use only.")
+PROCESSING = "Dane wyodrębniono i znormalizowano."
+LEGACY_NOTICE = ("Local/LAN use only (owner decision of 14 Dec 2026). The reuse terms of the source files (Warsaw, "
+                 "powiat piaseczynski) are not confirmed, so do not redistribute or deploy this data publicly.")
+LEGACY_SOURCES = {
+    "warsaw-plan-2026-2027", "warsaw-min-points-2026-2027", "omikron-powiat-piaseczynski-2026-2027",
+    "piaseczno-thresholds-county-2024-2025", "piaseczno-thresholds-school-2025-2026",
+}
+
+
+def check_previous_manifest(data_root):
+    path = os.path.join(data_root, "school-data", "current", "manifest.json")
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as source:
+        manifest = json.load(source)
+    if manifest.get("demo") is True:
+        return
+    details = manifest.get("source_details")
+    if not isinstance(details, list) or not all(isinstance(item, dict) for item in details):
+        raise ValueError("unsupported current manifest source details")
+    legacy = manifest.get("notice") == LEGACY_NOTICE and bool(details) and all(
+        item.get("id") in LEGACY_SOURCES and item.get("distribution") == "local-only"
+        and item.get("terms_status") == "unconfirmed" for item in details)
+    if manifest.get("distribution") is not None and not (
+        legacy and manifest["distribution"] == "local-only"
+    ):
+        raise ValueError("unsupported current manifest distribution; refusing to discard it")
+    for item in details:
+        if item.get("terms_status") not in (None, "unconfirmed") or (
+            item.get("distribution") is not None and not legacy
+        ):
+            raise ValueError("unsupported current source terms or distribution; refusing to discard them")
+
+
+def reject_source_terms(value):
+    """Refuse source restrictions this publisher cannot yet retain reliably."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key in ("terms_status", "distribution") and item is not None:
+                raise ValueError("unsupported source metadata %s; refusing to discard it" % key)
+            reject_source_terms(item)
+    elif isinstance(value, list):
+        for item in value:
+            reject_source_terms(item)
 
 
 def read_documents(directory):
@@ -44,6 +86,7 @@ def read_documents(directory):
     for name in FILES:
         with open(os.path.join(directory, name), encoding="utf-8") as f:
             documents[name] = json.load(f)
+        reject_source_terms(documents[name])
         errors = schema_check.validate(documents[name], schema_check.load_schema(name.split(".")[0]))
         if errors:
             raise ValueError("%s does not match the schema: %s" % (name, "; ".join(errors[:5])))
@@ -117,7 +160,8 @@ def describe_sources(classes_document, demo=False):
             "edition": edition,
             "points_kind": pick("points_kind"),
             "terms_status": "synthetic" if demo else "unconfirmed",
-            "distribution": "local-only",
+            "distribution": None,
+            "processing": None if demo else PROCESSING,
         })
     return details
 
@@ -127,7 +171,8 @@ def publish(source_dir, data_root, local_use_only=False, now=None, demo=False):
 
     ``demo`` marks synthetic data: the manifest gets ``demo: true`` and the frontend shows a notice."""
     if not local_use_only:
-        raise PermissionError("only local use is allowed: the reuse terms of the Warsaw files are not confirmed")
+        raise PermissionError("this publisher requires local use: source reuse terms are not confirmed")
+    check_previous_manifest(data_root)
     documents = read_documents(source_dir)
     if demo and {r.get("source") for r in documents["classes.json"]["records"]} != {SYNTHETIC_SOURCE}:
         raise ValueError("--demo accepts only synthetic data (every class record needs source %r)" % SYNTHETIC_SOURCE)
@@ -151,7 +196,7 @@ def publish(source_dir, data_root, local_use_only=False, now=None, demo=False):
             shutil.copyfile(os.path.join(source_dir, name), os.path.join(staging, name))
         manifest = {
             "version": version, "published_at": moment.strftime("%Y-%m-%dT%H:%M:%SZ"), "content_sha256": digest,
-            "schema_version": 1, "distribution": "local-only", "notice": NOTICE,
+            "schema_version": 1, "distribution": None, "notice": NOTICE,
             "sources": documents["classes.json"].get("sources", []),
             "source_details": details,
             "files": {name: {"records": len(documents[name]["records"]), "sha256": file_sha256(os.path.join(staging, name))}
@@ -188,6 +233,8 @@ def seed_documents(work, previous_dir):
         schools = warsaw_artifacts.read_json(os.path.join(directory, "schools.json"))
         classes = warsaw_artifacts.read_json(os.path.join(directory, "classes.json"))
         if schools is not None and classes is not None:
+            reject_source_terms(schools)
+            reject_source_terms(classes)
             return schools, classes
     return None, None
 
@@ -214,8 +261,17 @@ def run_local(input_dir, data_root, fetch=None, local_use_only=True):
     warsaw = os.path.exists(plan) or os.path.exists(points)
     if not (warsaw or offers or thresholds):
         raise FileNotFoundError("no plan.json, points.json, offers/*.json or thresholds/*.json in %s" % input_dir)
+    for path in ([p for p in (plan, points) if os.path.exists(p)] + offers + thresholds):
+        with open(path, encoding="utf-8") as source:
+            reject_source_terms(json.load(source))
     base = os.path.join(data_root, "school-data")
     previous = os.path.join(base, "current")
+    check_previous_manifest(data_root)
+    for name in FILES:
+        path = os.path.join(previous, name)
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as source:
+                reject_source_terms(json.load(source))
     os.makedirs(base, exist_ok=True)
     work = tempfile.mkdtemp(prefix=".build-", dir=base)
     try:
@@ -251,7 +307,7 @@ def main(argv):
     parser.add_argument("--data-root", required=True, help="data volume root (contains school-data/)")
     parser.add_argument("--photon", help="Photon base URL; without it no coordinates are looked up")
     parser.add_argument("--local-use-only", action="store_true",
-                        help="required: the Warsaw files' terms are unconfirmed, the result is for local/LAN use only")
+                        help="required: local publishing only; verify source terms before any public use")
     args = parser.parse_args(argv)
     if not args.local_use_only:
         parser.error("--local-use-only is required (public publication stays gated until the terms are confirmed)")

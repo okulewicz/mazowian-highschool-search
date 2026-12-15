@@ -10,8 +10,8 @@ owner decisions](ARCHITECTURE.md).
 [Buy me a coffee and support the project](https://buycoffee.to/okulewicz)
 
 The repository contains code, not school data. Each operator builds the school
-data locally from official sources whose reuse terms are not confirmed, so they
-are for local/LAN use only and are never committed or redistributed.
+data locally from official sources whose reuse terms are not confirmed. They
+are never committed or publicly redistributed without verifying those terms.
 
 ## Status
 
@@ -138,7 +138,7 @@ is limited to 8 GB; the Photon index build peaks at about 6 GB).
 
 4. **Fetch and parse the school sources.** The fetchers download nothing
    without `--terms-confirmed`; pass it only after accepting the sources' terms
-   for your own local use (owner decision of 14 Dec 2026: local/LAN use only).
+   for your own local use.
    Each runs once in an ordinary Chromium: the Warsaw admission plan page and
    minimum-points article, and one Omikron session that opens each school with
    pauses. A 403, CAPTCHA or changed layout stops the run and is never worked
@@ -161,7 +161,7 @@ is limited to 8 GB; the Photon index build peaks at about 6 GB).
    `2026/2027` is your choice and is recorded in the output. Details:
    [school-details brief](components/school-details/ARCHITECTURE.md).
 
-   **Optional: official Piaseczno thresholds (local/LAN only).** Save the
+   **Optional: official Piaseczno thresholds (reuse terms unconfirmed).** Save the
    [county XLS](https://piaseczno.pl/wp-content/uploads/2025/02/Punkty-zakwalifikowanych-rekrutacja-zasadnicza-2024-4.xls)
    and [Technikum Nr 1 HTML](https://t1piaseczno.edupage.org/a/zasady-rekrutacji?eqa=dGV4dD10ZXh0L3RleHQxNCZzdWJwYWdlPTEmc2tnZHllYXI9MjAyNg%3D%3D)
    under `$d\raw` as `piaseczno.xls` and `piaseczno.html`, respectively. Keep the
@@ -191,7 +191,8 @@ is limited to 8 GB; the Photon index build peaks at about 6 GB).
    running Photon (powiat piaseczyński schools have coordinates from the
    source), validates them against the schemas and switches
    `school-data/current` atomically, keeping the previous version. The manifest
-   is marked `distribution: local-only`. `--no-deps` leaves the running
+   records unknown distribution as `null`; this is not permission for public
+   use. `--no-deps` leaves the running
    geocoder unchanged. A re-run keeps school IDs and coordinates of the current
    version.
 
@@ -205,6 +206,10 @@ is limited to 8 GB; the Photon index build peaks at about 6 GB).
    Set point A on the map or by address, filter the classes, add profiles to
    the tray and choose "Pokaż na mapie i policz dojazd". "Źródła danych" lists
    each source with its retrieval date.
+
+   The current Polish Trains graph must not be deployed publicly: PKP PLK's
+   processing notification has not been sent ([issue #30](https://github.com/okulewicz/mazowian-highschool-search/issues/30)).
+   Sending it requires the owner's separate authorization.
 
 The commands are reproducible, but the data are only as current as the source
 files: the city and powiat pages change during the admission cycle, so a later
@@ -391,16 +396,16 @@ parsers and publication are described in the
 [school-details brief](components/school-details/ARCHITECTURE.md) and school
 IDs and geocoding in the
 [school-discovery brief](components/school-discovery/ARCHITECTURE.md). The
-source files' reuse terms are not confirmed, so downloaded files, parser
-output and the published data volume are local/LAN only: never commit,
-upload or deploy them publicly. Build them with steps 4-5 of
+source files' reuse terms are not confirmed: never commit, upload or deploy
+downloaded files, parser output or the data volume publicly without checking
+each source's terms. Build them locally with steps 4-5 of
 [Getting started](#b-full-local-build-with-real-school-data).
 
 The same parser output can also be loaded into the demo stack of path A: set
 `SCHOOL_DATA_INPUT_DIR` as in step 5 and run `school-data-real` (no coordinates)
 or `school-data-real-geocoded` (coordinates from the full stack's running
 Photon, joined through the `mazowian-highschool-local` network) in place of
-`school-data-demo`. The page labels the data as synthetic or local-only, lists
+`school-data-demo`. The page labels synthetic data or unconfirmed terms, lists
 sources in "Źródła danych" and shows the source and retrieval date per class.
 
 ## Tests and cached snapshots

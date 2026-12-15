@@ -9,6 +9,11 @@ All notable changes to this project are documented here, following
 
 - Repository release skills now follow SemVer, reserve `1.0.0` for the first
   stable release, and keep unreleased changes under Keep a Changelog categories.
+- Record the owner's clarification on source labels and the outstanding PKP PLK
+  processing notification in the architecture decisions and component briefs.
+- Keep unconfirmed school-source distribution unknown instead of applying the
+  superseded owner-only restriction; display source processing and preserve
+  explicit restrictions. Public reuse remains subject to source verification.
 - Prototype UI: combine the prototype and data notices, highlight community
   support above the header, and compact the filter column.
 - Describe the support appeal as help for the author rather than the project.
@@ -32,6 +37,9 @@ All notable changes to this project are documented here, following
 
 - Permit packaging an existing geocoder index after an identical OSM snapshot
   is retrieved again, and serialize competing packagers for the same image tag.
+- Use the newest comparable historical minima for threshold sorting and show
+  those exact values, their year, and unknown-scale uncertainty in the collapsed
+  school row when the current offer has no numeric minimum.
 - Keep the map popup's close control from covering school names.
 - Queue routing bursts and retry rate-limited requests instead of treating
   normal parallel routing as a server error.
@@ -58,8 +66,12 @@ All notable changes to this project are documented here, following
 - Official historical thresholds for the Piaseczno county schools: the
   2024/25 main-round qualified candidates and the 2025/26 admitted minima from
   Technikum Nr 1. The local school catalog preserves the year, threshold kind
-  and source, and the school view shows a separate selectable archive rather
-  than applying past cutoffs to the current offer.
+  and source, and the school view shows a separate selectable archive. When
+  current offers have no numeric threshold, the newest archive can filter at
+  school level with a known kind. Unknown scales are compared approximately
+  without normalization, with a warning that schools may be wrongly excluded;
+  no threshold is assigned to current classes. Historical
+  comparisons show the full cycle and leave unknown-scale values uncoloured.
 - Frontend Nginx serves the Hostido PKI validation path from a read-only
   host-directory mount (`PKI_VALIDATION_DIR`); the validation file stays
   outside the repository and container image.

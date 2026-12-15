@@ -1,14 +1,15 @@
 # Transport data refresh process
 
 Status: local refresh, tile generation and scheduling implemented; regional
-operation and rollback remain unverified. External redistribution is approved
-only for OSM-derived tiles and data (ODbL share-alike accepted); WTP and Polish
-Trains terms are still unapproved for redistribution (regional feeds: see below).
+operation and rollback remain unverified. OSM-derived tiles and data may be
+redistributed with ODbL attribution and share-alike; WTP terms and the
+conditions for Polish Trains require separate review (regional feeds: see below).
 Read [the main architecture](../../ARCHITECTURE.md) first.
 
 The owner approved local use of WTP Warsaw, WKD, and Polish Trains GTFS from
-mkuran.pl, and requested weekly map-data updates. External redistribution of
-GTFS-derived data is not approved by that decision. Self-hosted map tiles are
+mkuran.pl, and requested weekly map-data updates. That earlier decision does not
+itself establish redistribution rights or impose a `local-only` label on other
+sources. Self-hosted map tiles are
 generated from the Geofabrik snapshot for the frontend.
 The `docker-compose.wkd.yml` configuration uses only OSM and CC0
 WKD data; the default configuration also includes the regional feeds below. The separate `docker-compose.wtp.yml` adds WTP for local use at the
@@ -74,7 +75,10 @@ PKP PLK's reuse terms (<https://bip.plk-sa.pl/ponowne-wykorzystywanie>), where
 no separate terms apply, require citing the exact source, creation time and
 acquisition time, and informing PKP PLK about the processing. No notification
 has been sent; sending it is an owner decision (see the open-questions table).
-Publishing regional data remains unapproved.
+The owner's clarification of 15 Dec 2026 distinguishes this unmet condition
+from an outright prohibition. Do not publicly deploy the current graph,
+which contains Polish Trains, before the applicable conditions are met (#30).
+Other sources' unverified terms remain unconfirmed.
 
 `candidate_refresh.py` is an isolated optional importer: it requires explicit
 registry approval, writes under `candidate-feeds`, and is not invoked by the

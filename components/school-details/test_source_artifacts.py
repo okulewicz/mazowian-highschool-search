@@ -150,7 +150,8 @@ class PublishOffersTest(unittest.TestCase):
             self.assertTrue(any(label.startswith("informatora o ofercie (Omikron") and label.endswith("2026/27")
                                 for label in labels), labels)
             self.assertEqual(len(labels), 3)
-            self.assertTrue(all(s["distribution"] == "local-only" for s in manifest["source_details"]))
+            self.assertTrue(all(s["distribution"] is None for s in manifest["source_details"]))
+            self.assertTrue(all(s["terms_status"] == "unconfirmed" for s in manifest["source_details"]))
 
     def test_offers_alone_never_seed_from_published_demo_data(self):
         with tempfile.TemporaryDirectory() as tmp:

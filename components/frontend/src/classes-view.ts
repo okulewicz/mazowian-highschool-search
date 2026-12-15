@@ -9,8 +9,8 @@ import {
   cacheRouteGeometry, itineraryStats, parseResponse, routeGeometryKey, routeQuery, validPoint, type Point,
 } from "./route";
 import {
-  NO_FILTERS, buildSchools, filterSchools, isApproximate, isMissingThreshold, locationNote, parseEnvelope, sortSchools, thresholdRange,
-  thresholdText, travelBurden, travelMinutes, travelText,
+  NO_FILTERS, buildSchools, filterSchools, historicalThresholdFilter, isApproximate, isMissingThreshold, latestHistoricalThresholds,
+  comparableHistoricalThresholds, locationNote, parseEnvelope, sortSchools, thresholdRange, thresholdText, travelBurden, travelMinutes, travelText,
   type ClassView, type Filters, type SchoolType, type SchoolView, type SortKey, type Travel,
 } from "./school-classes";
 import type { MapSchool } from "./school-map";
@@ -177,8 +177,9 @@ function classTable(
       const t = item.threshold;
       const numbers = [t.min, t.median, t.max].map((value) => (value === null ? "-" : pl(value))).join(" · ");
       threshold.append(text("span", t.min === null && t.median === null && t.max === null ? "brak liczby" : numbers, t.min === null ? "warning" : "points"));
-      threshold.title = thresholdText(t);
-      if (historical) threshold.append(text("span", thresholdText(t), "muted small"));
+      const description = thresholdText(t, historical ? item.schoolYear ?? t.year : t.year, historical);
+      threshold.title = description;
+      if (historical) threshold.append(text("span", description, "muted small"));
       else if (t.note) threshold.append(text("span", `uwaga: ${t.note}`, "muted small"));
       if (specialization?.standout.includes(item.id)) threshold.append(text("span", "wyraźnie wyżej niż reszta szkoły", "badge hot"));
       const margin = pointsMargin(myPoints, item);
@@ -234,8 +235,17 @@ function schoolRow(
   const points = document.createElement("div");
   points.className = "col-points";
   const range = thresholdRange((total ?? school).classes);
-  points.append(text("span", range ? (range.lo === range.hi ? `${pl(range.lo)} pkt` : `${pl(range.lo)}-${pl(range.hi)} pkt`)
-    : school.historicalClasses.length ? "progi archiwalne" : "brak progów", range ? "points" : "muted"));
+  const latestArchive = latestHistoricalThresholds(school);
+  const archiveYear = latestArchive.map((item) => item.schoolYear ?? item.threshold.year).find((year) => year !== null);
+  const comparableArchive = comparableHistoricalThresholds(school);
+  const archiveRange = thresholdRange(comparableArchive);
+  const archiveApproximate = comparableArchive.some((item) => item.threshold.scale === null);
+  const pointsText = range
+    ? (range.lo === range.hi ? `${pl(range.lo)} pkt` : `${pl(range.lo)}-${pl(range.hi)} pkt`)
+    : archiveRange
+      ? `${archiveRange.lo === archiveRange.hi ? `${pl(archiveRange.lo)} pkt` : `${pl(archiveRange.lo)}-${pl(archiveRange.hi)} pkt`} · ${archiveYear ?? "rok nieznany"}${archiveApproximate ? " (orientacyjnie; skala nieznana)" : ""}`
+      : archiveYear ? `progi archiwalne ${archiveYear}` : school.historicalClasses.length ? "progi archiwalne" : "brak progów";
+  points.append(text("span", pointsText, range || archiveRange ? "points" : "muted"));
   points.append(thresholdBar((total ?? school).classes, options.myPoints));
   const count = text("div", `${school.classes.length}${total && total.classes.length !== school.classes.length ? ` z ${total.classes.length}` : ""} ${school.classes.length === 1 ? "klasa" : "klas"}`, "col-count");
   const travel = document.createElement("div");
@@ -272,6 +282,18 @@ function schoolRow(
         : missingThresholdNotice("p", "warning"));
     }
     body.append(classTable(school, total, handlers, config, options.myPoints, options.specialization));
+  }
+  if (options.myPoints !== null && !school.classes.some((item) => item.threshold.min !== null)) {
+    const archiveFilter = historicalThresholdFilter(school, options.myPoints);
+    if (archiveFilter.state !== "none") {
+      const period = `${archiveFilter.year ?? "rok nieznany"}; ${archiveFilter.kinds.join(", ") || "rodzaj nieznany"}`;
+      const note = archiveFilter.state === "unknown"
+        ? `Najnowsze progi archiwalne (${period}) mają nieporównywalną skalę, nieznany rodzaj lub wartość minimalną. Szkoła pozostaje w wynikach; progi nie są przypisane do obecnych oddziałów.`
+        : `Moje punkty filtrują szkołę na podstawie najnowszego archiwum (${period}), nie na podstawie progów obecnych oddziałów.`
+          + (archiveFilter.hasUnknownScale ? " Nieznaną skalę porównuję orientacyjnie bez przeliczania; wynik może być błędny." : "")
+          + (archiveFilter.hasUncomparable ? " Wpisy o innej znanej skali, nieznanym rodzaju lub bez minimum nie są porównywane." : "");
+      body.append(text("p", note, archiveFilter.state === "unknown" || archiveFilter.hasUnknownScale ? "warning small" : "muted small"));
+    }
   }
   if (school.historicalClasses.length) {
     const archive = document.createElement("section");
@@ -538,9 +560,10 @@ export async function setupClassesView(context: Context) {
   function render() {
     const filters = readFilters();
     const times = selectedTravel();
-    const shown = sortSchools(filterSchools(schools, filters, times), el<HTMLSelectElement>("f-sort").value as SortKey, times);
+    const shown = sortSchools(filterSchools(schools, filters, times), el<HTMLSelectElement>("f-sort").value as SortKey, times, schools);
     status.textContent = `Szkoły: ${shown.length} z ${schools.length}` +
       (shown.length > MAX_RENDERED ? ` (pokazano pierwsze ${MAX_RENDERED}, zawęź filtry).` : ".");
+    el<HTMLElement>("points-filter-warning").hidden = filters.myPoints === null;
     list.hidden = view !== "list";
     const head = document.createElement("div");
     head.className = "list-head";

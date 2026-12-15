@@ -37,9 +37,11 @@ function comparisonLanguages(item: ClassView): string {
 }
 
 // Margin of the user's points over last round's minimum; context, not a prediction.
-export function pointsMargin(myPoints: number | null | undefined, item: ClassView): string | null {
+export function pointsMargin(myPoints: number | null | undefined, item: ClassView, historical = false): string | null {
   if (myPoints == null) return null;
-  if (item.threshold.min === null) return "brak progu do porównania";
+  if (item.threshold.min === null || (historical && (item.threshold.scale !== 200 || item.threshold.kind === null))) {
+    return "brak progu do porównania";
+  }
   const margin = Math.round((myPoints - item.threshold.min) * 10) / 10;
   const text = String(Math.abs(margin)).replace(".", ",");
   return margin >= 0 ? `${text} pkt powyżej zeszłorocznego minimum` : `${text} pkt poniżej zeszłorocznego minimum`;
@@ -63,6 +65,9 @@ function noteStats(note: string | null): Set<Stat> {
 }
 
 const hasNumbers = (t: CompareEntry["item"]["threshold"]) => t.min !== null || t.median !== null || t.max !== null;
+const isHistorical = ({ school, item }: CompareEntry) => school.historicalClasses.some((record) => record.id === item.id);
+const thresholdYear = (entry: CompareEntry) => isHistorical(entry)
+  ? entry.item.schoolYear ?? entry.item.threshold.year : entry.item.threshold.year;
 
 // Black below 100 points; a soft green (100) - yellow (150) - red (200) background with dark text, clamped above 200.
 export function scoreStyle(value: number): { color: string; background: string | null } {
@@ -74,23 +79,38 @@ export function scoreStyle(value: number): { color: string; background: string |
 
 // Three numeric threshold rows for one year: values of another or an unknown year are never shown under it.
 function thresholdRows(entries: CompareEntry[], headers: string[]) {
-  const years = entries.flatMap(({ item: { threshold } }) => (hasNumbers(threshold) && threshold.year ? [threshold.year] : []));
+  const years = entries.flatMap((entry) => {
+    const year = thresholdYear(entry);
+    return hasNumbers(entry.item.threshold) && year ? [year] : [];
+  });
   const year = years.sort().at(-1) ?? null;
   const notes: string[] = [];
-  const marked = entries.map(({ item: { threshold } }, index) => {
+  const marked = entries.map((entry, index) => {
+    const { item } = entry;
+    const { threshold } = item;
+    const historical = isHistorical(entry);
+    const itemYear = thresholdYear(entry);
     const column = `${NOTE_MARK} Kolumna ${index + 1} (${headers[index]}): `;
-    if (year !== null && hasNumbers(threshold) && threshold.year !== year) {
-      const why = threshold.year ? `próg z roku ${threshold.year}` : "rok progu nieznany";
-      notes.push(`${column}${why}, więc nie wpisano go w wiersze ${year}. ${thresholdText(threshold)}`);
+    if (year !== null && hasNumbers(threshold) && itemYear !== year) {
+      const why = itemYear ? `próg z roku ${itemYear}` : "rok progu nieznany";
+      notes.push(`${column}${why}, więc nie wpisano go w wiersze ${year}. ${thresholdText(threshold, itemYear, historical)}`);
       return { shown: false, stats: new Set<Stat>(STATS.map(([, stat]) => stat)) };
     }
     if (threshold.note) notes.push(`${column}uwaga ze źródła: ${threshold.note}.`);
+    if (historical && hasNumbers(threshold) && threshold.scale !== 200) {
+      notes.push(`${column}skala nieznana lub nieporównywalna; wartości pokazano bez przeliczenia.`);
+    }
     return { shown: true, stats: noteStats(threshold.note) };
   });
   const rows: CompareRow[] = STATS.map(([short, stat]) => {
     const values = entries.map(({ item }, index) => (marked[index].shown ? item.threshold[stat] : null));
     // Values above 200 without a known 200-point scale are not comparable results: shown raw but not coloured.
-    const scores = values.map((value, index) => (value !== null && (value <= 200 || entries[index].item.threshold.scale === 200) ? value : null));
+    const scores = values.map((value, index) => {
+      const { item } = entries[index];
+      const comparable = isHistorical(entries[index]) ? item.threshold.scale === 200
+        : value !== null && (value <= 200 || item.threshold.scale === 200);
+      return value !== null && comparable ? value : null;
+    });
     return {
       label: `Próg${year ? ` ${year}` : ""} ${short}`,
       scores,
@@ -126,7 +146,8 @@ export function compareTable(entries: CompareEntry[], options: CompareOptions = 
     ["Klasa dwujęzyczna", ({ item }) => (item.bilingual ? "tak" : "nie")],
     ["Miejsca", ({ item }) => decimal(item.seats)],
     [THRESHOLDS, () => ""],
-    ...(options.myPoints != null ? [["Twoje punkty a próg", ({ item }: CompareEntry) => pointsMargin(options.myPoints, item)!] as [string, (entry: CompareEntry) => string]] : []),
+    ...(options.myPoints != null ? [["Twoje punkty a próg", (entry: CompareEntry) =>
+      pointsMargin(options.myPoints, entry.item, isHistorical(entry))!] as [string, (entry: CompareEntry) => string]] : []),
     ["Profil szkoły", ({ school }) => options.profiles?.get(school.id) ?? "za mało progów, by ocenić"],
     ["Dojazd komunikacją", ({ school, travel }) => travelText(school, travel?.transit)],
     ["Dojazd rowerem", ({ school, travel }) => travelText(school, travel?.bike)],
@@ -140,6 +161,8 @@ export function compareTable(entries: CompareEntry[], options: CompareOptions = 
   const warnings = [
     kinds.size > 1 ? "Progi zakwalifikowanych i przyjętych (lub o nieznanym rodzaju) to różne wielkości - nie porównuj ich wprost." : null,
     years.size > 1 ? "Progi pochodzą z różnych lat." : null,
+    entries.some((entry) => isHistorical(entry) && hasNumbers(entry.item.threshold) && entry.item.threshold.scale !== 200)
+      ? "Skala archiwalnych progów nie jest potwierdzona jako 200 punktów; surowe wartości nie są przeliczane ani kolorowane jako porównywalne." : null,
     entries.some(({ school }) => school.provisional) ? "Część danych jest niezweryfikowana (identyfikator wstępny lub niejednoznaczny)." : null,
   ].filter((warning) => warning !== null);
   return {
