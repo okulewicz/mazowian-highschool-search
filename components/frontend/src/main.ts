@@ -5,7 +5,7 @@ import { oldestTuesdayForWtp, scheduleSummary } from "./sources";
 import { MIN_QUERY_LENGTH, normalizeQuery, searchAddress, type Candidate } from "./geocode";
 import { mapStyle } from "./map-style";
 import { setupClassesView } from "./classes-view";
-import type { SchoolType } from "./school-classes";
+import { groupMapSchools, MAP_SCHOOL_TYPES, type MapSchool } from "./school-map";
 import { loadSchoolManifest, renderProvenance } from "./provenance-view";
 import "./style.css";
 
@@ -318,14 +318,32 @@ const schoolIcons = [
     const legend = document.querySelector<HTMLElement>(`[data-school-symbol="${type}"]`);
     if (!legend) throw new Error(`Brak symbolu legendy: ${type}`);
     legend.style.backgroundImage = `url("${canvas.toDataURL()}")`;
-    return { type, image: context.getImageData(0, 0, 64, 64) };
+    return { type, color, canvas, image: context.getImageData(0, 0, 64, 64) };
   });
+const schoolIconVariants = new Map(schoolIcons.map((icon) => [icon.type, icon]));
+for (let mask = 1; mask < 1 << MAP_SCHOOL_TYPES.length; mask++) {
+  const types = MAP_SCHOOL_TYPES.filter((_, index) => mask & (1 << index));
+  if (types.length < 2) continue;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Nie można przygotować ikon wspólnych lokalizacji.");
+  context.beginPath(); context.arc(32, 32, 30, 0, Math.PI * 2); context.clip();
+  const width = 64 / types.length;
+  types.forEach((type, index) => {
+    const icon = schoolIconVariants.get(type)!;
+    context.fillStyle = icon.color;
+    context.fillRect(index * width, 0, width, 64);
+    context.drawImage(icon.canvas, index * width, (64 - width) / 2, width, width);
+  });
+  const type = types.join("-");
+  schoolIconVariants.set(type, { type, color: "", canvas, image: context.getImageData(0, 0, 64, 64) });
+}
 whenStyle(() => {
-  for (const { type, image } of schoolIcons) map.addImage(`school-${type}`, image, { pixelRatio: 2 });
+  for (const { type, image } of schoolIconVariants.values()) map.addImage(`school-${type}`, image, { pixelRatio: 2 });
   map.addSource("catalog", { type: "geojson", data: emptyCollection() });
   map.addLayer({ id: "catalog", type: "symbol", source: "catalog", layout: {
-    "icon-image": ["match", ["get", "schoolType"], "liceum", "school-liceum",
-      "technikum", "school-technikum", "branzowa", "school-branzowa", "school-unknown"],
+    "icon-image": ["concat", "school-", ["get", "schoolType"]],
     "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.6, 14, 1],
     "icon-allow-overlap": true,
   } });
@@ -338,15 +356,20 @@ whenStyle(() => {
     paint: { "line-color": ["get", "color"], "line-width": 4, "line-opacity": 0.85, "line-dasharray": [2, 2] } });
   map.on("click", "catalog", (event) => {
     const feature = event.features?.[0];
-    const id = feature?.properties?.id;
-    if (typeof id !== "string" || feature?.geometry.type !== "Point") return;
+    const raw = feature?.properties?.schools;
+    if (typeof raw !== "string" || feature?.geometry.type !== "Point") return;
+    const schools = JSON.parse(raw) as Pick<MapSchool, "id" | "name" | "detail">[];
     const box = document.createElement("div");
-    box.append(Object.assign(document.createElement("strong"), { textContent: String(feature.properties?.name ?? "") }));
-    const detail = String(feature.properties?.detail ?? "");
-    if (detail) box.append(Object.assign(document.createElement("p"), { textContent: detail }));
-    const show = Object.assign(document.createElement("button"), { type: "button", textContent: "Pokaż w tabeli", className: "secondary" });
-    show.addEventListener("click", () => catalogClick?.(id));
-    box.append(show);
+    if (schools.length > 1) box.append(Object.assign(document.createElement("p"), {
+      textContent: "Wspólny adres; przynależność do zespołu nie jest potwierdzona.",
+    }));
+    for (const school of schools) {
+      box.append(Object.assign(document.createElement("strong"), { textContent: school.name }));
+      if (school.detail) box.append(Object.assign(document.createElement("p"), { textContent: school.detail }));
+      const show = Object.assign(document.createElement("button"), { type: "button", textContent: "Pokaż w tabeli", className: "secondary" });
+      show.addEventListener("click", () => catalogClick?.(school.id));
+      box.append(show);
+    }
     new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(feature.geometry.coordinates as [number, number]).setDOMContent(box).addTo(map);
   });
   map.on("mouseenter", "catalog", () => { map.getCanvas().style.cursor = "pointer"; });
@@ -355,11 +378,14 @@ whenStyle(() => {
 
 let comparedMarkers: maplibregl.Marker[] = [];
 const schoolMap = {
-  setCatalog(points: { id: string; name: string; detail: string; schoolType: SchoolType | null; latitude: number; longitude: number }[]) {
+  setCatalog(points: MapSchool[]) {
+    const groups = groupMapSchools(points);
     whenStyle(() => (map.getSource("catalog") as maplibregl.GeoJSONSource | undefined)?.setData({
       type: "FeatureCollection",
-      features: points.map(({ id, name, detail, schoolType, latitude, longitude }) => ({
-        type: "Feature", properties: { id, name, detail, schoolType }, geometry: { type: "Point", coordinates: [longitude, latitude] },
+      features: groups.map(({ items, types, latitude, longitude }) => ({
+        type: "Feature", properties: {
+          schools: JSON.stringify(items.map(({ id, name, detail }) => ({ id, name, detail }))), schoolType: types.join("-"),
+        }, geometry: { type: "Point", coordinates: [longitude, latitude] },
       })),
     }));
   },

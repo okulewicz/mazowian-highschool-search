@@ -72,6 +72,38 @@ test("school popup close button does not cover its title", async ({ page }) => {
   await expect(popup).toHaveCount(0);
 });
 
+test("schools at the same full address share a mixed icon and remain individually selectable", async ({ page }) => {
+  const schools = JSON.parse(await readFile(new URL("./fixtures/schools.synthetic.json", import.meta.url), "utf8"));
+  const classes = JSON.parse(await readFile(new URL("./fixtures/classes.synthetic.json", import.meta.url), "utf8"));
+  for (const [index, school] of schools.records.entries()) {
+    Object.assign(school, { city: "Warszawa", street: "Testowa", number: "1",
+      lat: index === 1 ? null : 52.24, lon: index === 1 ? null : 20.98 });
+  }
+  const ids = new Set(schools.records.map((school: { school_id: string }) => school.school_id));
+  classes.records = classes.records.filter((row: { school_id: string }) => ids.has(row.school_id));
+  await page.route("**/data/schools.json", (route) => route.fulfill({ json: schools }));
+  await page.route("**/data/classes.json", (route) => route.fulfill({ json: classes }));
+  await page.goto("/");
+  await expect(page.locator("#schools-status")).toContainText("Szkoły: 3 z 3");
+  const legend = page.locator('[aria-label="Legenda mapy"]');
+  await expect(legend.locator(".school-symbol")).toHaveCount(4);
+  await page.waitForTimeout(2000);
+  await page.locator("#map canvas").click();
+  const popup = page.locator(".maplibregl-popup");
+  await expect(popup).toContainText("Wspólny adres");
+  await expect(popup.getByRole("button", { name: "Pokaż w tabeli" })).toHaveCount(3);
+  await popup.getByRole("button", { name: "Pokaż w tabeli" }).nth(1).click();
+  await expect(page.locator('#schools-list [data-id="wola-liceum-testowe-1"] summary')).toBeFocused();
+  schools.records = schools.records.filter((school: { school_type: string }) => school.school_type !== "LO");
+  classes.records = classes.records.filter((row: { school_id: string }) => row.school_id !== "wola-liceum-testowe-1");
+  await page.reload();
+  await expect(page.locator("#schools-status")).toContainText("Szkoły: 2 z 2");
+  await expect(legend.locator(".school-symbol")).toHaveCount(4);
+  await page.waitForTimeout(2000);
+  await page.locator("#map canvas").click();
+  await expect(popup.getByRole("button", { name: "Pokaż w tabeli" })).toHaveCount(2);
+});
+
 test("uses a versioned archive and renders labels without remote glyphs", async ({ page }) => {
   const requests: string[] = [];
   await page.addInitScript(() => {

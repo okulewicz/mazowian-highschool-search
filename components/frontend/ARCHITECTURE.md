@@ -270,6 +270,11 @@ browsing, a short readable comparison once chosen.
   either the filtered school list or the compared schools, according to the
   active middle tab. Bounds are updated when those points change, not on
   unrelated rerenders.
+  Schools with the same complete city, street and number share one marker,
+  split by the visible school types; the popup retains a link to each school
+  and says that the shared address does not establish formal complex membership.
+  A school with no coordinates may appear at another school's location only
+  when its complete address matches. Incomplete addresses are not grouped.
   Comparison columns, tray entries and numbered markers follow the selected
   school sort order; multiple classes from the same school keep selection order.
 - Travel time (issue #39): Once point A is set, the frontend automatically

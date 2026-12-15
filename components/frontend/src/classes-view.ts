@@ -13,10 +13,11 @@ import {
   thresholdText, travelBurden, travelMinutes, travelText,
   type ClassView, type Filters, type SchoolType, type SchoolView, type SortKey, type Travel,
 } from "./school-classes";
+import type { MapSchool } from "./school-map";
 import { schoolSpecialization, type Specialization } from "./specialization";
 
 type MapApi = {
-  setCatalog: (points: { id: string; name: string; detail: string; schoolType: SchoolType | null; latitude: number; longitude: number }[]) => void;
+  setCatalog: (points: MapSchool[]) => void;
   onCatalogClick: (handler: (id: string) => void) => void;
   setCompared: (points: { label: string; title: string; color: string; latitude: number; longitude: number }[]) => void;
   setRoutes: (lines: { color: string; mode: "transit" | "bike"; coordinates: [number, number][] }[]) => void;
@@ -552,11 +553,12 @@ export async function setupClassesView(context: Context) {
       travel: { transit: travel.transit.get(school.id), bike: travel.bike.get(school.id) },
       specialization: specializations.get(school.id) ?? null,
     })));
-    context.map.setCatalog(shown.flatMap((school) => school.lat !== null && school.lon !== null ? [{
+    context.map.setCatalog(shown.map((school) => ({
       id: school.id, name: school.name, schoolType: school.schoolType, latitude: school.lat, longitude: school.lon,
+      locationKey: school.locationKey, precision: school.precision,
       detail: [specializations.get(school.id)?.text, (() => { const r = thresholdRange(school.classes); return r ? `progi ${pl(r.lo)}-${pl(r.hi)} pkt` : null; })(),
         isApproximate(school) ? "lokalizacja przybliżona" : null].filter((part) => part).join(" · "),
-    }] : []));
+    })));
     renderTray();
     renderCompare(filters.myPoints);
     const mapSchools = view === "list" ? shown : comparedSchools();

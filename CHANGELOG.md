@@ -11,6 +11,7 @@ All notable changes to this project are documented here, following
   support above the header, and compact the filter column.
 - Fit the map to the active list or comparison and point A, distinguish school
   types on the map, and apply the selected school sort to comparison columns.
+- Show schools sharing a complete address with a combined map symbol.
 - Calculate up to ten school routes concurrently.
 - Remove arbitrary point-to-point controls; show current schedule and privacy
   details in sources and retain transit and bicycle school routes locally

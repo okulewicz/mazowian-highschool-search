@@ -28,6 +28,7 @@ export type SchoolView = {
   id: string; name: string; knownSchool: boolean; district: string | null; street: string | null;
   // addressFromOsm: the house number/postcode were filled from OpenStreetMap, not the official source.
   address: string | null; addressFromOsm: boolean; schoolType: SchoolType | null; lat: number | null; lon: number | null;
+  locationKey: string | null;
   // geocode_precision of the coordinates ("poi", "source", or an approximate value such as "street").
   precision: string | null; provisional: boolean; website: string | null;
   // Aggregate admission-plan rows hidden because per-class rows exist for the same year.
@@ -175,10 +176,12 @@ export function buildSchools(
     const lon = typeof school?.lon === "number" && Math.abs(school.lon) <= 180 ? school.lon : null;
     const street = str(school?.street);
     const city = str(school?.city);
-    const address = street ? [street, str(school?.number)].filter((part) => part).join(" ") + (city ? `, ${city}` : "") : null;
+    const number = str(school?.number);
+    const address = street ? [street, number].filter((part) => part).join(" ") + (city ? `, ${city}` : "") : null;
     return {
       id, name: str(school?.name) ?? id, knownSchool: !!school, district: districtOf(school), street, address,
       addressFromOsm: address !== null && school?.address_source === "geocoder",
+      locationKey: city && street && number ? JSON.stringify([city, street, number].map(fold)) : null,
       schoolType: type, lat: lat !== null && lon !== null ? lat : null, lon: lat !== null && lon !== null ? lon : null,
       precision: lat !== null && lon !== null ? str(school?.geocode_precision) : null,
       provisional: flags.includes("ambiguous_key") || shown.some((row) => row.id_status !== "confirmed"),
