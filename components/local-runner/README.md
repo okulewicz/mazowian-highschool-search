@@ -30,6 +30,11 @@ Run from the repository root. The command builds only a local image; it does
 not register a runner or publish the image:
 
 ```sh
+status=$(git status --porcelain --untracked-files=normal) || exit 1
+if [ -n "$status" ]; then
+  echo "Commit or remove worktree changes before building the runner" >&2
+  exit 1
+fi
 docker build \
   --platform linux/amd64 \
   --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" \
@@ -54,6 +59,9 @@ the trusted release audience.
 On Windows PowerShell, build the same local-only image with:
 
 ```powershell
+$status = @(git status --porcelain --untracked-files=normal)
+if ($LASTEXITCODE -ne 0) { throw 'Could not check the worktree' }
+if ($status.Count -gt 0) { throw 'Commit or remove worktree changes before building the runner' }
 $revision = (git rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0) { throw 'Could not resolve the source revision' }
 docker build --platform linux/amd64 --build-arg "SOURCE_REVISION=$revision" `
@@ -135,7 +143,7 @@ The launcher verifies the private token-file permissions and local Linux
 Docker socket. The Windows launcher requires Docker Desktop's local Linux
 named-pipe context, checks it resolves to Linux, and determines the socket's
 group ID without changing daemon permissions. Both launchers resolve the fixed
-local image tag to a content-addressed image ID, check its pinned runner
+local image tag to a content-addressed image ID, check its title, pinned runner
 version, full commit SHA and omission of the OCI source-link label, then start
 a read-only, non-root, disposable container. Only a private temporary copy of
 the token, the local Docker socket and a temporary work directory are mounted;

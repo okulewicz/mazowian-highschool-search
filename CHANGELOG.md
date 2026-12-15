@@ -13,7 +13,12 @@ All notable changes to this project are documented here, following
 - Verified repeat restores and an opt-in geocoder image manifest check for
   future digest-pinned release deployments.
 
-## [1.0.0] - 2026-12-15
+### Fixed
+
+- Prevent the release frontend from exposing an existing local school catalog
+  through the shared data volume by default.
+
+## [1.0.0] - 2026-12-16
 
 ### Added
 
@@ -318,6 +323,9 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- Reject geocoder transport roots outside the data volume and build bundled
+  images from the validated immutable local base image ID.
+- Pin frontend and browser-test base images by digest for repeatable builds.
 - Permit packaging an existing geocoder index after an identical OSM snapshot
   is retrieved again, and serialize competing packagers for the same image tag.
 - Use the newest comparable historical minima for threshold sorting and show

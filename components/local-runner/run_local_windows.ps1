@@ -211,10 +211,11 @@ try {
     }
     $labels = $parts[1] | ConvertFrom-Json
     $revision = $labels.'org.opencontainers.image.revision'
-    if ($labels.'org.opencontainers.image.version' -cne $RunnerVersion -or
+    if ($labels.'org.opencontainers.image.title' -cne "Mazowian local release runner" -or
+        $labels.'org.opencontainers.image.version' -cne $RunnerVersion -or
         $revision -notmatch "^[0-9a-f]{40}$" -or
         $labels.PSObject.Properties.Name -contains "org.opencontainers.image.source") {
-        throw "Local runner image version, revision or provenance labels are invalid."
+        throw "Local runner image title, version, revision or provenance labels are invalid."
     }
     $imageId = $parts[0]
 

@@ -42,10 +42,10 @@ separate files mounted as runtime secrets; do not put them in the repository or
 an image.
 
 The external Docker volume must already contain the OTP graph, transport
-manifest, map tiles and any locally prepared school catalog at the paths used
-by the local deployment. School data with unconfirmed redistribution terms is
-not included in the images. A missing catalog is shown as missing data. Use
-the OSM snapshot recorded by the geocoder image for matching map tiles.
+manifest and map tiles at the paths used by the local deployment. This release
+Compose configuration masks any local school catalog, so the frontend shows
+missing school data. Use the OSM snapshot recorded by the geocoder image for
+matching map tiles.
 Release publication belongs to the separate private release repository. New
 GHCR packages must remain private and must not inherit access from the public
 application repository.

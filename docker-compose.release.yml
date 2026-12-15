@@ -7,6 +7,9 @@ services:
       - "${FRONTEND_BIND_ADDRESS:-127.0.0.1}:${FRONTEND_TLS_PORT:-8443}:8443"
     volumes:
       - transport-data:/data:ro
+      - type: tmpfs
+        target: /data/school-data
+        read_only: true
       - ./components/frontend/nginx-tls.conf:/etc/nginx/tls.conf:ro
     secrets:
       - tls_certificate

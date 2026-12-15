@@ -124,8 +124,13 @@ The image points Photon at `/opt/photon/index`, so the existing read-only
 manifest checksum and copies the immutable index to the writable `/work`
 volume before starting Photon.
 
-The package job pins its Python and Docker CLI base images by digest. The image
-build uses `--pull=false --network=none`. It smoke-tests the resulting image
+The package job pins its Python and Docker CLI base images by digest. It resolves
+the runtime tag to an immutable local image ID before validating its configuration
+and uses that ID for the build. The build uses Docker's legacy builder because
+BuildKit does not resolve a local image ID in `FROM`; it passes `--pull=false`
+and `--network=none`. The legacy builder is deprecated; if it is unavailable,
+packaging fails instead of falling back to an unverified mutable tag. The job
+smoke-tests the resulting image
 in an isolated container on Docker's `none` network before
 assigning the requested local image tag. It never pushes an image or creates
 a Git tag or release. The image contains the OSM-derived search database under

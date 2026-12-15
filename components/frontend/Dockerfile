@@ -1,4 +1,4 @@
-FROM node:22.15.0-alpine AS build
+FROM node:22.15.0-alpine@sha256:ad1aedbcc1b0575074a91ac146d6956476c1f9985994810e4ee02efd932a68fd AS build
 WORKDIR /app
 COPY components/frontend/package.json components/frontend/package-lock.json ./
 RUN npm ci
@@ -10,14 +10,14 @@ WORKDIR /app
 COPY components/frontend/routing-queue/ ./
 RUN GO111MODULE=off go test ./... && CGO_ENABLED=0 GO111MODULE=off go build -trimpath -o /routing-queue .
 
-FROM mcr.microsoft.com/playwright:v1.66.0-noble AS e2e
+FROM mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe AS e2e
 WORKDIR /app
 COPY components/frontend/package.json components/frontend/package-lock.json ./
 RUN npm ci
 COPY components/frontend/ ./
 CMD ["npm", "run", "test:e2e"]
 
-FROM nginx:1.28.0-alpine
+FROM nginx:1.28.0-alpine@sha256:30f1c0d78e0ad60901648be663a710bdadf19e4c10ac6782c235200619158284
 ARG REVISION=unknown
 LABEL org.opencontainers.image.revision=$REVISION \
       org.mazowian.source_repository="https://github.com/okulewicz/mazowian-highschool-search"
