@@ -161,6 +161,10 @@ browsing, a short readable comparison once chosen.
   published `0` is treated as missing, never shown. "Zakwalifikowanych" and
   "przyjętych" thresholds (`points_kind`) are labelled separately; `Laureat` is
   a source note. Thresholds are context, not a prediction.
+- Older, confirmed records with official thresholds are shown separately in
+  "Progi archiwalne" on the school row, with the intake year, threshold kind
+  and original source. They can be selected in the comparison without being
+  assigned to today's classes. Current offer filters and sorting are unchanged.
 - Directions (issue #45, classification v2; a proposal awaiting the owner, see
   the open-questions table). `config/profile-tags.json` (version 2, bundled by
   Vite, reviewed like data) holds:

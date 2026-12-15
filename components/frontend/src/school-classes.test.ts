@@ -57,6 +57,23 @@ test("joins classes to schools, keeps only the newest school year and flags unve
   assert.equal(orphan.name, "unknown-school-9");
 });
 
+test("keeps verified historical thresholds separate from the current offer and filters", () => {
+  const school = { school_id: "school", flags: [] };
+  const current = { school_id: "school", school_year: "2026/2027", class_id: "current", id_status: "confirmed" };
+  const historic = { ...current, school_year: "2025/2026", class_id: "historic", points_year: 2025,
+    min_points: 125, source_kind: "official_public", points_kind: "przyjeci", source_url: "https://example.org/cutoffs" };
+  const [result] = buildSchools([school], [current, historic,
+    { ...historic, class_id: "unverified", id_status: "provisional" },
+    { ...historic, class_id: "unofficial", source_kind: "synthetic" },
+    { ...historic, class_id: "unknown", min_points: 0 },
+  ]);
+  assert.deepEqual(result.classes.map((item) => item.id), ["current"]);
+  assert.deepEqual(result.historicalClasses.map((item) => item.id), ["historic"]);
+  assert.equal(thresholdText(result.historicalClasses[0].threshold), "Próg przyjętych 2025: min 125.");
+  assert.equal(result.historicalClasses[0].sourceUrl, "https://example.org/cutoffs");
+  assert.deepEqual(filterSchools([result], { ...NO_FILTERS, hideNoThreshold: true }), []);
+});
+
 test("outside Warsaw the city stands in for the district", () => {
   const classes = [{ class_id: "p-1", school_id: "piaseczno-lo", school_year: "2026/2027", id_status: "confirmed", class_label_raw: "a" }];
   const [piaseczno] = buildSchools([{ school_id: "piaseczno-lo", name: "LO", city: "Piaseczno", district: null }], classes);

@@ -122,6 +122,24 @@ is limited to 8 GB; the Photon index build peaks at about 6 GB).
    `2026/2027` is your choice and is recorded in the output. Details:
    [school-details brief](components/school-details/ARCHITECTURE.md).
 
+   **Optional: official Piaseczno thresholds (local/LAN only).** Save the
+   [county XLS](https://piaseczno.pl/wp-content/uploads/2025/02/Punkty-zakwalifikowanych-rekrutacja-zasadnicza-2024-4.xls)
+   and [Technikum Nr 1 HTML](https://t1piaseczno.edupage.org/a/zasady-rekrutacji?eqa=dGV4dD10ZXh0L3RleHQxNCZzdWJwYWdlPTEmc2tnZHllYXI9MjAyNg%3D%3D)
+   under `$d\raw` as `piaseczno.xls` and `piaseczno.html`, respectively. Keep the
+   original public URLs and use the actual UTC retrieval times for each file.
+   The job merges the outputs into the offer in step 5, or into the currently
+   published real catalog if `thresholds` is the only input directory.
+
+   ```powershell
+   $xlsRetrieved = (Get-Item "$d\raw\piaseczno.xls").LastWriteTimeUtc.ToString("yyyy-MM-ddTHH:mm:ssZ")
+   $htmlRetrieved = (Get-Item "$d\raw\piaseczno.html").LastWriteTimeUtc.ToString("yyyy-MM-ddTHH:mm:ssZ")
+   New-Item -ItemType Directory -Force "$d\input\thresholds" | Out-Null
+   docker run --rm -v "${PWD}:/r:ro" -v "${d}:/out" -w /r python:3.12-slim sh -ec "pip install -q -r components/school-details/requirements.txt; python components/school-details/piaseczno_thresholds.py county /out/raw/piaseczno.xls /out/input/thresholds/piaseczno-county.json --retrieved-at $xlsRetrieved; python components/school-details/piaseczno_thresholds.py school /out/raw/piaseczno.html /out/input/thresholds/piaseczno-school.json --retrieved-at $htmlRetrieved"
+   ```
+
+   Use the timestamps above for freshly saved downloads; for copied files use
+   the original retrieval times instead. Do not retry a blocked source.
+
 5. **Publish the school data locally.**
 
    ```powershell

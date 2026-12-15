@@ -133,6 +133,29 @@ test("says so when the classes artifact is not published", async ({ page }) => {
   await expect(page.locator("#schools-status")).toContainText("Brak opublikowanych danych o klasach");
 });
 
+test("shows sourced thresholds in the archive and keeps a historical comparison selection", async ({ page }) => {
+  const classes = JSON.parse(await fixture("classes"));
+  classes.records.push({
+    school_id: "wola-liceum-testowe-1", class_id: "archive-a", class_label_raw: "Dawny profil testowy",
+    school_year: "2025/2026", id_status: "confirmed", min_points: 127.5, points_kind: "przyjeci", points_year: 2025,
+    source_kind: "official_public", source_url: "https://example.org/official",
+  });
+  await page.route("**/data/classes.json", (route) => route.fulfill({ json: classes }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
+  await page.goto("/");
+  const archive = page.locator(".historical-thresholds").filter({ hasText: "Dawny profil testowy" });
+  await expect(archive).toContainText("Próg przyjętych 2025: min 127,5.");
+  await expect(archive.getByRole("link", { name: "źródło" })).toHaveAttribute("href", "https://example.org/official");
+  const checkbox = archive.getByRole("checkbox", { name: "Porównaj: Dawny profil testowy" });
+  await checkbox.check();
+  await expect(page.locator("#tray-list")).toContainText("Dawny profil testowy");
+  await expect(page.getByText("Wybrane klasy zapisano lokalnie w tej przeglądarce.")).toBeVisible();
+  await page.reload();
+  await expect(checkbox).toBeChecked();
+  await page.locator("#compare-open").click();
+  await expect(page.locator("#compare-table").getByRole("row", { name: /^Próg 2025 min/ })).toContainText("127,5");
+});
+
 test("explains the required local WTP configuration when the active manifest lacks WTP", async ({ page }) => {
   await page.route("**/sources/manifest.json", (route) => route.fulfill({ json: { sources: [
     { kind: "static-gtfs", id: "wkd", service_valid_from: "2026-01-01", service_valid_to: "2026-12-12" },

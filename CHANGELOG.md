@@ -21,6 +21,11 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- Official historical thresholds for the Piaseczno county schools: the
+  2024/25 main-round qualified candidates and the 2025/26 admitted minima from
+  Technikum Nr 1. The local school catalog preserves the year, threshold kind
+  and source, and the school view shows a separate selectable archive rather
+  than applying past cutoffs to the current offer.
 - Frontend comparison: selected classes persist in browser IndexedDB across
   reloads and remain removable/clearable; selection has no fixed six-class cap,
   numbered colors no longer repeat after six entries, the tray scrolls

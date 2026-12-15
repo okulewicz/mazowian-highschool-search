@@ -33,6 +33,7 @@ export type SchoolView = {
   // Aggregate admission-plan rows hidden because per-class rows exist for the same year.
   plan: { seats: number | null; groups: number | null } | null;
   classes: ClassView[];
+  historicalClasses: ClassView[];
 };
 export type TravelStats = { transfers: number | null; walkMinutes: number | null; waitMinutes: number | null };
 export type Travel = ({ minutes: number; onFootOnly?: boolean } & Partial<TravelStats>) | { status: "noroute" | "error" | "nocoords" };
@@ -135,7 +136,7 @@ function classView(record: Record<string, unknown>, type: SchoolType | null, ind
   };
 }
 
-// One school per school_id; only its newest school year is listed.
+// One school per school_id; only its newest school year is in the current offer.
 // A Warsaw school has a district; outside Warsaw the city stands in for it (filter and place line).
 const districtOf = (school: Record<string, unknown> | undefined): string | null =>
   str(school?.district) ?? (str(school?.city) !== "Warszawa" ? str(school?.city) : null);
@@ -159,6 +160,11 @@ export function buildSchools(
     const detailed = current.filter((row) => str(row.class_code) !== null);
     const aggregate = detailed.length ? current.filter((row) => str(row.class_code) === null) : [];
     const shown = detailed.length ? detailed : current;
+    const history = rows.filter((row) => {
+      const year = str(row.school_year);
+      return year !== null && year < newest && row.source_kind === "official_public"
+        && row.id_status === "confirmed" && !isMissingThreshold(threshold(row));
+    }).sort((a, b) => String(b.school_year).localeCompare(String(a.school_year)));
     const sum = (key: string) => aggregate.some((row) => positive(row[key]) !== null)
       ? aggregate.reduce((total, row) => total + (positive(row[key]) ?? 0), 0) : null;
     const flags = strings(school?.flags);
@@ -176,6 +182,7 @@ export function buildSchools(
       website: safeUrl(school?.website_url),
       plan: aggregate.length ? { seats: sum("seats"), groups: sum("groups_count") } : null,
       classes: shown.map((row, index) => classView(row, type, index, config)),
+      historicalClasses: history.map((row, index) => classView(row, type, shown.length + index, config)),
     };
   }).sort((a, b) => a.name.localeCompare(b.name, "pl"));
 }

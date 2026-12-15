@@ -408,6 +408,19 @@ legend are skipped; any other non-empty row goes to `unparsed`.
 - Neither source is an Omikron offer. Use only the aggregate values with their
   own year and attribution; do not ingest individual applicant lists. Reuse
   terms for public redistribution remain unconfirmed (local/LAN only).
+- `piaseczno_thresholds.py county|school INPUT OUTPUT --retrieved-at TIMESTAMP`
+  parses the saved public XLS or HTML offline. An unexpected layout or unreadable
+  row prevents publication. The county reports a mean, not a median: keep it in
+  raw evidence, leave `median_points` null, and keep repeated profile labels as
+  separate records. The school reports minima only and distinguishes groups
+  by second language when stated.
+- `publish_school_data.py --input DIR` merges `DIR/thresholds/*.json` after
+  offers or into the current catalog on its own. It uses the registry's existing
+  school ID only on a unique county/city/full address/school type match.
+  Unmatched or ambiguous schools stop publication rather than creating duplicate
+  schools or guessing. Historical rows keep their own intake year and source;
+  they do not fill threshold columns on current Omikron offer rows. The
+  [frontend](../frontend/ARCHITECTURE.md) shows them under archive.
 
 ## Source adapter: Nabor PCSS (issues #54, #55)
 
