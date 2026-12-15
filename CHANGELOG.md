@@ -9,6 +9,11 @@ All notable changes to this project are documented here, following
 
 - Record the owner's clarification on source labels and the outstanding PKP PLK
   processing notification in the architecture decisions and component briefs.
+- Record the decision to prepare an isolated transport candidate without Polish
+  Trains, and document the verified WTP terms and the remaining freshness and
+  processing-disclosure gaps; add the ZTM terms link and processing statement
+  to WTP-enabled source configurations for a future refresh; keep the active
+  graph unchanged.
 - Keep unconfirmed school-source distribution unknown instead of applying the
   superseded owner-only restriction; display source processing and preserve
   explicit restrictions. Public reuse remains subject to source verification.

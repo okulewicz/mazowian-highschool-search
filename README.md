@@ -77,8 +77,9 @@ is limited to 8 GB; the Photon index build peaks at about 6 GB).
    The route date is derived from WTP, so all route calculations (including
    cycling) require a configuration containing that feed, such as the WTP or
    Polish Trains overlay. Without WTP, the frontend reports that no date is
-   available and sends no routing requests. WTP and Polish Trains are
-   approved for local use only and have their own attribution and terms; read
+   available and sends no routing requests. WTP and Polish Trains have
+   separate source terms; WTP permits public results subject to conditions,
+   which this prototype has not fully demonstrated. Read
    [Local Docker deployment](#local-docker-deployment) before using them.
 
 2. **Transport data, tiles and OTP graph.** The update job downloads into the
@@ -199,17 +200,30 @@ update and the processing of the data; Siedlce and GPA publish no terms, and
 their notices say so. The unofficial Żyrardów feed is not used. See the
 [transport-data brief](components/transport-data/ARCHITECTURE.md). The
 `docker-compose.wkd.yml` overlay keeps WKD only.
-Optional local configurations add WTP Warsaw and Polish Trains. The owner
-approved local use, not redistribution. Warsaw's
-detailed terms could not be retrieved (HTTP 403); PKP PLK and Koleje
-Mazowieckie have separate conditions. Do not publish these data or assume
-legal compliance from the local prototype.
-The [source index](https://mkuran.pl/gtfs/) credits Mikołaj Kuranowski and
-requires displaying all Warsaw `attributions.txt` entries, including ZTM
-Warszawa and OpenStreetMap contributors. Polish Trains identifies PKP PLK
-and Koleje Mazowieckie terms separately. The application preserves feed
-attributions and retrieval timestamps; these alone do not establish compliance
-with all provider terms.
+Optional local configurations add WTP Warsaw and Polish Trains. The ZTM terms
+page was manually reviewed on 15 Dec 2026: §6 permits publishing processed
+results in external applications subject to §5's currentness and responsibility
+conditions. The ZTM BIP also requires disclosing the source, information
+creation and acquisition times, and processing. The
+[source index](https://mkuran.pl/gtfs/) requires displaying every Warsaw
+`attributions.txt` entry and identifies ODbL for bus shapes.
+
+The active Warsaw snapshot was retrieved on 13 Dec 2026, has feed version
+`2026-12-13 00:15:24`, and covers service through 12 Jan 2027. Its complete
+`attributions.txt` is preserved in the manifest and displayed by the
+interface. However, the manifest and interface do not expose that feed version
+as an information-creation time or explicitly describe processing; no
+source-modification time was recorded. The upstream index says listed feeds
+should be current but provides them as-is without warranty. WKD's cached
+calendar ended on 12 Dec 2026. A separate local graph was built from the
+existing snapshot with only Polish Trains removed, retaining WKD, WTP/Warsaw,
+and OSM; it is isolated and is not served by the frontend. The active graph
+still contains Polish Trains. Neither graph is ready for public deployment:
+WTP's conditions are not all established, and regional GTFS and school-source
+terms remain separate open questions. The WTP source configurations now add
+the ZTM terms URL and a processing/results statement for the next explicit
+refresh; neither the active snapshot nor the candidate snapshot was refreshed
+or modified.
 
 The [Getting started](#b-full-local-build-with-real-school-data) steps select
 these configurations with `COMPOSE_FILE`. With it set, check the active graph
