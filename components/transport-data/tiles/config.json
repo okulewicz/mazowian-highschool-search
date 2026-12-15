@@ -36,7 +36,7 @@
   "settings": {
     "minzoom": 5,
     "maxzoom": 16,
-    "basezoom": 14,
+    "basezoom": 16,
     "include_ids": false,
     "compress": "gzip",
     "name": "Mazowieckie OSM",

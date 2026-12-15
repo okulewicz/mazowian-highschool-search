@@ -25,7 +25,7 @@ No project backend, accounts, or server-side project storage.
   OTP v2.10 routing interface. Join catalogs on stable `school_id`.
 - Map tiles: read the versioned local OSM PMTiles artifact produced by
   `transport-data` from `current/manifest.json` and `current/map.pmtiles`.
-  The manifest declares PMTiles v3/Mapbox Vector Tiles, zooms 5–14, source
+  The manifest declares PMTiles v3/Mapbox Vector Tiles, zooms 5–16, source
   checksum, renderer/configuration identity, and attribution. Consume with a
   PMTiles-capable vector-tile renderer and a frontend-owned style. The local
   deployment serves tiles through the frontend; never fall back to bulk
@@ -41,9 +41,12 @@ No project backend, accounts, or server-side project storage.
   and simply show no markers until the update job regenerates them.
 - The frontend-owned `src/map-style.ts` can be changed independently of the
   tile generator; its source layers and properties must match the existing
-  tile schema. MapLibre 5.24 generates glyphs locally when the style omits a
-  glyph URL, using the browser's sans-serif font; appearance depends on the
-  device. No external font or tile service is contacted.
+  tile schema. Road classes use graded casing/fill widths through zoom 19;
+  footways and paths appear as a thin dashed hint from zoom 15. Bridge and
+  tunnel attributes distinguish their casings, and explicit one-way tags show
+  direction arrows from zoom 15. MapLibre 5.24 generates glyphs locally when
+  the style omits a glyph URL, using the browser's sans-serif font; appearance
+  depends on the device. No external font or tile service is contacted.
 - The client fetches the tile manifest at page load and requests the
   immutable versioned archive with its output SHA-256 in the URL. HTML and
   the legacy `current` archive are not stored, while Vite's content-hashed assets

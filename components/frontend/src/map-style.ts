@@ -26,6 +26,11 @@ const PATH_CLASSES = ["footway", "path", "pedestrian", "steps", "cycleway", "bri
 const widthByZoom = ([at10, at14, at19]: [number, number, number]) =>
   ["interpolate", ["exponential", 1.5], ["zoom"], 10, at10, 14, at14, 19, at19] as never;
 
+const widthWithExtra = (
+  widths: [number, number, number],
+  extra: number,
+): [number, number, number] => [widths[0] + extra, widths[1] + extra, widths[2] + extra];
+
 const roadLayer = (group: RoadGroup, part: "casing" | "fill"): LayerSpecification => ({
   id: `road-${group.id}-${part}`,
   type: "line",
@@ -37,6 +42,22 @@ const roadLayer = (group: RoadGroup, part: "casing" | "fill"): LayerSpecificatio
   paint: {
     "line-color": part === "fill" ? group.fillColor : group.casingColor,
     "line-width": widthByZoom(part === "fill" ? group.fill : group.casing),
+  },
+});
+
+const roadFeatureCasing = (group: RoadGroup, feature: "bridge" | "tunnel"): LayerSpecification => ({
+  id: `road-${group.id}-${feature}-casing`,
+  type: "line",
+  source: "local",
+  "source-layer": "transportation",
+  minzoom: group.minzoom,
+  filter: ["all", ["in", ["get", "class"], ["literal", group.classes]], ["has", feature]],
+  layout: { "line-join": "round" },
+  paint: {
+    "line-color": feature === "bridge" ? "#8f6c3e" : "#78736d",
+    "line-width": widthByZoom(widthWithExtra(group.casing, feature === "bridge" ? 1 : 1.4)),
+    "line-gap-width": widthByZoom(group.casing),
+    ...(feature === "tunnel" ? { "line-dasharray": [1.5, 1.2] } : {}),
   },
 });
 
@@ -56,10 +77,38 @@ const PATH_LAYER: LayerSpecification = {
   },
 };
 
+const ONEWAY_LAYER: LayerSpecification = {
+  id: "road-oneway-arrows",
+  type: "symbol",
+  source: "local",
+  "source-layer": "transportation",
+  minzoom: 15,
+  filter: ["in", ["get", "oneway"], ["literal", ["yes", "true", "1", "-1"]]],
+  layout: {
+    "symbol-placement": "line",
+    "symbol-spacing": 160,
+    "text-field": ["case", ["==", ["get", "oneway"], "-1"], "←", "→"],
+    "text-font": ["sans-serif"],
+    "text-size": 13,
+    "text-rotation-alignment": "map",
+    "text-keep-upright": false,
+  },
+  paint: {
+    "text-color": "#545454",
+    "text-halo-color": "#fffdf9",
+    "text-halo-width": 1.5,
+  },
+};
+
 const ROAD_LAYERS: LayerSpecification[] = [
   PATH_LAYER,
   ...ROAD_GROUPS.map((group) => roadLayer(group, "casing")),
   ...ROAD_GROUPS.map((group) => roadLayer(group, "fill")),
+  ...ROAD_GROUPS.flatMap((group) => [
+    roadFeatureCasing(group, "bridge"),
+    roadFeatureCasing(group, "tunnel"),
+  ]),
+  ONEWAY_LAYER,
 ];
 
 export function mapStyle(tileUrl: string): StyleSpecification {

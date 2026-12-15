@@ -200,12 +200,11 @@ All notable changes to this project are documented here, following
 
 ### Changed
 
-- Map roads (work in progress): road styling is graded by class with widths
-  that keep growing up to zoom 19, footways and paths are a thin dashed layer
-  from zoom 15, and tiles now reach zoom 16 with `oneway`, `bridge`, `tunnel`,
-  `layer`, `lanes` and `service` attributes on `transportation`. Highway
-  classes outside the styled set are no longer written to tiles, and each
-  class has its own first zoom.
+- Map roads: graded widths grow through zoom 19, footways and paths are shown
+  as a thin dashed layer from zoom 15, bridge/tunnel casings and one-way
+  direction arrows use OSM tags, and transportation tiles reach zoom 16.
+  Transportation features retain `oneway`, `bridge`, `tunnel`, `layer`,
+  `lanes` and `service` where present; unstyled highway classes are omitted.
 
 - Frontend comparison: one language per line with the leading bilingual
   language marked, and separate transit and cycling rows with short times and

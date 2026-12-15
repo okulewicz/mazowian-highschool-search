@@ -115,13 +115,21 @@ it on acceptability and it is low priority, so it is skipped.
 The tile schema (layers `place`, `transportation`, `waterway`, `water`,
 `landuse`, `building` and `poi`) is defined in `tiles/process.lua` and
 `tiles/config.json`; the frontend brief documents how `poi` is consumed.
+`transportation.class` is limited to the road/path classes used by the
+frontend. It carries optional `name`, `service`, `oneway`, `bridge`, `tunnel`,
+`layer` and `lanes` attributes; per-class minimum zooms keep smaller roads and
+paths out of small-scale tiles. The frontend uses bridge/tunnel casing and
+one-way arrows when those source attributes are present.
 
 The tile generator uses a checksum-verified local OSM snapshot and a pinned
 Tilemaker image without network access. It produces PMTiles v3 with Mapbox
-Vector Tiles for zooms 5–14. The versioned manifest records source and input
-checksums, renderer and configuration identity, attribution and output
-checksum. A matching existing version is checked before reuse; generation
-failure leaves the previous current pointer intact.
+Vector Tiles for zooms 5–16; Tilemaker's `settings.basezoom` must be at least
+`settings.maxzoom`. Generating directly at zoom 16 can increase build time,
+memory use and archive size compared with overzooming zoom-14 tiles. The
+versioned manifest records source and input checksums, renderer and
+configuration identity, attribution and output checksum. A matching existing
+version is checked before reuse; generation failure leaves the previous
+current pointer intact.
 
 ## Approved OSM source
 
