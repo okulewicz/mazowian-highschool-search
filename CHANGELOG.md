@@ -13,6 +13,11 @@ All notable changes to this project are documented here, following
 - Verified repeat restores and an opt-in geocoder image manifest check for
   future digest-pinned release deployments.
 
+### Changed
+
+- Record that release locks require a pull request and manual merge in the
+  private release repository.
+
 ### Fixed
 
 - Keep private review records out of release bundles and retain only a

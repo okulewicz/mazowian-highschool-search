@@ -124,9 +124,12 @@ The planned initializer image is private and digest-pinned, with entrypoint
 `/app/components/school-data-format/schemas` files. Its command is
 `restore --bundle /bundle/bundle.tar --data-root /volume/releases/VERSION --expected-sha256 EXTERNAL_SHA256`.
 The separately verified release record supplies the image digest and external
-tar digest; validate `VERSION` as one safe path component. This image and its
-Compose integration have not been built or published. Mounting the versioned
-symlink and its sibling correctly is an integration requirement.
+tar digest; validate `VERSION` as one safe path component. The owner decided
+that the release lock is submitted to the private release repository through a
+pull request and merged manually, never written automatically to master. The
+intended remote deployment is then only `docker compose up -d`. This image and
+its Compose integration have not been built or published. Mounting the
+versioned symlink and its sibling correctly is an integration requirement.
 
 The separately pinned geocoder image must support `GEOCODER_EXPECTED_MANIFEST`
 and read the restored `release-metadata/geocoder-manifest.json`; it then
