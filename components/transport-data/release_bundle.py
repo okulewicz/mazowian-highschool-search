@@ -23,8 +23,9 @@ FILES = (
     "graph.obj", "graph-manifest.json", "build-config.json",
     "pipeline-build-config.json", "map.pmtiles", "tiles-manifest.json",
     "transport-manifest.json", "schools.json", "classes.json",
-    "school-manifest.json", "geocoder-manifest.json", "review.json",
+    "school-manifest.json", "geocoder-manifest.json", "attestation.json",
 )
+DATA_FILES = tuple(name for name in FILES if name != "attestation.json")
 MAX_METADATA = 16 * 1024 * 1024
 MAX_FILE = 20 * 1024 * 1024 * 1024
 HASH = re.compile(r"[0-9a-f]{64}")
@@ -122,14 +123,13 @@ def reject_restrictions(value):
             reject_restrictions(item)
 
 
-def validate_documents(paths, *, source_root=None):
+def validate_documents(paths, *, source_root=None, review=None):
     graph = json_file(paths["graph-manifest.json"])
     transport = json_file(paths["transport-manifest.json"])
     tiles = json_file(paths["tiles-manifest.json"])
     school = json_file(paths["school-manifest.json"])
     geocoder = json_file(paths["geocoder-manifest.json"])
-    review = json_file(paths["review.json"])
-    if any(item.get("schema_version") != 1 for item in (graph, transport, tiles, school, geocoder, review)):
+    if any(item.get("schema_version") != 1 for item in (graph, transport, tiles, school, geocoder)):
         fail("unsupported manifest or review schema")
     if graph.get("transport_snapshot_id") != transport.get("snapshot_id"):
         fail("graph and transport snapshot differ")
@@ -236,6 +236,11 @@ def validate_documents(paths, *, source_root=None):
     school_keys = {record["school_id"] for record in documents["schools.json"]["records"]}
     if any(record["school_id"] not in school_keys for record in documents["classes.json"]["records"]):
         fail("class references a missing school")
+    if review is None:
+        validate_attestation(json_file(paths["attestation.json"]), paths, graph, indexed)
+        return graph, transport, tiles, school
+    if review.get("schema_version") != 1:
+        fail("unsupported review schema")
     if review.get("transport_manifest_sha256") != sha256(paths["transport-manifest.json"]) or \
        review.get("school_manifest_sha256") != sha256(paths["school-manifest.json"]):
         fail("review does not match the exact source manifests")
@@ -284,6 +289,53 @@ def validate_documents(paths, *, source_root=None):
     return graph, transport, tiles, school
 
 
+ATTESTATION_FIELDS = {
+    "schema_version", "transport_manifest_sha256", "school_manifest_sha256",
+    "graph_sha256", "validated_at", "expires_at", "expired_gtfs_accepted",
+}
+
+
+def validate_attestation(attestation, paths, graph, indexed):
+    if (set(attestation) != ATTESTATION_FIELDS or type(attestation.get("schema_version")) is not int
+            or attestation["schema_version"] != 1):
+        fail("invalid release attestation schema")
+    if (attestation.get("transport_manifest_sha256") != sha256(paths["transport-manifest.json"])
+            or attestation.get("school_manifest_sha256") != sha256(paths["school-manifest.json"])
+            or attestation.get("graph_sha256") != graph["graph_sha256"]):
+        fail("attestation does not match the release data")
+    now = datetime.now(timezone.utc)
+    if timestamp(attestation.get("validated_at")) > now or timestamp(attestation.get("expires_at")) <= now:
+        fail("release attestation is not currently valid")
+    accepted = attestation.get("expired_gtfs_accepted")
+    if not isinstance(accepted, list) or any(not isinstance(item, str) for item in accepted):
+        fail("invalid expired GTFS approvals")
+    eligible = {key for key, source in indexed.items() if source["kind"] == "static-gtfs" and key != "warsaw"}
+    if len(accepted) != len(set(accepted)) or not set(accepted).issubset(eligible):
+        fail("invalid expired GTFS approvals")
+    for key, source in indexed.items():
+        if source["kind"] == "static-gtfs" and date.fromisoformat(source["service_valid_to"]) < now.date():
+            if key == "warsaw":
+                fail("expired WTP feed cannot meet the currentness condition")
+            if key not in accepted:
+                fail(f"expired feed not explicitly accepted: {key}")
+
+
+def make_attestation(review, transport):
+    eligible = {source["id"] for source in transport["sources"]
+                if source["kind"] == "static-gtfs" and source["id"] != "warsaw"}
+    return {
+        "schema_version": 1,
+        "transport_manifest_sha256": review["transport_manifest_sha256"],
+        "school_manifest_sha256": review["school_manifest_sha256"],
+        "graph_sha256": review["graph_sha256"],
+        "validated_at": datetime.now(timezone.utc).isoformat(),
+        "expires_at": min(timestamp(entry["expires_at"]) for entry in review["sources"]).isoformat(),
+        "expired_gtfs_accepted": sorted(entry["id"] for entry in review["sources"]
+                                        if entry["domain"] == "transport" and entry["id"] in eligible
+                                        and entry.get("expired_service_accepted") is True),
+    }
+
+
 def pack(root, policy, output):
     root = root.resolve(strict=True)
     if not root.is_dir():
@@ -300,11 +352,16 @@ def pack(root, policy, output):
         "map.pmtiles": tile_dir / "map.pmtiles", "tiles-manifest.json": tile_dir / "manifest.json",
         "transport-manifest.json": transport_dir / "manifest.json",
         "schools.json": school_dir / "schools.json", "classes.json": school_dir / "classes.json",
-        "school-manifest.json": school_dir / "manifest.json", "review.json": policy,
+        "school-manifest.json": school_dir / "manifest.json",
         "geocoder-manifest.json": geocoder_dir / "manifest.json",
     }
     files = {name: regular(path) for name, path in files.items()}
-    _, transport, tiles, school = validate_documents(files, source_root=transport_dir)
+    initial_info = {name: {"sha256": sha256(path), "size": path.stat().st_size} for name, path in files.items()}
+    review = json_file(regular(policy))
+    graph, transport, tiles, school = validate_documents(files, source_root=transport_dir, review=review)
+    attestation = make_attestation(review, transport)
+    validate_attestation(attestation, files, graph, {source["id"]: source for source in transport["sources"]})
+    attestation_bytes = json.dumps(attestation, sort_keys=True, separators=(",", ":")).encode("utf-8")
     if (transport.get("snapshot_id") != transport_id or tiles.get("version") != tile_id
             or school.get("version") != school_id or json_file(files["geocoder-manifest.json"]).get("version") != geocoder_id):
         fail("artifact version does not match its current pointer")
@@ -313,14 +370,23 @@ def pack(root, policy, output):
     if output.resolve().is_relative_to(root):
         fail("bundle must be outside the input data root")
     info = {"schema_version": 1, "files": {
-        name: {"sha256": sha256(path), "size": path.stat().st_size} for name, path in files.items()
+        **initial_info,
+        "attestation.json": {"sha256": hashlib.sha256(attestation_bytes).hexdigest(),
+                             "size": len(attestation_bytes)},
     }}
     fd, temporary = tempfile.mkstemp(prefix=".bundle-", dir=output.parent)
     os.close(fd)
     try:
         with tarfile.open(temporary, "w") as archive:
-            for name in FILES:
-                archive.add(files[name], arcname=name, recursive=False)
+            for name in DATA_FILES:
+                entry = tarfile.TarInfo(name)
+                entry.size = initial_info[name]["size"]
+                entry.mode = 0o644
+                with files[name].open("rb") as source:
+                    archive.addfile(entry, source)
+            entry = tarfile.TarInfo("attestation.json")
+            entry.size = len(attestation_bytes)
+            archive.addfile(entry, io.BytesIO(attestation_bytes))
             content = json.dumps(info, sort_keys=True).encode("utf-8")
             metadata = tarfile.TarInfo("bundle.json")
             metadata.size = len(content)
@@ -430,7 +496,7 @@ def restore(bundle, destination, expected_sha256):
             "transport/snapshots/" + snapshot_id: ("transport-manifest.json",),
             "tiles/versions/" + tile_id: ("map.pmtiles", "tiles-manifest.json"),
             "school-data/versions/" + school_id: ("schools.json", "classes.json", "school-manifest.json"),
-            "release-metadata": ("review.json", "geocoder-manifest.json"),
+            "release-metadata": ("attestation.json", "geocoder-manifest.json"),
         }
         for directory, names in layout.items():
             target = staging / directory

@@ -62,8 +62,11 @@ python components/transport-data/release_bundle.py restore --bundle /bundle/bund
 versioned current pointers for routing, transport, tiles, school-data and
 geocoder. The tar contains the graph, build configurations and manifest,
 transport manifest, tiles and manifest, school files and manifest, geocoder
-manifest, and review record; it contains no raw PBF, GTFS, Photon index,
-projects or secrets. It checks input files against transport checksums, graph
+manifest, and a minimal generated attestation. It does not include the private
+review, raw PBF, GTFS or Photon index. Tar entry ownership and timestamps are
+normalized. The reviewer must ensure that the data and their metadata contain
+no private projects or secrets; the packer cannot generally detect secrets in
+arbitrary input files. It checks input files against transport checksums, graph
 and tile checksums, source identity, the school schemas and references, and
 the OSM checksum shared by graph, tiles and geocoder. It rejects Polish Trains.
 
@@ -84,13 +87,25 @@ timezone-aware `information_created_at`, plus a nonempty `processing_notice`;
 the time and notice must occur in the transport source's visible `attribution`.
 An expired Warsaw feed is refused even if expiration was accepted. These are
 attestations, not a check against the provider. A source's explicit unconfirmed
-terms or `local-only` restriction cannot be overridden by the review. Do not
-put credentials in the review.
+terms or `local-only` restriction cannot be overridden by the review. Keep
+the full review private and do not put credentials in it.
+
+After checking the complete private review, `pack` generates
+`attestation.json` with exactly these fields: `schema_version` (integer 1),
+`transport_manifest_sha256`, `school_manifest_sha256`, and `graph_sha256`
+(lowercase SHA-256 strings), `validated_at` and `expires_at` (UTC ISO 8601
+timestamps), and `expired_gtfs_accepted` (unique approved non-Warsaw GTFS source
+IDs). The expiry is the earliest of all source-review expiries. No reviewer,
+evidence URL, free-text notice or unrecognized review field is copied.
+The attestation is the trusted packer's assertion that it verified the private
+review, not a signature, evidence of reviewer identity, or independent proof
+of rights. Release metadata must authenticate the archive digest separately.
 
 `restore` requires the tar checksum from a separately verified release record,
 not from inside the tar. It copies and checks the archive before reading it,
-rejects unexpected, duplicate or non-regular entries, and revalidates the files
-and review on every invocation. It creates a missing parent directory and
+rejects unexpected, duplicate or non-regular entries, and revalidates the files,
+attestation, dates and feed expiry on every invocation. It cannot independently
+inspect the private review. It creates a missing parent directory and
 atomically publishes a previously nonexistent path as a symlink to a staged
 sibling directory. If that path already exists, it succeeds only when its
 entire directory tree and symlinks match the freshly validated bundle. It

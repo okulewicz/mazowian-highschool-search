@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 import hashlib
 import io
 import json
@@ -135,6 +136,61 @@ class BundleTest(unittest.TestCase):
         self.assertEqual(json.loads((target / "transport" / "current" / "manifest.json").read_text())["snapshot_id"], "snapshot1")
         self.assertFalse((target / "transport" / "current" / "wkd.gtfs.zip").exists())
 
+    def test_policy_fields_and_secrets_never_enter_bundle_or_restored_tree(self):
+        private_values = ("private-reviewer-sentinel", "private-token-sentinel", "private-extra-sentinel")
+        self.review["sources"][0]["reviewer"] = private_values[0]
+        self.review["sources"][0]["evidence_url"] = "https://example.test/terms?token=" + private_values[1]
+        self.review["private_extra"] = {"unrecognized": private_values[2]}
+        self.save_review()
+        expected = bundle.pack(self.root, self.policy, self.output)
+        with tarfile.open(self.output) as archive:
+            self.assertNotIn("review.json", archive.getnames())
+            attestation = json.load(archive.extractfile("attestation.json"))
+            self.assertEqual(set(attestation), bundle.ATTESTATION_FIELDS)
+            for entry in archive:
+                self.assertEqual((entry.uid, entry.gid, entry.uname, entry.gname, entry.mtime),
+                                 (0, 0, "", "", 0))
+                data = archive.extractfile(entry).read()
+                for value in private_values:
+                    self.assertNotIn(value.encode(), data)
+        target = self.base / "restored"
+        bundle.restore(self.output, target, expected)
+        self.assertFalse((target / "release-metadata" / "review.json").exists())
+        self.assertEqual(json.loads((target / "release-metadata" / "attestation.json").read_text()), attestation)
+        for path in target.resolve().rglob("*"):
+            if path.is_file() and not path.is_symlink():
+                for value in private_values:
+                    self.assertNotIn(value.encode(), path.read_bytes())
+
+    def test_restore_refuses_invalid_or_expired_public_attestation(self):
+        bundle.pack(self.root, self.policy, self.output)
+        with tarfile.open(self.output) as archive:
+            entries = {entry.name: archive.extractfile(entry).read() for entry in archive}
+        original = json.loads(entries["attestation.json"])
+        for index, (field, value, error) in enumerate((
+            ("private_extra", "must not be accepted", "attestation schema"),
+            ("expires_at", "2020-01-01T00:00:00Z", "not currently valid"),
+            ("expired_gtfs_accepted", ["not-a-source"], "expired GTFS approvals"),
+            ("graph_sha256", "0" * 64, "does not match"),
+        )):
+            attestation = dict(original, **{field: value})
+            changed = dict(entries)
+            changed["attestation.json"] = json.dumps(attestation).encode()
+            info = json.loads(changed["bundle.json"])
+            info["files"]["attestation.json"] = {
+                "sha256": digest(changed["attestation.json"]),
+                "size": len(changed["attestation.json"]),
+            }
+            changed["bundle.json"] = json.dumps(info).encode()
+            archive_path = self.base / f"changed-{index}.tar"
+            with tarfile.open(archive_path, "w") as archive:
+                for name, content in changed.items():
+                    entry = tarfile.TarInfo(name)
+                    entry.size = len(content)
+                    archive.addfile(entry, io.BytesIO(content))
+            with self.assertRaisesRegex(ValueError, error):
+                bundle.restore(archive_path, self.base / f"restored-{index}", bundle.sha256(archive_path))
+
     def test_cli_pack_and_restore(self):
         executable = Path(bundle.__file__)
         packed = subprocess.run(
@@ -194,7 +250,31 @@ class BundleTest(unittest.TestCase):
             bundle.pack(self.root, self.policy, self.output)
         self.review["sources"][1]["expired_service_accepted"] = True
         self.save_review()
-        bundle.pack(self.root, self.policy, self.output)
+        expected = bundle.pack(self.root, self.policy, self.output)
+        bundle.restore(self.output, self.base / "restored-expired", expected)
+
+    def test_restore_rechecks_feeds_that_expired_after_pack(self):
+        manifest = json.loads(self.transport_manifest.read_text())
+        manifest["sources"][1]["service_valid_to"] = "2030-01-01"
+        write(self.transport_manifest, manifest)
+        self.review["transport_manifest_sha256"] = bundle.sha256(self.transport_manifest)
+        self.save_review()
+        expected = bundle.pack(self.root, self.policy, self.output)
+
+        class FutureDatetime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2040, 1, 1, tzinfo=timezone.utc)
+
+        with mock.patch.object(bundle, "datetime", FutureDatetime):
+            with self.assertRaisesRegex(ValueError, "expired feed not explicitly accepted"):
+                bundle.restore(self.output, self.base / "future", expected)
+        self.review["sources"][1]["expired_service_accepted"] = True
+        self.save_review()
+        accepted = self.base / "accepted.tar"
+        accepted_digest = bundle.pack(self.root, self.policy, accepted)
+        with mock.patch.object(bundle, "datetime", FutureDatetime):
+            bundle.restore(accepted, self.base / "future", accepted_digest)
 
     def test_warsaw_requires_currentness_and_visible_processing(self):
         source_file = self.root / "transport" / "current" / "wkd.gtfs.zip"
@@ -218,7 +298,8 @@ class BundleTest(unittest.TestCase):
         write(self.transport_manifest, manifest)
         self.review["transport_manifest_sha256"] = bundle.sha256(self.transport_manifest)
         self.save_review()
-        bundle.pack(self.root, self.policy, self.output)
+        expected = bundle.pack(self.root, self.policy, self.output)
+        bundle.restore(self.output, self.base / "restored-warsaw", expected)
 
     def test_unconfirmed_school_source_and_unsafe_evidence_are_rejected(self):
         manifest = json.loads(self.school_manifest.read_text())
@@ -268,7 +349,7 @@ class BundleTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "externally supplied digest"):
             bundle.restore(self.output, target, "0" * 64)
         self.assertEqual(target.readlink(), original_target)
-        self.review["sources"][0]["reviewer"] = "another reviewer"
+        self.review["sources"][0]["expires_at"] = "2098-01-01T00:00:00Z"
         self.save_review()
         other = self.base / "other.tar"
         other_digest = bundle.pack(self.root, self.policy, other)

@@ -15,6 +15,8 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- Keep private review records out of release bundles and retain only a
+  restricted, expiry-bound publisher attestation.
 - Prevent the release frontend from exposing an existing local school catalog
   through the shared data volume by default.
 
