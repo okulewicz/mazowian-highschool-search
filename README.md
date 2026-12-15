@@ -6,6 +6,9 @@ compare any number of classes side by side and estimate the public-transport
 commute from point A. Everything runs on your machine. See [architecture and
 owner decisions](ARCHITECTURE.md).
 
+☕ [Postaw mi kawę i wesprzyj rozwój projektu](https://buycoffee.to/okulewicz) |
+[Buy me a coffee and support the project](https://buycoffee.to/okulewicz)
+
 The repository contains code, not school data. Each operator builds the school
 data locally from official sources whose reuse terms are not confirmed, so they
 are for local/LAN use only and are never committed or redistributed.
