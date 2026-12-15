@@ -9,6 +9,7 @@ All notable changes to this project are documented here, following
 
 - Prototype UI: combine the prototype and data notices, highlight community
   support above the header, and compact the filter column.
+- Describe the support appeal as help for the author rather than the project.
 - Fit the map to the active list or comparison and point A, distinguish school
   types on the map, and apply the selected school sort to comparison columns.
 - Show schools sharing a complete address with a combined map symbol.

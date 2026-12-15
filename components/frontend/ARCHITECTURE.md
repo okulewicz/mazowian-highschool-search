@@ -118,8 +118,9 @@ Designed for a teenager choosing a school on a desktop: many options while
 browsing, a short readable comparison once chosen.
 
 - Layout (`index.html`, `src/style.css`): a compact yellow prototype and data
-  notice and a separate community-support banner with a BuyCoffee link above
-  the header. The footer links to sources and retains OSM attribution. The
+  notice and a separate voluntary author-support banner with a BuyCoffee link
+  above the header; support must not be presented as a transaction. The footer
+  links to sources and retains OSM attribution. The
   data notice distinguishes synthetic data from local-only data; detailed
   source names and provenance remain in the sources panel. The header has the app title, "Skąd
   dojeżdżasz?" (point A search) and arrival time; the
