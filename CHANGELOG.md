@@ -26,6 +26,11 @@ All notable changes to this project are documented here, following
 - A shared issue-driven development skill for Claude Code, Copilot and
   OpenCode, covering a `grill-with-docs` interview, draft PRs, CI, Lite review,
   merge, issue closure and local deployment with isolated UX/UI previews.
+- Official historical thresholds for the Piaseczno county schools: the
+  2024/25 main-round qualified candidates and the 2025/26 admitted minima from
+  Technikum Nr 1. The local school catalog preserves the year, threshold kind
+  and source, and the school view shows a separate selectable archive rather
+  than applying past cutoffs to the current offer.
 - Frontend Nginx serves the Hostido PKI validation path from a read-only
   host-directory mount (`PKI_VALIDATION_DIR`); the validation file stays
   outside the repository and container image.
@@ -228,6 +233,16 @@ All notable changes to this project are documented here, following
 
 ### Changed
 
+- Map place labels: cities and towns now use larger zoom-scaled text and get
+  placement priority over village and smaller-settlement labels.
+- Map roads: graded widths grow through zoom 19, footways and paths are shown
+  as a thin dashed layer from zoom 15, bridges and tunnels keep ordinary
+  road-class styling, one-way direction arrows use OSM tags, and transportation
+  tiles reach zoom 16. OSM school markers and labels are omitted from the
+  basemap and legend; catalog schools and OSM stops remain.
+  Transportation features retain `oneway`, `bridge`, `tunnel`, `layer`,
+  `lanes` and `service` where present; unstyled highway classes are omitted.
+
 - Frontend comparison: one language per line with the leading bilingual
   language marked, and separate transit and cycling rows with short times and
   optional details. School and tray commute summaries no longer repeat the
@@ -263,6 +278,8 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- Link to the exact Warsaw PDF and XLSX in source attribution and make
+  current and historical class sources clickable in the comparison.
 - Warsaw writer: classes whose points-table label lists more than three subjects
   (a pool to choose from) broke the classes schema and stopped publication; they now
   get `extended_subjects: null` and `parse_status: partial`, with the list kept in the label.

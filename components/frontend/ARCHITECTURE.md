@@ -27,25 +27,35 @@ No project backend, accounts, or server-side project storage.
   OTP v2.10 routing interface. Join catalogs on stable `school_id`.
 - Map tiles: read the versioned local OSM PMTiles artifact produced by
   `transport-data` from `current/manifest.json` and `current/map.pmtiles`.
-  The manifest declares PMTiles v3/Mapbox Vector Tiles, zooms 5–14, source
+  The manifest declares PMTiles v3/Mapbox Vector Tiles, zooms 5–16, source
   checksum, renderer/configuration identity, and attribution. Consume with a
   PMTiles-capable vector-tile renderer and a frontend-owned style. The local
   deployment serves tiles through the frontend; never fall back to bulk
   requests to the public OSM tile service.
 - The `poi` layer holds OSM points only: `class` is `school` (`amenity=school`,
   from z11) or `stop` (`highway=bus_stop`, `railway=tram_stop|halt|station`,
-  from z13) with an optional `name`; areas become centroids. The style draws
-  schools as large red and stops as small blue circles, with name labels from
-  z13 (schools) and z15 (stops), and a legend marks both as OSM. These are map
-  features, not the school catalog: catalog schools (stable `school_id`) must
-  use a separate frontend layer with a visibly different marker. Stops are
-  OSM, not GTFS stop IDs. Tiles generated before this layer existed lack it
-  and simply show no markers until the update job regenerates them.
+  from z13) with an optional `name`; areas become centroids. The basemap omits
+  OSM school points and labels; it draws stops as small blue circles with name
+  labels from z15 and shows only stops as OSM in the map legend. These are map
+  features, not the school catalog: catalog schools (stable `school_id`) use a
+  separate frontend layer with a visibly different marker. Stops are OSM, not
+  GTFS stop IDs. Tiles generated before this layer existed lack it and simply
+  show no stop markers until the update job regenerates them.
 - The frontend-owned `src/map-style.ts` can be changed independently of the
   tile generator; its source layers and properties must match the existing
-  tile schema. MapLibre 5.24 generates glyphs locally when the style omits a
-  glyph URL, using the browser's sans-serif font; appearance depends on the
-  device. No external font or tile service is contacted.
+  tile schema. Road classes use graded casing/fill widths through zoom 19;
+  footways and paths appear as a thin dashed hint from zoom 15. Bridges and
+  tunnels use ordinary road-class styling without feature-specific casing,
+  colors or dashes. Explicit one-way tags show direction arrows from zoom 15.
+  Place labels use the existing OSM `place` class for hierarchy: cities and
+  towns get larger zoom-scaled text and placement priority over villages and
+  smaller settlements. Population data is not used; this styling needs no tile
+  regeneration.
+  OSM school points and labels are omitted from the basemap; catalog school
+  markers and OSM stop markers remain. MapLibre 5.24 generates glyphs locally
+  when the style omits a glyph URL, using the browser's sans-serif font;
+  appearance depends on the device. No external font or tile service is
+  contacted.
 - The client fetches the tile manifest at page load and requests the
   immutable versioned archive with its output SHA-256 in the URL. HTML and
   the legacy `current` archive are not stored, while Vite's content-hashed assets
@@ -167,6 +177,12 @@ browsing, a short readable comparison once chosen.
   published `0` is treated as missing, never shown. "Zakwalifikowanych" and
   "przyjętych" thresholds (`points_kind`) are labelled separately; `Laureat` is
   a source note. Thresholds are context, not a prediction.
+- Older, confirmed records with official thresholds are shown separately in
+  "Progi archiwalne" on the school row, with the intake year, threshold kind
+  and original source. Records from `piaseczno-thresholds-*` stay in the archive
+  even when the school has no published offer. They can be selected in the
+  comparison without affecting current-offer filters or threshold sorting.
+  Schools that have only archival records remain visible when no class filter is active.
 - Directions (issue #45, classification v2; a proposal awaiting the owner, see
   the open-questions table). `config/profile-tags.json` (version 2, bundled by
   Vite, reviewed like data) holds:
@@ -218,7 +234,8 @@ browsing, a short readable comparison once chosen.
   district, class, direction, extended subjects/profession, class type,
   language, bilingual, seats, three threshold rows "Próg <rok> min/med/max",
   "your points vs threshold" (when entered), school profile, commute, school
-  year and source. The threshold rows hold numbers only (Polish decimal comma):
+  year and source, with a link to the class record's source URL when available.
+  The threshold rows hold numbers only (Polish decimal comma):
   "—" when a value is missing (never 0) and "*" when a footnote below the table
   explains it. The year is the newest threshold year among the compared classes
   with numbers; a class with another or unknown year shows "—*" and its full

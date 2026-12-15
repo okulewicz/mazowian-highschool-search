@@ -20,6 +20,11 @@ test("map and point-to-point routing work with the local fixtures", async ({ pag
     (response) => /\/tiles\/(?:versions\/[0-9a-f]{64}\/)?map\.pmtiles$/.test(new URL(response.url()).pathname) && response.status() === 206,
   );
   await page.goto("/");
+  const legend = page.locator('[aria-label="Legenda mapy"]');
+  await expect(legend).toContainText("szkoła z listy");
+  await expect(legend).toContainText("przystanek (OSM)");
+  await expect(legend).not.toContainText("szkoła (OSM)");
+  await expect(page.locator(".swatch.school")).toHaveCount(0);
   await tiles;
   const map = page.locator("#map canvas");
   await expect(map).toBeVisible();
@@ -78,7 +83,7 @@ test("uses a versioned archive and renders labels without remote glyphs", async 
   await expect(page.locator("#map-status")).toBeEmpty();
 });
 
-test("renders OSM school and stop labels from the synthetic tiles", async ({ page }) => {
+test("renders stop labels without OSM school labels from the synthetic tiles", async ({ page }) => {
   await page.addInitScript(() => {
     const original = OffscreenCanvasRenderingContext2D.prototype.fillText;
     OffscreenCanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
@@ -95,7 +100,6 @@ test("renders OSM school and stop labels from the synthetic tiles", async ({ pag
     await page.waitForTimeout(400);
   }
   const glyphs = () => page.evaluate(() => (window as unknown as { glyphs?: string[] }).glyphs ?? []);
-  await expect.poll(glyphs).toContain("ł");
   await expect.poll(glyphs).toContain("P");
 });
 

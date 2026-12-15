@@ -130,7 +130,6 @@ body.map-expanded #map { height: 100%; }
 body.map-expanded .map-toggle { left: 1rem; top: 1rem; }
 .legend { font-size: .8rem; margin: .4rem 0; }
 .swatch { display: inline-block; width: 10px; height: 10px; margin: 0 .3rem 0 .5rem; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #888; }
-.swatch.school { background: #b3261e; width: 12px; height: 12px; }
 .swatch.stop { background: #0b57d0; }
 .swatch.catalog { background: #6a2c91; width: 12px; height: 12px; }
 #tray { margin: .6rem 0; padding: .6rem; border: 1px solid var(--line); border-radius: 6px; background: #fbfcfd; }
