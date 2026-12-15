@@ -234,6 +234,17 @@ itself is not published to the host. Coordinates are sent to the local OTP
 service. The update and scheduler services have Docker socket access, which
 grants powerful control over the host; run them only in a trusted environment.
 
+For Hostido's HTTP PKI validation, the frontend serves only
+`/.well-known/pki-validation/C6AD70B2815C674175A9DF2B604E7FA4.txt`. Put that
+file directly in a host directory outside the repository and set
+`PKI_VALIDATION_DIR` to its absolute path (default:
+`/run/secrets/pki-validation`). Compose mounts the directory read-only; the
+file is not copied into the image or Git. The public HTTP endpoint for
+`srednia-szansa.edu.pl` must route this path to the frontend. For a local
+smoke test, request
+`http://127.0.0.1:8088/.well-known/pki-validation/C6AD70B2815C674175A9DF2B604E7FA4.txt`;
+no public domain or DNS is needed.
+
 Data are stored in the `mazowian-highschool-data` Docker volume, not in Git.
 Snapshots retain source URLs, retrieval times and checksums. The optional
 `scheduled` profile can run the weekly update, but is not enabled by default;
