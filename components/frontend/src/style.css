@@ -3,10 +3,12 @@
 :root { font-family: system-ui, sans-serif; color: #172033; background: #eef2f4; --line: #d5dde2; --muted: #53636b; --accent: #175c78; }
 * { box-sizing: border-box; }
 body { margin: 0; display: flex; flex-direction: column; height: 100vh; }
-.prototype-banner, .data-label { margin: 0; padding: .35rem 1rem; text-align: center; font-size: .85rem; }
-.prototype-banner { background: #dbeafe; color: #14305a; }
-.data-label { background: #ffe08a; color: #4a3500; font-weight: 600; }
-.data-label[hidden] { display: none; }
+.prototype-banner { margin: 0; padding: .3rem 1rem; text-align: center; font-size: .8rem; background: #ffe08a; color: #4a3500; }
+#data-label { font-weight: 600; }
+.support-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .35rem .9rem; padding: .35rem 1rem; background: #f4edfa; color: #35204d; font-size: .9rem; }
+.support-banner p { margin: 0; }
+.support-banner a { padding: .3rem .8rem; border-radius: 999px; background: #67358a; color: white; font-weight: 700; text-decoration: none; }
+.support-banner a:hover, .support-banner a:focus-visible { background: #4a2367; }
 .site-footer { padding: .35rem 1rem; text-align: center; background: white; font-size: .85rem; border-top: 1px solid var(--line); }
 h1 { margin: 0; font-size: 1.3rem; }
 h2 { font-size: 1.05rem; margin: 0 0 .5rem; }
@@ -39,11 +41,15 @@ label.compact { margin: 0; min-width: 11rem; }
 .layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 290px minmax(0, 1fr) 390px; }
 .panel { padding: .9rem 1rem; overflow: auto; background: white; min-height: 0; }
 .filters { border-right: 1px solid var(--line); }
+.filters h2 { margin-bottom: .35rem; }
+.filters label { margin: .3rem 0; font-size: .85rem; }
+.filters input:not([type="checkbox"]), .filters select { padding: .3rem .4rem; }
+.filters #travel-status { margin: .3rem 0; font-size: .8rem; }
 .results { background: #f7f9fa; }
 .side { border-left: 1px solid var(--line); }
 #f-tags, #f-subjects { display: flex; flex-wrap: wrap; gap: 0 .7rem; }
 #f-tags label, #f-subjects label { margin: .12rem 0; }
-#more-filters summary { cursor: pointer; margin: .6rem 0; font-weight: 600; font-size: .92rem; }
+#direction-filters summary, #more-filters summary { cursor: pointer; margin: .4rem 0; font-weight: 600; font-size: .88rem; }
 
 .results-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
 .results-head h2 { margin: 0; }
@@ -53,6 +59,7 @@ label.compact { margin: 0; min-width: 11rem; }
 .results-head label.compact { margin-left: auto; min-width: 10rem; }
 #schools-status { margin: .4rem 0 .1rem; font-weight: 600; }
 #travel-progress { display: block; width: 100%; height: .7rem; margin: .25rem 0 .5rem; accent-color: var(--accent); }
+#travel-progress[hidden] { display: none; }
 
 /* School table: one expandable row per school. */
 .list-head, .school-row > summary { display: grid; grid-template-columns: minmax(14rem, 2.2fr) minmax(12rem, 2fr) minmax(9rem, 1.2fr) 4.5rem minmax(10rem, 1fr); gap: .75rem; align-items: start; }

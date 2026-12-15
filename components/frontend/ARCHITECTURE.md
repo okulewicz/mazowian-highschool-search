@@ -121,7 +121,11 @@ No project backend, accounts, or server-side project storage.
 Designed for a teenager choosing a school on a desktop: many options while
 browsing, a short readable comparison once chosen.
 
-- Layout (`index.html`, `src/style.css`): header with the app title, "Skąd
+- Layout (`index.html`, `src/style.css`): a compact yellow prototype and data
+  notice and a separate community-support banner with a BuyCoffee link above
+  the header. The footer links to sources and retains OSM attribution. The
+  data notice distinguishes synthetic data from local-only data; detailed
+  source names and provenance remain in the sources panel. The header has the app title, "Skąd
   dojeżdżasz?" (point A search), point-to-point mode and arrival time; the
   arrival date is the oldest Tuesday within the current WTP feed's service
   bounds and is shown beside the time. Three columns that scroll
@@ -220,7 +224,8 @@ browsing, a short readable comparison once chosen.
 - Filters: name/street, district (city outside Warsaw), school type, "my
   points" (shows classes with a threshold up to that value; classes without one
   stay unless "hide classes without an official threshold" is ticked), maximum
-  travel time, directions; "Więcej filtrów" holds subjects and any/all,
+  travel time, directions in a collapsed "Kierunek / profil" section;
+  "Więcej filtrów" holds subjects and any/all,
   language, bilingual, class type, profession and a free-text profile search
   (case- and diacritics-insensitive).
 - Tray and comparison: "Porównaj" adds a class to the tray in the side column

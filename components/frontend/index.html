@@ -6,8 +6,11 @@
     <title>Wybór szkoły średniej - porównanie i dojazd</title>
   </head>
   <body>
-    <p id="prototype-banner" class="prototype-banner" role="note">Projekt pokazujący możliwości (prototyp). Dane mogą być niekompletne lub nieaktualne. To nie jest oficjalny serwis naboru - informacje sprawdzaj w szkole lub u organu prowadzącego.</p>
-    <p id="data-label" class="data-label" role="status" hidden></p>
+    <p class="prototype-banner" role="note"><span id="prototype-banner">Projekt tworzony dla zabawy — prototyp, nie oficjalny serwis naboru. Dane mogą być niekompletne lub nieaktualne; źródła w stopce.</span> <span id="data-label" role="status" hidden></span></p>
+    <aside class="support-banner" aria-label="Wesprzyj projekt">
+      <p>💛 Projekt społeczny, ale tokeny, serwery i domena kosztują. Pomóż go rozwijać!</p>
+      <a href="https://buycoffee.to/okulewicz" target="_blank" rel="noopener noreferrer">☕ Postaw mi kawę</a>
+    </aside>
     <header class="app-header">
       <h1 id="title">Wybór szkoły średniej</h1>
       <form id="from-search" class="home-search" role="search" autocomplete="off">
@@ -34,10 +37,13 @@
         <h2 id="filters-title">Filtry</h2>
         <form id="schools-filters" autocomplete="off">
           <label>Nazwa lub ulica szkoły <input id="f-name" type="search" maxlength="100"></label>
-          <fieldset>
-            <legend>Kierunek (co chcesz rozszerzać lub jaki zawód)</legend>
-            <div id="f-tags"></div>
-          </fieldset>
+          <details id="direction-filters">
+            <summary>Kierunek / profil</summary>
+            <fieldset>
+              <legend>Kierunki</legend>
+              <div id="f-tags"></div>
+            </fieldset>
+          </details>
           <label>Rodzaj szkoły
             <select id="f-type">
               <option value="">wszystkie</option>
@@ -49,27 +55,27 @@
           <label>Dzielnica lub miejscowość
             <select id="f-district"><option value="">wszystkie</option></select>
           </label>
-          <label>Moje punkty (pokaż klasy z zeszłorocznym progiem do tej wartości) <input id="f-points" type="number" min="0" max="200" step="0.5"></label>
-          <label class="inline"><input id="f-hide-no-threshold" type="checkbox"> Ukryj klasy bez oficjalnego progu</label>
-          <label>Maksymalny czas dojazdu, min (tylko szkoły z obliczonym dojazdem) <input id="f-travel" type="number" min="1" max="300" step="1"></label>
+          <label>Moje punkty <span class="sr-only">(pokaż klasy z zeszłorocznym progiem do tej wartości)</span><input id="f-points" type="number" min="0" max="200" step="0.5"></label>
+          <label class="inline"><input id="f-hide-no-threshold" type="checkbox"> Tylko klasy z progiem <span class="sr-only">oficjalnym</span></label>
+          <label>Maksymalny dojazd (min) <span class="sr-only">(tylko szkoły z obliczonym dojazdem)</span><input id="f-travel" type="number" min="1" max="300" step="1"></label>
           <p id="travel-status" aria-live="polite">Wybierz punkt A, aby automatycznie obliczyć dojazdy.</p>
           <progress id="travel-progress" max="1" value="0" aria-labelledby="travel-status" hidden></progress>
           <details id="more-filters">
-            <summary>Więcej filtrów: przedmioty, języki, typ oddziału, zawód</summary>
+            <summary>Więcej filtrów</summary>
             <fieldset>
               <legend>Przedmioty rozszerzone</legend>
               <div id="f-subjects"></div>
             </fieldset>
-            <label>Wiele kierunków lub przedmiotów
+            <label>Kierunki i przedmioty
               <select id="f-match">
                 <option value="any">dowolny z wybranych (LUB)</option>
                 <option value="all">wszystkie wybrane (I)</option>
               </select>
             </label>
             <p class="privacy">Oddział o nieznanym profilu nie jest wykluczany przez filtr kierunków i przedmiotów.</p>
-            <label>Język (np. niem, hiszp) <input id="f-language" type="search" maxlength="100"></label>
+            <label>Język <input id="f-language" type="search" maxlength="100" placeholder="np. niem, hiszp"></label>
             <label class="inline"><input id="f-bilingual" type="checkbox"> Tylko klasy dwujęzyczne</label>
-            <label>Typ oddziału (nieznany typ nie wyklucza oddziału)
+            <label>Typ oddziału <span class="sr-only">(nieznany typ nie wyklucza oddziału)</span>
               <select id="f-class-type">
                 <option value="">wszystkie</option>
                 <option value="ogolnodostepny">ogólnodostępny</option>
@@ -82,10 +88,10 @@
                 <option value="miedzynarodowy">międzynarodowy</option>
               </select>
             </label>
-            <label>Zawód (technikum, szkoła branżowa; liceum jest pomijane) <input id="f-profession" type="search" maxlength="100"></label>
-            <label>Profil lub zawód - wyszukiwanie tekstu <input id="f-profile" type="search" maxlength="100"></label>
+            <label>Zawód <span class="sr-only">(technikum, szkoła branżowa; liceum jest pomijane)</span><input id="f-profession" type="search" maxlength="100"></label>
+            <label>Profil lub zawód <input id="f-profile" type="search" maxlength="100"></label>
+            <p class="privacy">Progi z poprzedniego naboru to kontekst, nie prognoza przyjęcia. Progi zakwalifikowanych i przyjętych to różne wielkości i są opisane osobno. Obliczenie dojazdu wysyła współrzędne punktu A i szkół do lokalnego serwera tras.</p>
           </details>
-          <p class="privacy">Progi z poprzedniego naboru to kontekst, nie prognoza przyjęcia. Progi zakwalifikowanych i przyjętych to różne wielkości i są opisane osobno. Obliczenie dojazdu wysyła współrzędne punktu A i szkół do lokalnego serwera tras.</p>
         </form>
       </aside>
       <section id="schools" class="results panel" aria-labelledby="schools-title">
@@ -186,7 +192,7 @@
         </details>
       </aside>
     </main>
-    <footer class="site-footer"><a id="sources-link" href="#sources-panel">Źródła danych</a> · <a href="https://buycoffee.to/okulewicz" target="_blank" rel="noopener noreferrer">Wesprzyj projekt</a> · prototyp, nie oficjalny serwis naboru · © OpenStreetMap contributors</footer>
+    <footer class="site-footer"><a id="sources-link" href="#sources-panel">Źródła danych</a> · © OpenStreetMap contributors</footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

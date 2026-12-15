@@ -7,6 +7,8 @@ All notable changes to this project are documented here, following
 
 ### Changed
 
+- Prototype UI: combine the prototype and data notices, highlight community
+  support above the header, and compact the filter column.
 - GitHub Actions skips draft PR jobs and runs checks when PRs become ready;
   push-triggered checks run on `master` rather than every feature branch.
 - School commute estimates now display public transport and bicycle routes on

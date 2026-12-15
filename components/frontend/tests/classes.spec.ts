@@ -210,6 +210,7 @@ test("filters by profile tags and subjects, compares classes side by side and se
   const list = page.locator("#schools-list");
   await expect(page.locator("#schools-status")).toContainText("Szkoły: 4 z 4");
 
+  await page.locator("#direction-filters summary").click();
   await page.getByLabel("informatyczny", { exact: true }).check();
   await expect(page.locator("#schools-status")).toContainText("Szkoły: 1 z 4");
   await expect(list).toContainText("Technik programista");
