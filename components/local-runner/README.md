@@ -39,9 +39,11 @@ docker build \
 ```
 
 The GitHub runner asset and both base images are pinned by digest in the
-Dockerfile. Git and curl package versions are pinned. The OCI
-`org.opencontainers.image.revision` label records the source commit. The image
-does not set `org.opencontainers.image.source`: the code commit is from the
+Dockerfile. Git and curl package versions are pinned. Docker Compose v5.1.4 is
+copied from the digest-pinned Docker CLI image for the release workflow's
+`docker compose --profile jobs` command and checked during image build.
+The OCI `org.opencontainers.image.revision` label records the source commit.
+The image does not set `org.opencontainers.image.source`: the code commit is from the
 public source repository, while GitHub associates GHCR packages with the
 private repository whose workflow publishes them. Do not publish until GHCR
 visibility is verified as private and package permissions are restricted to
@@ -81,19 +83,36 @@ The launcher verifies the private token-file permissions and local Linux
 Docker socket. It resolves the fixed local image tag to a content-addressed
 image ID, checks its title, pinned runner version, full commit SHA and omission
 of the OCI source-link label, then starts a read-only, non-root, disposable
-container. Only the token file, local Docker socket and a temporary work
-directory are mounted. The token is
-read at runtime and passed only to GitHub's official `config.sh`; it is not
-stored in the image, command-line options to the launcher, Docker environment,
-labels or logs. `config.sh` requires a `--token` argument, so the token is
-transiently visible in that configuration process's arguments to host-level
-administrators. The host must therefore remain trusted.
+container. Only a private temporary copy of the token, the local Docker socket
+and a temporary work directory are mounted; the operator's original token file
+is preserved and not mounted. The entrypoint removes the copy and verifies its
+absence before running `config.sh`, so `run.sh` and workflow code cannot read that file. The
+launcher removes the temporary token directory and work directory on normal
+completion and handled failures. Abrupt termination or host power loss can
+prevent cleanup; after an interruption, inspect and remove stale
+`/tmp/local-release-token-*` directories before reuse.
+
+The token is read at runtime and passed only to GitHub's official `config.sh`;
+it is not stored in the image, launcher command-line options, Docker
+environment, labels or logs. `config.sh` requires a `--token` argument, so the
+token is transiently visible in that configuration process's arguments to
+host-level administrators. The host must therefore remain trusted.
 The launcher uses a fixed container name to prevent concurrent runner
 containers on the same host.
 
+Verify Compose is available to the invoking UID without starting a runner:
+
+```sh
+docker run --rm \
+  --user "$(id -u):$(id -g)" \
+  --entrypoint docker \
+  mazowian-local-runner:2.339.0 \
+  compose version
+```
+
 Runner registration uses GitHub's `--ephemeral` mode and processes one job.
 After the job, the runner deregisters and the launcher removes the container
-and temporary work directory. If the container is stopped before it completes
+and temporary directories. If the container is stopped before it completes
 a job, check the private repository's runner settings and remove any stale
 offline runner record. Remove the local token file after use; unused GitHub
 registration tokens expire.

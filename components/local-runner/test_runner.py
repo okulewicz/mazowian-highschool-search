@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -44,12 +45,31 @@ class LauncherTests(unittest.TestCase):
         with self.assertRaisesRegex(run_local.RunnerLaunchError, "non-symlink"):
             run_local.validate_token_file(link)
 
-    def test_runner_container_is_ephemeral_and_secret_is_file_mounted(self):
+    def test_runtime_token_copy_is_private_and_preserves_operator_file(self):
+        secret_dir = run_local.create_runtime_token_copy(self.token_file)
+        try:
+            token_copy = secret_dir / run_local.TOKEN_FILE_NAME
+            self.assertEqual(secret_dir.stat().st_mode & 0o777, 0o700)
+            self.assertEqual(token_copy.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(
+                token_copy.read_text(encoding="utf-8"),
+                "synthetic-one-time-token\n",
+            )
+            self.assertTrue(self.token_file.exists())
+        finally:
+            shutil.rmtree(secret_dir)
+
+    def test_runner_container_mounts_only_private_token_directory(self):
+        secret_dir = self.root / "secret-copy"
+        secret_dir.mkdir(mode=0o700)
+        token_copy = secret_dir / run_local.TOKEN_FILE_NAME
+        token_copy.write_text("synthetic-one-time-token\n", encoding="utf-8")
+        token_copy.chmod(0o600)
         work_dir = self.root / "work"
         work_dir.mkdir()
         args = run_local.build_container_args(
             "sha256:" + "a" * 64,
-            self.token_file,
+            secret_dir,
             work_dir,
             socket_gid=998,
             uid=1000,
@@ -68,9 +88,11 @@ class LauncherTests(unittest.TestCase):
             args,
         )
         self.assertIn(
-            f"type=bind,source={self.token_file},target={run_local.TOKEN_TARGET},readonly",
+            f"type=bind,source={secret_dir},target={run_local.TOKEN_DIRECTORY_TARGET}",
             args,
         )
+        self.assertNotIn(str(self.token_file), args)
+        self.assertFalse(any("readonly" in arg and str(secret_dir) in arg for arg in args))
         self.assertTrue(any(
             arg == f"type=bind,source={work_dir},target={work_dir}" for arg in args
         ))
@@ -90,6 +112,13 @@ class LauncherTests(unittest.TestCase):
         )
         launched = subprocess.CompletedProcess([], 0, stdout="", stderr="")
         calls = []
+        temp_dirs = []
+
+        def fake_mkdtemp(prefix, dir):
+            path = self.root / prefix.rstrip("-")
+            path.mkdir(mode=0o700)
+            temp_dirs.append(path)
+            return str(path)
 
         def fake_docker(args, *, capture_output=False):
             calls.append(args)
@@ -103,17 +132,59 @@ class LauncherTests(unittest.TestCase):
             mock.patch.object(run_local, "docker_call", side_effect=fake_docker),
             mock.patch.object(run_local, "check_local_linux_docker", return_value=998),
             mock.patch.object(run_local, "resolve_local_image", return_value=image_id),
-            mock.patch.object(run_local.tempfile, "mkdtemp", return_value=str(self.root / "work")),
+            mock.patch.object(run_local.tempfile, "mkdtemp", side_effect=fake_mkdtemp),
         ):
-            work_dir = self.root / "work"
-            work_dir.mkdir()
             self.assertEqual(run_local.run_runner(self.token_file), 0)
 
         self.assertEqual(len(calls), 1)
         command = calls[0]
         self.assertEqual(command[-1], image_id)
         self.assertIn("--rm", command)
-        self.assertFalse(work_dir.exists())
+        self.assertEqual(len(temp_dirs), 2)
+        self.assertTrue(all(not path.exists() for path in temp_dirs))
+        self.assertEqual(
+            self.token_file.read_text(encoding="utf-8"),
+            "synthetic-one-time-token\n",
+        )
+
+    def test_launcher_removes_runtime_token_copy_after_docker_failure(self):
+        image_id = "sha256:" + "e" * 64
+        temp_dirs = []
+
+        def fake_mkdtemp(prefix, dir):
+            path = self.root / prefix.rstrip("-")
+            path.mkdir(mode=0o700)
+            temp_dirs.append(path)
+            return str(path)
+
+        def failed_docker(args, *, capture_output=False):
+            mount = next(
+                arg for arg in args
+                if arg.startswith("type=bind,source=")
+                and f",target={run_local.TOKEN_DIRECTORY_TARGET}" in arg
+            )
+            secret_dir = Path(mount.split("source=", 1)[1].split(",target=", 1)[0])
+            self.assertEqual(
+                (secret_dir / run_local.TOKEN_FILE_NAME).read_text(encoding="utf-8"),
+                "synthetic-one-time-token\n",
+            )
+            return subprocess.CompletedProcess(args, 1, stdout="", stderr="failed")
+
+        with (
+            mock.patch.object(run_local, "docker_call", side_effect=failed_docker),
+            mock.patch.object(run_local, "check_local_linux_docker", return_value=998),
+            mock.patch.object(run_local, "resolve_local_image", return_value=image_id),
+            mock.patch.object(run_local.tempfile, "mkdtemp", side_effect=fake_mkdtemp),
+        ):
+            self.assertEqual(run_local.run_runner(self.token_file), 1)
+
+        self.assertTrue(self.token_file.exists())
+        self.assertEqual(
+            self.token_file.read_text(encoding="utf-8"),
+            "synthetic-one-time-token\n",
+        )
+        self.assertEqual(len(temp_dirs), 2)
+        self.assertTrue(all(not path.exists() for path in temp_dirs))
 
     def test_image_id_must_be_immutable_sha256(self):
         self.assertEqual(
@@ -172,19 +243,28 @@ class EntrypointTests(unittest.TestCase):
         self.entrypoint.write_bytes(
             (HERE / "runner-entrypoint.sh").read_bytes().replace(b"\r\n", b"\n")
         )
-        self.token = self.root / "token"
+        self.secret_dir = self.root / "secrets"
+        self.secret_dir.mkdir(mode=0o700)
+        self.token = self.secret_dir / run_local.TOKEN_FILE_NAME
         self.token.write_text("synthetic-one-time-token\n", encoding="utf-8")
         self.token.chmod(0o600)
         self.capture = self.root / "config-args"
 
         config = self.source / "config.sh"
         config.write_text(
-            '#!/usr/bin/env bash\nprintf "%s\\n" "$@" > "$CONFIG_ARGS_FILE"\n',
+            '#!/usr/bin/env bash\n'
+            'if [[ -e "$TEST_TOKEN_PATH" ]]; then echo "token copy remains" >&2; exit 1; fi\n'
+            'printf "%s\\n" "$@" > "$CONFIG_ARGS_FILE"\n',
             encoding="utf-8",
         )
         config.chmod(0o755)
         run = self.source / "run.sh"
-        run.write_text("#!/usr/bin/env bash\nprintf 'synthetic runner started\\n'\n", encoding="utf-8")
+        run.write_text(
+            "#!/usr/bin/env bash\n"
+            'if [[ -e "$TEST_TOKEN_PATH" ]]; then echo "token copy remains" >&2; exit 1; fi\n'
+            "printf 'synthetic runner started\\n'\n",
+            encoding="utf-8",
+        )
         run.chmod(0o755)
 
     def invoke(
@@ -198,7 +278,8 @@ class EntrypointTests(unittest.TestCase):
             "RUNNER_NAME": "local-release-test",
             "RUNNER_APP_SOURCE": str(self.source),
             "RUNNER_RUNTIME_DIR": str(self.runtime),
-            "RUNNER_TOKEN_FILE": str(self.token),
+            "RUNNER_SECRET_DIRECTORY": str(self.token.parent),
+            "TEST_TOKEN_PATH": str(self.token),
             "CONFIG_ARGS_FILE": str(self.capture),
         })
         if include_work_dir:
@@ -220,23 +301,40 @@ class EntrypointTests(unittest.TestCase):
         self.assertNotIn("synthetic-one-time-token", result.stdout + result.stderr)
 
         args = self.capture.read_text(encoding="utf-8").splitlines()
+        self.assertFalse(self.token.exists())
         self.assertEqual(args[args.index("--url") + 1], run_local.PRIVATE_RELEASE_REPOSITORY)
         self.assertEqual(args[args.index("--token") + 1], "synthetic-one-time-token")
         self.assertIn("--ephemeral", args)
         self.assertIn("--disableupdate", args)
         self.assertEqual(args[args.index("--labels") + 1], "local-docker-release")
 
+    def test_entrypoint_removes_token_copy_before_config_failure(self):
+        config = self.source / "config.sh"
+        config.write_text(
+            "#!/usr/bin/env bash\n"
+            '[[ ! -e "$TEST_TOKEN_PATH" ]] || exit 21\n'
+            "exit 22\n",
+            encoding="utf-8",
+        )
+        config.chmod(0o755)
+        result = self.invoke()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.token.exists())
+        self.assertNotIn("synthetic-one-time-token", result.stdout + result.stderr)
+
     def test_entrypoint_rejects_non_release_repository_before_registration(self):
         result = self.invoke("https://github.com/okulewicz/mazowian-highschool-search")
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(self.capture.exists())
         self.assertNotIn("synthetic-one-time-token", result.stdout + result.stderr)
+        self.assertFalse(self.token.exists())
 
     def test_entrypoint_rejects_missing_work_directory_without_shell_error(self):
         result = self.invoke(include_work_dir=False)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("RUNNER_WORK_DIR", result.stderr)
         self.assertFalse(self.capture.exists())
+        self.assertFalse(self.token.exists())
 
     def test_image_metadata_does_not_link_private_package_to_public_source(self):
         dockerfile = (HERE / "Dockerfile").read_text(encoding="utf-8")
@@ -247,6 +345,14 @@ class EntrypointTests(unittest.TestCase):
             dockerfile,
         )
         self.assertNotIn("RUNNER_TOKEN=", dockerfile)
+        self.assertIn(
+            "COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-compose",
+            dockerfile,
+        )
+        self.assertIn(
+            'RUN test "$(docker compose version --short)" = "5.1.4"',
+            dockerfile,
+        )
 
 
 if __name__ == "__main__":

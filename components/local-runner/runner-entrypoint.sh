@@ -3,7 +3,8 @@ set -euo pipefail
 umask 077
 
 readonly EXPECTED_REPOSITORY_URL="https://github.com/okulewicz/mazowian-highschool-search-release"
-readonly TOKEN_FILE="${RUNNER_TOKEN_FILE:-/run/secrets/runner-registration-token}"
+readonly TOKEN_DIRECTORY="${RUNNER_SECRET_DIRECTORY:-/run/secrets}"
+readonly TOKEN_FILE="${TOKEN_DIRECTORY}/runner-registration-token"
 readonly RUNNER_APP_SOURCE="${RUNNER_APP_SOURCE:-/opt/actions-runner-image}"
 readonly RUNNER_RUNTIME_DIR="${RUNNER_RUNTIME_DIR:-/run/actions-runner}"
 
@@ -11,6 +12,14 @@ fail() {
     printf 'local-runner: %s\n' "$1" >&2
     exit 1
 }
+
+remove_token_copy() {
+    if [[ -e "$TOKEN_FILE" || -L "$TOKEN_FILE" ]]; then
+        rm -f -- "$TOKEN_FILE"
+    fi
+}
+
+trap remove_token_copy EXIT
 
 if [[ "${RUNNER_REPOSITORY_URL:-}" != "$EXPECTED_REPOSITORY_URL" ]]; then
     fail "target must be the private release repository"
@@ -42,6 +51,13 @@ if (( (8#$token_mode & 077) != 0 )); then
 fi
 
 token="$(cat "$TOKEN_FILE")"
+if ! remove_token_copy; then
+    fail "could not remove runtime registration token copy"
+fi
+if [[ -e "$TOKEN_FILE" || -L "$TOKEN_FILE" ]]; then
+    fail "runtime registration token copy is still present"
+fi
+
 if [[ -z "$token" || "$token" == *$'\n'* ]]; then
     fail "registration token file must contain one non-empty line"
 fi

@@ -22,7 +22,8 @@ RUNNER_IMAGE_TITLE = "Mazowian local release runner"
 RUNNER_VERSION = "2.339.0"
 DOCKER_SOCKET = Path("/var/run/docker.sock")
 DOCKER_HOST = "unix:///var/run/docker.sock"
-TOKEN_TARGET = "/run/secrets/runner-registration-token"
+TOKEN_DIRECTORY_TARGET = "/run/secrets"
+TOKEN_FILE_NAME = "runner-registration-token"
 CONTAINER_NAME = "mazowian-local-release-runner"
 
 
@@ -54,6 +55,28 @@ def validate_token_file(token_file):
     return resolved_path
 
 
+def create_runtime_token_copy(token_file):
+    secret_dir = Path(tempfile.mkdtemp(prefix="local-release-token-", dir="/tmp"))
+    try:
+        token_copy = secret_dir / TOKEN_FILE_NAME
+        with Path(token_file).open("rb") as source:
+            descriptor = os.open(
+                token_copy,
+                os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+                0o600,
+            )
+            with os.fdopen(descriptor, "wb") as destination:
+                shutil.copyfileobj(source, destination)
+        os.chmod(secret_dir, 0o700)
+        os.chmod(token_copy, 0o600)
+        if token_copy.stat().st_size == 0:
+            raise RunnerLaunchError("runtime token copy is empty")
+        return secret_dir
+    except BaseException:
+        shutil.rmtree(secret_dir, ignore_errors=False)
+        raise
+
+
 def validate_image_id(image_id):
     if not re.fullmatch(r"sha256:[0-9a-f]{64}", image_id):
         raise RunnerLaunchError("local runner image did not resolve to an image ID")
@@ -82,11 +105,11 @@ def validate_image_inspect(output):
     return image_id
 
 
-def build_container_args(image_id, token_file, work_dir, socket_gid, uid, gid, name):
-    token_file = Path(token_file).resolve()
+def build_container_args(image_id, secret_dir, work_dir, socket_gid, uid, gid, name):
+    secret_dir = Path(secret_dir).resolve()
     work_dir = Path(work_dir).resolve()
-    if "," in str(work_dir):
-        raise RunnerLaunchError("temporary work directory cannot contain commas")
+    if "," in str(secret_dir) or "," in str(work_dir):
+        raise RunnerLaunchError("temporary mount paths cannot contain commas")
 
     return [
         "docker", "--host", DOCKER_HOST, "run",
@@ -101,7 +124,7 @@ def build_container_args(image_id, token_file, work_dir, socket_gid, uid, gid, n
         "--tmpfs", f"/run:rw,nosuid,nodev,size=768m,uid={uid},gid={gid},mode=0755",
         "--tmpfs", "/tmp:rw,nosuid,nodev,mode=1777,size=64m",
         "--mount",
-        f"type=bind,source={token_file},target={TOKEN_TARGET},readonly",
+        f"type=bind,source={secret_dir},target={TOKEN_DIRECTORY_TARGET}",
         "--mount",
         f"type=bind,source={DOCKER_SOCKET},target={DOCKER_SOCKET}",
         "--mount",
@@ -174,17 +197,24 @@ def run_runner(token_file):
     uid = os.getuid()
     gid = os.getgid()
     name = f"local-release-{uuid.uuid4().hex[:12]}"
-    work_dir = Path(tempfile.mkdtemp(prefix="local-release-runner-", dir="/tmp"))
-    os.chmod(work_dir, 0o700)
-
-    command = build_container_args(
-        image_id, token_path, work_dir, socket_gid, uid, gid, name
-    )
+    work_dir = None
+    secret_dir = None
     try:
+        work_dir = Path(tempfile.mkdtemp(prefix="local-release-runner-", dir="/tmp"))
+        os.chmod(work_dir, 0o700)
+        secret_dir = create_runtime_token_copy(token_path)
+        command = build_container_args(
+            image_id, secret_dir, work_dir, socket_gid, uid, gid, name
+        )
         result = docker_call(command)
         return result.returncode
     finally:
-        shutil.rmtree(work_dir, ignore_errors=False)
+        try:
+            if secret_dir is not None:
+                shutil.rmtree(secret_dir, ignore_errors=False)
+        finally:
+            if work_dir is not None:
+                shutil.rmtree(work_dir, ignore_errors=False)
 
 
 def main(argv=None):
@@ -201,7 +231,7 @@ def main(argv=None):
         print(f"local-runner: {exc}", file=sys.stderr)
         return 2
     except OSError as exc:
-        print(f"local-runner: temporary workspace cleanup failed: {exc}", file=sys.stderr)
+        print(f"local-runner: temporary file handling failed: {exc}", file=sys.stderr)
         return 2
 
 

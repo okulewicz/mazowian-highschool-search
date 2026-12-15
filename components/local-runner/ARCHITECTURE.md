@@ -21,7 +21,7 @@ operator-approved, manually initiated release jobs that:
 - build versioned container images, including the future geocoder image and
   index integration;
 - verify the built revision and image contents before publication;
-- publish immutable releases and private packages to GitHub Container Registry
+- publish versioned releases and private packages to GitHub Container Registry
   (GHCR) when source permissions and operator approval permit it.
 
 The runner does not own application data, source registries, or user
@@ -262,18 +262,17 @@ For a release:
 - OCI revision labels and Git release provenance must identify the same commit;
 - dependencies, base images and build tools must be digest-pinned or resolved
   to an exact reproducible lock;
-- published immutable tags must point to the same digest for the lifecycle of
-  the release;
-- a tag or digest must never be deleted or overwritten to conceal an invalid
-  result.
+- package and image tags are mutable references; record the immutable manifest
+  digest as the identity of each published image;
+- a release tag must never be deleted or repointed to conceal an invalid result.
 
-An existing SemVer tag or GHCR digest must not be reused or replaced. A failed
-or invalid build may receive no tag and may be removed locally as an operator
-cleanup action. Re-running a release must verify that the exact commit and
-expected image contents already exist; it must not silently rebuild and move
-the tag.
+Never move an existing SemVer tag to different content. On retry, inspect the
+existing tag and report its digest only if the commit and expected image
+contents match; otherwise stop. A digest identifies content and is immutable.
+A failed or invalid build may receive no tag and may be removed locally as an
+operator cleanup action.
 
-SemVer 1.0.0 is an immutable release boundary. A patch, minor or major change
+SemVer 1.0.0 is a fixed release boundary. A patch, minor or major change
 requires a new SemVer decision and a new commit/provenance record. Data refresh
 editions do not replace application release SemVer unless the release is
 explicitly rebuilt and re-approved.
@@ -287,7 +286,9 @@ The implementation in this component consists of `Dockerfile`,
   Docker CLI images. The Actions runner release is pinned to 2.339.0 and
   verified against GitHub's published SHA-256 digest. Git, curl and libatomic
   package versions are pinned.
-- The image includes the official Actions runner, Git, Docker CLI and Buildx.
+- The image includes the official Actions runner, Git, Docker CLI, Buildx and
+  Compose v5.1.4 copied from the digest-pinned CLI image; the Dockerfile checks
+  `docker compose version --short` during build.
   It runs as a non-root user by default; the launcher runs it as the invoking
   non-root Linux user and adds only the Docker socket's group ID.
 - The launcher is fixed to
@@ -298,10 +299,17 @@ The implementation in this component consists of `Dockerfile`,
 - The launcher resolves the local image tag to its immutable image ID, checks
   the expected title/version/full revision and rejects an OCI source-link
   label, then forces Docker to use `/var/run/docker.sock`, not a remote Docker
-  context.
+  context. The launcher copies the operator's token file into a private
+  temporary directory, mounts that directory instead of the original file, and
+  removes the copy before `config.sh`; the runner process and workflow code
+  cannot access the token file. A `finally` cleanup removes the temporary token
+  directory after normal completion and handled errors. Abrupt host termination
+  or power loss can prevent that cleanup; stale copies must be removed by the
+  operator before reuse.
   It runs with a read-only root filesystem, dropped Linux capabilities,
   `no-new-privileges`, temporary `/run` and `/tmp`, and `--rm`. Only the
-  one-time token file, Docker socket and temporary workspace are mounted.
+  temporary token-copy directory, Docker socket and temporary workspace are
+  mounted.
 - A fixed Docker container name prevents launching concurrent runner
   containers against the same local daemon.
 - The entrypoint passes the short-lived token to GitHub's official
