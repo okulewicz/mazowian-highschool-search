@@ -27,6 +27,9 @@ All notable changes to this project are documented here, following
 ### Fixed
 
 - Keep the map popup's close control from covering school names.
+- Queue routing bursts and retry rate-limited requests instead of treating
+  normal parallel routing as a server error.
+- Limit concurrent OTP requests through an in-container queue shared by clients.
 - Copilot Lite review workflow reuses existing reviews for the current PR head
   and avoids duplicate requests while a review is pending.
 - Comparison map routes now retain transit and bicycle geometry, so changing the

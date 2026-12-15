@@ -244,6 +244,31 @@ test("limits concurrent route requests to ten and completes the queue", async ({
   await expect(page.locator("#travel-progress")).toHaveJSProperty("value", 16);
 });
 
+test("retries rate-limited routes without caching the rejection", async ({ page }) => {
+  await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
+  const attempts = new Map<string, number>();
+  await page.route("**/otp/gtfs/v1", (route) => {
+    const query = route.request().postData() ?? "";
+    const count = (attempts.get(query) ?? 0) + 1;
+    attempts.set(query, count);
+    if (count === 1) return route.fulfill({ status: 429 });
+    const bike = query.includes("direct: [BICYCLE]");
+    return route.fulfill({ json: { data: { planConnection: { edges: [{ node: {
+      start: "2026-12-15T06:20:00Z", end: "2026-12-15T06:50:00Z", generalizedCost: 1000,
+      legs: [{ mode: bike ? "BICYCLE" : "BUS", from: { name: "A" }, to: { name: "B" }, route: bike ? null : { shortName: "1" } }],
+    } }] } } } });
+  });
+  await page.goto("/");
+  await setOrigin(page, 52.23, 21);
+  await expect(page.locator("#travel-status")).toContainText("Obliczono dojazdy komunikacją i rowerem");
+  await expect(page.locator("#travel-status")).not.toContainText("Nie udało");
+  expect([...attempts.values()]).toEqual([2, 2, 2, 2]);
+  await page.reload();
+  await expect(page.locator("#travel-status")).toContainText("Obliczono dojazdy komunikacją i rowerem");
+  expect([...attempts.values()]).toEqual([2, 2, 2, 2]);
+});
+
 test("restores successful routes by school and recalculates when route inputs or graph change", async ({ page }) => {
   const schools = JSON.parse(await fixture("schools"));
   await page.route("**/data/classes.json", async (route) => route.fulfill({ body: await fixture("classes") }));

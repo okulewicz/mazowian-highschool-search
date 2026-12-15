@@ -275,7 +275,15 @@ browsing, a short readable comparison once chosen.
 - Travel time (issue #39): Once point A is set, the frontend automatically
   sends separate transit and bicycle `planConnection` requests (`route.ts`,
   latest arrival) from point A to every catalog school with coordinates, up to
-  ten at a time, with a progress bar. The school list displays both
+  ten at a time, with a progress bar. Nginx queues bursts at 10 requests/s per
+  client and returns 429 when the queue is full; the browser retries 429
+  responses with a bounded backoff. A small unprivileged process in the frontend
+  image queues routing requests from all clients and allows at most ten to
+  reach OTP simultaneously; up to 256 additional requests wait, with 429 for
+  overflow. Disconnected clients release their queue slots. This limit is per
+  frontend container, so multiple replicas would need a shared queue. The client
+  address is Nginx's direct peer: a future reverse proxy must explicitly trust
+  only its own forwarding headers. The school list displays both
   estimates independently. OTP leg durations (seconds) give transfers, walking and waiting
   (`itineraryStats`); the burden reads "łatwy" (no transfer, at most 12 min
   walking, 45 min total),

@@ -681,9 +681,15 @@ export async function setupClassesView(context: Context) {
   async function routeTo(school: SchoolView, origin: Point, arrival: string, mode: "transit" | "bike", signal: AbortSignal): Promise<Travel> {
     try {
       const query = routeQuery(origin, { latitude: school.lat!, longitude: school.lon! }, arrival, mode);
-      const response = await fetch("/otp/gtfs/v1", {
+      const request: RequestInit = {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query }), signal,
-      });
+      };
+      let response = await fetch("/otp/gtfs/v1", request);
+      for (let retry = 0; response.status === 429 && retry < 8; retry++) {
+        await new Promise((resolve) => setTimeout(resolve, Math.min(250 * 2 ** retry, 2000)));
+        signal.throwIfAborted();
+        response = await fetch("/otp/gtfs/v1", request);
+      }
       if (!response.ok) throw new Error("unavailable");
       const itinerary = parseResponse(await response.json(), mode, arrival);
       signal.throwIfAborted();
