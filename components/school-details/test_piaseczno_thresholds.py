@@ -40,8 +40,13 @@ class ThresholdsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "worksheet"):
             pts.county_rows([*COUNTY[:2], ["niepoprawny nagłówek"], COUNTY[3]])
         bad = [*COUNTY[3][:6], 150, 100, 120]
-        archive = pts.import_thresholds("county", [*COUNTY, bad], STAMP)
-        self.assertEqual(archive["unparsed"], [{"source_row": 6, "reason": "min/mean/max out of order"}])
+        archive = pts.import_thresholds("county", [*COUNTY[:4], bad, bad[:-1], [*bad, ""], COUNTY[4]], STAMP)
+        self.assertEqual(archive["unparsed"], [
+            {"source_row": 5, "reason": "min/mean/max out of order"},
+            {"source_row": 6, "reason": "expected 9 cells, got 8"},
+            {"source_row": 7, "reason": "expected 9 cells, got 10"},
+        ])
+        self.assertEqual(len(archive["records"]), 2)
         with self.assertRaisesRegex(ValueError, "unparsed"):
             pts.merge(archive, {"records": []}, {"records": [], "sources": []})
 

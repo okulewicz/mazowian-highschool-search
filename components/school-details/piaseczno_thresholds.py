@@ -45,12 +45,15 @@ def record(school, label, row, minimum, maximum=None, profession=None, language=
 
 
 def county_rows(rows):
-    if (len(rows) < 4 or "2024/2025" not in text(rows[0][0])
+    if (len(rows) < 4 or not rows[0] or not rows[1] or "2024/2025" not in text(rows[0][0])
             or "powiat piaseczynski" not in name_key(rows[1][0])
             or tuple(map(name_key, rows[2])) != HEADERS):
         raise ValueError("unexpected Piaseczno 2024/2025 worksheet title or headers")
     records, unparsed = [], []
     for row, values in enumerate(rows[3:], 4):
+        if len(values) != len(HEADERS):
+            unparsed.append({"source_row": row, "reason": f"expected {len(HEADERS)} cells, got {len(values)}"})
+            continue
         city, kind, name, address, _, label, minimum, mean, maximum = map(text, values)
         if not any((kind, name, address, label, minimum, mean, maximum)) and name_key(city) in (
                 "", "licea ogolnoksztalcace", "technika", "branzowe szkoly i stopnia"):
