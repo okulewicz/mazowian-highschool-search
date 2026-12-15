@@ -280,32 +280,40 @@ explicitly rebuilt and re-approved.
 ## Implemented container and launcher
 
 The implementation in this component consists of `Dockerfile`,
-`runner-entrypoint.sh`, `run_local.py`, and `test_runner.py`.
+`runner-entrypoint.sh`, `run_local.py`, `run_local_windows.ps1`, and
+`test_runner.py`.
 
 - The image is Linux/amd64, built from digest-pinned Ubuntu/.NET runtime and
   Docker CLI images. The Actions runner release is pinned to 2.339.0 and
-  verified against GitHub's published SHA-256 digest. Git, curl and libatomic
-  package versions are pinned.
+  verified against GitHub's published SHA-256 digest. Git, curl, libatomic and
+  Python 3 package versions are pinned.
 - The image includes the official Actions runner, Git, Docker CLI, Buildx and
-  Compose v5.1.4 copied from the digest-pinned CLI image; the Dockerfile checks
-  `docker compose version --short` during build.
-  It runs as a non-root user by default; the launcher runs it as the invoking
-  non-root Linux user and adds only the Docker socket's group ID.
+  Compose v5.1.4 copied from the digest-pinned CLI image and Python 3.12.3; the
+  Dockerfile checks both runtime versions during build. It runs as a non-root
+  user by default; the Linux launcher uses the invoking non-root Linux user,
+  while the Windows launcher uses image UID 10001. Both add the Docker socket's
+  group ID.
 - The launcher is fixed to
   `https://github.com/okulewicz/mazowian-highschool-search-release`. It rejects
   a non-private-repository target in the entrypoint, requires a regular
   registration-token file with no group/other access, and does not pass the
   token as a Docker environment variable.
-- The launcher resolves the local image tag to its immutable image ID, checks
-  the expected title/version/full revision and rejects an OCI source-link
-  label, then forces Docker to use `/var/run/docker.sock`, not a remote Docker
-  context. The launcher copies the operator's token file into a private
-  temporary directory, mounts that directory instead of the original file, and
-  removes the copy before `config.sh`; the runner process and workflow code
-  cannot access the token file. A `finally` cleanup removes the temporary token
-  directory after normal completion and handled errors. Abrupt host termination
-  or power loss can prevent that cleanup; stale copies must be removed by the
-  operator before reuse.
+- The Linux launcher forces Docker to use `/var/run/docker.sock`, not a remote
+  Docker context. The Windows launcher requires Docker Desktop's local
+  `desktop-linux` named-pipe context, verifies its endpoint and Linux engine,
+  and does not require a user-installed WSL distribution. It determines the
+  socket's group ID in a disposable probe and adds that GID to the runner
+  container without changing daemon permissions (Docker Desktop on this host
+  uses GID 0).
+- Both launchers resolve the local image tag to its immutable image ID, check
+  the expected version/full revision and reject an OCI source-link label. They
+  copy the operator's token file into a private temporary directory, mount that
+  directory instead of the original file, and remove the copy before
+  `config.sh`; the runner process and workflow code cannot access the token
+  file. A `finally` cleanup removes the temporary token directory after normal
+  completion and handled errors. Abrupt host termination or power loss can
+  prevent that cleanup; stale copies must be removed by the operator before
+  reuse.
   It runs with a read-only root filesystem, dropped Linux capabilities,
   `no-new-privileges`, temporary `/run` and `/tmp`, and `--rm`. Only the
   temporary token-copy directory, Docker socket and temporary workspace are
@@ -324,6 +332,9 @@ The implementation in this component consists of `Dockerfile`,
   label that could link the GHCR package to the public repository.
 - Synthetic tests use fake runner scripts and mocked Docker calls. They do not
   contact GitHub, register a runner, start Docker jobs or publish an image.
+- `run_local_windows.ps1 -VerifyOnly` accepts only the synthetic token fixture
+  and verifies Windows-path mounts, token deletion and read-only Docker socket
+  access without invoking the runner entrypoint.
 
 Build and test instructions are in [README.md](README.md). Local image build
 and OCI-label inspection are validation only; the image remains local.

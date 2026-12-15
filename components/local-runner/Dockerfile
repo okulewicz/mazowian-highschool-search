@@ -25,6 +25,7 @@ RUN apt-get update \
         curl=8.5.0-2ubuntu10.16 \
         git=1:2.43.0-1ubuntu7.5 \
         libatomic1=14.2.0-4ubuntu2~24.04.2 \
+        python3=3.12.3-0ubuntu2.1 \
     && rm -rf /var/lib/apt/lists/*
 
 RUN printf '%s' "${SOURCE_REVISION}" | grep -Eq '^[0-9a-f]{40}$' \
@@ -37,7 +38,8 @@ COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-buildx \
 COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-compose \
     /usr/local/libexec/docker/cli-plugins/docker-compose
 COPY runner-entrypoint.sh /usr/local/bin/runner-entrypoint
-RUN test "$(docker compose version --short)" = "5.1.4" \
+RUN test "$(python3 --version)" = "Python 3.12.3" \
+    && test "$(docker compose version --short)" = "5.1.4" \
     && sed -i 's/\r$//' /usr/local/bin/runner-entrypoint \
     && chmod 0755 /usr/local/bin/runner-entrypoint \
     && groupadd --gid 10001 runner \

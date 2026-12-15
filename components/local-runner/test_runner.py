@@ -353,6 +353,11 @@ class EntrypointTests(unittest.TestCase):
             'RUN test "$(docker compose version --short)" = "5.1.4"',
             dockerfile,
         )
+        self.assertIn("python3=3.12.3-0ubuntu2.1", dockerfile)
+        self.assertIn(
+            'RUN test "$(python3 --version)" = "Python 3.12.3"',
+            dockerfile,
+        )
 
 
 if __name__ == "__main__":
