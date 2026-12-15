@@ -12,3 +12,20 @@ export function scheduleSummary(sources: Record<string, unknown>[], date: string
   });
   return `Dostępne rozkłady: ${names.join(", ")}. Wyszukiwanie obejmuje tylko te źródła, nie całą komunikację. ${details.join("; ")}.`;
 }
+
+function validDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+export function oldestTuesdayForWtp(sources: Record<string, unknown>[]): string | null {
+  const feed = sources.find((source) => source.kind === "static-gtfs" && source.id === "warsaw");
+  if (!feed || !validDate(feed.service_valid_from) || !validDate(feed.service_valid_to) ||
+      feed.service_valid_from > feed.service_valid_to) return null;
+
+  const start = new Date(`${feed.service_valid_from}T00:00:00Z`);
+  const daysUntilTuesday = (2 - start.getUTCDay() + 7) % 7;
+  const tuesday = new Date(start.getTime() + daysUntilTuesday * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return tuesday <= feed.service_valid_to ? tuesday : null;
+}

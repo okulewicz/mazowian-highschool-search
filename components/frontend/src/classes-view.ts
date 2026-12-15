@@ -1,9 +1,12 @@
 import tagConfigFile from "../config/profile-tags.json";
-import { MAX_COMPARED, NOTE_MARK, compareKey, compareTable, pointsMargin, scoreStyle, toggleCompare } from "./compare";
+import { NOTE_MARK, compareKey, compareTable, pointsMargin, scoreStyle, toggleCompare, type CompareTable } from "./compare";
+import { loadComparedSelection, saveComparedSelection } from "./comparison-storage";
 import { missingThresholdNotice } from "./missing-threshold";
 import { recordSourceText } from "./provenance";
 import { parseTagConfig, type TagConfig } from "./profile-tags";
-import { itineraryStats, parseResponse, routeQuery, validPoint, type Mode, type Point } from "./route";
+import {
+  cacheRouteGeometry, itineraryStats, parseResponse, routeGeometryKey, routeQuery, validPoint, type Mode, type Point,
+} from "./route";
 import {
   NO_FILTERS, buildSchools, filterSchools, isApproximate, isMissingThreshold, locationNote, parseEnvelope, sortSchools, thresholdRange,
   thresholdText, travelBurden, travelMinutes, travelText,
@@ -19,7 +22,7 @@ type MapApi = {
   fit: (points: Point[]) => void;
 };
 type Context = {
-  origin: () => Point; departure: () => string; mode: () => Mode;
+  origin: () => Point; arrival: () => string | null; mode: () => Mode;
   // Sets the route destination (point B) of the existing route form.
   setDestination: (point: Point, label: string) => void;
   map: MapApi;
@@ -28,12 +31,24 @@ type Context = {
 const TYPE_LABELS: Record<SchoolType, string> = { liceum: "liceum", technikum: "technikum", branzowa: "szkoła branżowa I stopnia" };
 const MAX_RENDERED = 60;
 const AUTO_OPEN = 5;
-const MAX_TRAVEL_REQUESTS = 20;
 const REQUEST_GAP_MS = 250;
 const SCALE = 200;
+type Commute = Partial<Record<"transit" | "bike", Travel>>;
 // Some classes add extra tests above 200 points; the bar clamps them to its end.
 const pct = (value: number) => (Math.min(Math.max(value, 0), SCALE) / SCALE) * 100;
-const COLORS = ["#c2410c", "#1d4ed8", "#15803d", "#a21caf", "#b45309", "#0e7490"];
+function comparisonColor(index: number): string {
+  const hue = ((index * 137.508) % 360) / 60;
+  const chroma = 0.4;
+  const x = chroma * (1 - Math.abs((hue % 2) - 1));
+  const match = 0.05;
+  const channels = hue < 1 ? [chroma, x, 0]
+    : hue < 2 ? [x, chroma, 0]
+      : hue < 3 ? [0, chroma, x]
+        : hue < 4 ? [0, x, chroma]
+          : hue < 5 ? [x, 0, chroma]
+            : [chroma, 0, x];
+  return `#${channels.map((channel) => Math.round((channel + match) * 255).toString(16).padStart(2, "0")).join("")}`;
+}
 
 const el = <T extends HTMLElement>(id: string) => {
   const element = document.getElementById(id);
@@ -91,14 +106,18 @@ function thresholdBar(classes: ClassView[], myPoints: number | null): HTMLElemen
   return bar;
 }
 
-function travelCell(school: SchoolView, travel?: Travel): HTMLElement {
+function travelCell(school: SchoolView, travel?: Commute): HTMLElement {
   const cell = document.createElement("span");
-  if (travel && "minutes" in travel) {
-    cell.append(text("strong", `${travel.minutes} min${travel.onFootOnly ? " (tylko pieszo)" : ""}`));
-    const burden = travelBurden(travel);
-    if (burden) cell.append(text("span", burden, `burden ${burden === "łatwy" ? "easy" : burden === "średni" ? "medium" : "hard"}`));
-  } else {
-    cell.append(text("span", travelText(school, travel), "muted"));
+  for (const [label, mode] of [["Komunikacja", "transit"], ["Rower", "bike"]] as const) {
+    const line = document.createElement("span");
+    line.className = "commute-line";
+    const result = travel?.[mode];
+    line.append(text("span", `${label}: `, "muted"), text("strong", travelText(school, result)));
+    if (result && "minutes" in result) {
+      const burden = travelBurden(result);
+      if (burden) line.append(text("span", ` (${burden})`, `burden ${burden === "łatwy" ? "easy" : burden === "średni" ? "medium" : "hard"}`));
+    }
+    cell.append(line);
   }
   return cell;
 }
@@ -180,7 +199,7 @@ function classTable(
 
 function schoolRow(
   school: SchoolView, total: SchoolView | undefined, handlers: Handlers, config: TagConfig,
-  options: { open: boolean; myPoints: number | null; travel?: Travel; specialization: Specialization | null },
+  options: { open: boolean; myPoints: number | null; travel?: Commute; specialization: Specialization | null },
 ): HTMLElement {
   const row = document.createElement("details");
   row.className = "school-row";
@@ -240,7 +259,9 @@ function schoolRow(
     site.textContent = "strona szkoły";
     actions.append(site);
   }
-  actions.append(text("span", travelText(school, options.travel), "muted small"));
+  actions.append(text("span",
+    `Komunikacja: ${travelText(school, options.travel?.transit)}; rower: ${travelText(school, options.travel?.bike)}`,
+    "muted small"));
   body.append(actions);
   if (school.plan) {
     body.append(text("p", `Plan naboru: ${school.plan.seats ?? "?"} miejsc w ${school.plan.groups === null ? "?" : pl(school.plan.groups)} oddziałach (łącznie).`, "muted small"));
@@ -277,7 +298,7 @@ function compareView(
     const cell = document.createElement("th");
     cell.setAttribute("scope", "col");
     cell.append(text("span", String(index + 1), "num"), " ", header);
-    cell.style.borderTop = `4px solid ${COLORS[index % COLORS.length]}`;
+    cell.style.borderTop = `4px solid ${comparisonColor(index)}`;
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "secondary small-button";
@@ -308,7 +329,7 @@ function compareView(
   });
   const notes = table.notes.map((note) => text("li", note));
   if (table.missingThreshold) notes.push(missingThresholdNotice("li", "warning"));
-  return { head, body, warnings: table.warnings, notes };
+  return { table, head, body, warnings: table.warnings, notes };
 }
 
 function readFilters(): Filters {
@@ -348,17 +369,26 @@ export async function setupClassesView(context: Context) {
   const list = el<HTMLElement>("schools-list");
   const travelStatus = el<HTMLElement>("travel-status");
   const trayStatus = el<HTMLElement>("tray-status");
+  const storageStatus = el<HTMLElement>("comparison-storage-status");
+  const compareScroll = el<HTMLDivElement>("compare-scroll");
+  const compareScrollLeft = el<HTMLButtonElement>("compare-scroll-left");
+  const compareScrollRight = el<HTMLButtonElement>("compare-scroll-right");
+  const compareExport = el<HTMLButtonElement>("compare-export");
+  const compareExportStatus = el<HTMLElement>("compare-export-status");
   const comparePanel = el<HTMLElement>("compare");
   let schools: SchoolView[] = [];
   const byId = new Map<string, SchoolView>();
   const specializations = new Map<string, Specialization | null>();
   const travel: Record<Mode, Map<string, Travel>> = { transit: new Map(), bike: new Map(), walk: new Map() };
-  const selectedTravel = () => travel[context.mode()];
+  const commuteMode = () => context.mode() === "bike" ? "bike" : "transit";
+  const selectedTravel = () => travel[commuteMode()];
   const routes = new Map<string, [number, number][]>();
   const open = new Set<string>();
   let view: "list" | "compare" = "list";
   let travelRun: AbortController | undefined;
-
+  let lastComparisonTable: CompareTable | null = null;
+  let saveQueue: Promise<void> = Promise.resolve();
+  let travelRunning = false;
   const entries = () => compared.flatMap((key) => {
     const [schoolId, classId] = JSON.parse(key) as [string, string];
     const school = byId.get(schoolId);
@@ -366,14 +396,27 @@ export async function setupClassesView(context: Context) {
     return school && item ? [{ school, item, travel: { transit: travel.transit.get(school.id), bike: travel.bike.get(school.id) } }] : [];
   });
 
+  function persistComparison() {
+    const snapshot = [...compared];
+    storageStatus.textContent = "Zapisywanie zmian porównania w tej przeglądarce…";
+    saveQueue = saveQueue.then(() => saveComparedSelection(snapshot)).then(
+      () => { storageStatus.textContent = "Wybrane klasy zapisano lokalnie w tej przeglądarce."; },
+      (error: unknown) => {
+        storageStatus.textContent = `Nie udało się zapisać porównania w przeglądarce: ${error instanceof Error ? error.message : "błąd zapisu"}.`;
+      },
+    );
+  }
+
   const handlers: Handlers = {
     isCompared: (school, item) => compared.includes(compareKey(school.id, item.id)),
     onCompare: (school, item, on) => {
       const key = compareKey(school.id, item.id);
-      if (on !== compared.includes(key)) compared.splice(0, compared.length, ...toggleCompare(compared, key));
-      trayStatus.textContent = on && !compared.includes(key)
-        ? `Można porównać najwyżej ${MAX_COMPARED} oddziałów naraz. Usuń któryś z porównania.` : "";
-      el<HTMLElement>("compare-status").textContent = trayStatus.textContent;
+      if (on !== compared.includes(key)) {
+        compared.splice(0, compared.length, ...toggleCompare(compared, key));
+        persistComparison();
+      }
+      trayStatus.textContent = "";
+      el<HTMLElement>("compare-status").textContent = "";
       render();
     },
     onDestination: (school) => {
@@ -393,11 +436,15 @@ export async function setupClassesView(context: Context) {
 
   // Distinct compared schools in tray order: map markers and route colours follow this numbering.
   const comparedSchools = () => [...new Map(entries().map(({ school }) => [school.id, school])).values()];
-  const colorOf = (index: number) => COLORS[index % COLORS.length];
+  const updateCompareScrollButtons = () => {
+    const maxScroll = compareScroll.scrollWidth - compareScroll.clientWidth;
+    compareScrollLeft.disabled = maxScroll <= 1 || compareScroll.scrollLeft <= 1;
+    compareScrollRight.disabled = maxScroll <= 1 || compareScroll.scrollLeft >= maxScroll - 1;
+  };
 
   function renderTray() {
     const current = entries();
-    el<HTMLElement>("tray-count").textContent = `(${current.length}/${MAX_COMPARED})`;
+    el<HTMLElement>("tray-count").textContent = `(${current.length})`;
     el<HTMLElement>("tab-compare").textContent = `Porównanie (${current.length})`;
     el<HTMLElement>("tray-empty").hidden = current.length > 0;
     const order = comparedSchools().map((school) => school.id);
@@ -405,7 +452,7 @@ export async function setupClassesView(context: Context) {
       const li = document.createElement("li");
       const number = order.indexOf(school.id);
       const badge = text("span", String(number + 1), "num");
-      badge.style.background = colorOf(number);
+      badge.style.background = comparisonColor(number);
       li.append(badge, text("span", `${school.name} - ${item.code ?? item.label}`, "tray-name"));
       if (item.tags.length) li.append(chips(item.tags.slice(0, 2), config));
       const time = selectedTravel().get(school.id);
@@ -418,41 +465,53 @@ export async function setupClassesView(context: Context) {
       remove.className = "secondary small-button";
       remove.textContent = "×";
       remove.setAttribute("aria-label", `Usuń: ${school.name} - ${item.label}`);
-      remove.addEventListener("click", () => { compared.splice(index, 1); render(); });
+      remove.addEventListener("click", () => removeCompared(index));
       li.append(remove);
       return li;
     }));
     for (const id of ["compare-open", "compare-travel", "tray-clear"]) el<HTMLButtonElement>(id).disabled = current.length === 0;
     context.map.setCompared(comparedSchools().flatMap((school, index) => school.lat !== null && school.lon !== null
-      ? [{ label: String(index + 1), title: school.name, color: colorOf(index), latitude: school.lat, longitude: school.lon }] : []));
-    context.map.setRoutes(comparedSchools().flatMap((school, index) => routes.has(school.id)
-      ? [{ color: colorOf(index), coordinates: routes.get(school.id)! }] : []));
+      ? [{ label: String(index + 1), title: school.name, color: comparisonColor(index), latitude: school.lat, longitude: school.lon }] : []));
+    const mode = commuteMode();
+    context.map.setRoutes(comparedSchools().flatMap((school, index) => routes.has(routeGeometryKey(school.id, mode))
+      ? [{ color: comparisonColor(index), coordinates: routes.get(routeGeometryKey(school.id, mode))! }] : []));
   }
 
   function renderCompare(myPoints: number | null) {
     const current = entries();
     comparePanel.hidden = view !== "compare";
     if (!current.length) {
+      lastComparisonTable = null;
+      compareExport.disabled = true;
       el<HTMLElement>("compare-status").textContent = "Nic nie wybrano. Zaznacz „Porównaj” przy klasach na liście.";
       el<HTMLElement>("compare-warnings").replaceChildren();
       el<HTMLTableSectionElement>("compare-head").replaceChildren();
       el<HTMLTableSectionElement>("compare-body").replaceChildren();
       el<HTMLElement>("compare-notes").replaceChildren();
+      requestAnimationFrame(updateCompareScrollButtons);
       return;
     }
     const profiles = new Map([...specializations].flatMap(([id, spec]) => (spec ? [[id, spec.text] as [string, string]] : [])));
     const tableView = compareView(current, { labels: config.labels, profiles, myPoints }, (index) => {
-      compared.splice(index, 1);
-      render();
+      removeCompared(index);
     });
+    lastComparisonTable = tableView.table;
+    compareExport.disabled = false;
     if (!trayStatus.textContent) {
       el<HTMLElement>("compare-status").textContent =
-        `Porównanie: ${current.length} z ${MAX_COMPARED} oddziałów. Progi z poprzedniego naboru to kontekst, nie prognoza przyjęcia.`;
+        `Porównanie: ${current.length} pozycji. Progi z poprzedniego naboru to kontekst, nie prognoza przyjęcia.`;
     }
     el<HTMLElement>("compare-warnings").replaceChildren(...tableView.warnings.map((warning) => text("li", warning, "warning")));
     el<HTMLTableSectionElement>("compare-head").replaceChildren(tableView.head);
     el<HTMLTableSectionElement>("compare-body").replaceChildren(...tableView.body);
     el<HTMLElement>("compare-notes").replaceChildren(...tableView.notes);
+    requestAnimationFrame(updateCompareScrollButtons);
+  }
+
+  function removeCompared(index: number) {
+    compared.splice(index, 1);
+    persistComparison();
+    render();
   }
 
   function render() {
@@ -466,10 +525,11 @@ export async function setupClassesView(context: Context) {
     head.className = "list-head";
     head.setAttribute("aria-hidden", "true");
     const year = schools.flatMap((school) => school.classes.flatMap((item) => item.threshold.year ?? [])).sort().at(-1);
-    for (const name of ["Szkoła", "Profil szkoły", `Progi klas${year ? ` ${year}` : ""} (min. zakwalifikowanych)`, "Klasy", "Dojazd z A"]) head.append(text("span", name));
+    for (const name of ["Szkoła", "Profil szkoły", `Progi klas${year ? ` ${year}` : ""} (min. zakwalifikowanych)`, "Klasy", "Dojazd komunikacją i rowerem"]) head.append(text("span", name));
     const autoOpen = shown.length <= AUTO_OPEN;
     list.replaceChildren(head, ...shown.slice(0, MAX_RENDERED).map((school) => schoolRow(school, byId.get(school.id), handlers, config, {
-      open: autoOpen || open.has(school.id), myPoints: filters.myPoints, travel: times.get(school.id),
+      open: autoOpen || open.has(school.id), myPoints: filters.myPoints,
+      travel: { transit: travel.transit.get(school.id), bike: travel.bike.get(school.id) },
       specialization: specializations.get(school.id) ?? null,
     })));
     context.map.setCatalog(shown.flatMap((school) => school.lat !== null && school.lon !== null ? [{
@@ -491,6 +551,20 @@ export async function setupClassesView(context: Context) {
     for (const school of schools) {
       byId.set(school.id, school);
       specializations.set(school.id, schoolSpecialization(school.classes, config));
+    }
+    try {
+      const saved = await loadComparedSelection();
+      const valid = saved.filter((key) => {
+        const [schoolId, classId] = JSON.parse(key) as [string, string];
+        return byId.get(schoolId)?.classes.some((item) => item.id === classId) ?? false;
+      });
+      compared.splice(0, compared.length, ...valid);
+      const omitted = saved.length - valid.length;
+      storageStatus.textContent = omitted
+        ? `Pominięto ${omitted} zapisanych wyborów, których nie ma już w opublikowanych danych.`
+        : "Wybrane klasy są zapisywane lokalnie w tej przeglądarce.";
+    } catch (error) {
+      storageStatus.textContent = `Nie można odczytać zapisanego porównania: ${error instanceof Error ? error.message : "błąd odczytu"}.`;
     }
     const present = new Set(schools.flatMap((school) => school.classes.flatMap((item) => item.tags)));
     checkboxes("f-tags", config.tags.filter((id) => present.has(id)).map((id) => ({ value: id, label: config.labels[id] ?? id, title: config.hints[id] })));
@@ -521,7 +595,44 @@ export async function setupClassesView(context: Context) {
   el<HTMLButtonElement>("tab-list").addEventListener("click", () => setView("list"));
   el<HTMLButtonElement>("tab-compare").addEventListener("click", () => setView("compare"));
   el<HTMLButtonElement>("compare-open").addEventListener("click", () => setView("compare"));
-  el<HTMLButtonElement>("tray-clear").addEventListener("click", () => { compared.splice(0); trayStatus.textContent = ""; render(); });
+  el<HTMLButtonElement>("tray-clear").addEventListener("click", () => {
+    compared.splice(0);
+    trayStatus.textContent = "";
+    persistComparison();
+    render();
+  });
+  compareScroll.addEventListener("scroll", updateCompareScrollButtons, { passive: true });
+  window.addEventListener("resize", updateCompareScrollButtons);
+  compareScrollLeft.addEventListener("click", () => {
+    compareScroll.scrollBy({ left: -Math.max(compareScroll.clientWidth * 0.8, 160), behavior: "smooth" });
+  });
+  compareScrollRight.addEventListener("click", () => {
+    compareScroll.scrollBy({ left: Math.max(compareScroll.clientWidth * 0.8, 160), behavior: "smooth" });
+  });
+  compareExport.addEventListener("click", async () => {
+    const table = lastComparisonTable;
+    if (!table) return;
+    const selected = entries();
+    compareExportStatus.textContent = "Przygotowuję plik Excel…";
+    try {
+      const { buildComparisonXlsx } = await import("./comparison-export");
+      const workbook = buildComparisonXlsx(table, selected.map(({ school, item }) => ({
+        entry: `${school.name}: ${item.label}`,
+        source: recordSourceText(item),
+        url: item.sourceUrl,
+      })));
+      const blob = new Blob([workbook], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const url = URL.createObjectURL(blob);
+      const download = document.createElement("a");
+      download.href = url;
+      download.download = `porownanie-szkol-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      download.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      compareExportStatus.textContent = "Przygotowano skoroszyt Excel z porównaniem, uwagami i źródłami.";
+    } catch (error) {
+      compareExportStatus.textContent = `Nie udało się przygotować pliku Excel: ${error instanceof Error ? error.message : "błąd eksportu"}.`;
+    }
+  });
   context.map.onCatalogClick((id) => {
     const school = byId.get(id);
     if (!school) return;
@@ -537,18 +648,18 @@ export async function setupClassesView(context: Context) {
   });
 
   // One routing request; keeps the geometry so compared schools can be drawn on the map.
-  async function routeTo(school: SchoolView, origin: Point, date: Date, mode: Mode, draw: boolean, signal: AbortSignal): Promise<Travel> {
+  async function routeTo(school: SchoolView, origin: Point, arrival: string, mode: Mode, signal: AbortSignal): Promise<Travel> {
     try {
-      const query = routeQuery(origin, { latitude: school.lat!, longitude: school.lon! }, date.toISOString(), mode);
+      const query = routeQuery(origin, { latitude: school.lat!, longitude: school.lon! }, arrival, mode);
       const response = await fetch("/otp/gtfs/v1", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query }), signal,
       });
       if (!response.ok) throw new Error("unavailable");
-      const itinerary = parseResponse(await response.json(), mode, date.toISOString());
+      const itinerary = parseResponse(await response.json(), mode, arrival);
       signal.throwIfAborted();
       const minutes = itinerary ? travelMinutes(itinerary.start, itinerary.end) : null;
       if (!itinerary || minutes === null) return { status: "noroute" };
-      if (draw) routes.set(school.id, itinerary.legs.flatMap((leg) => leg.geometry));
+      cacheRouteGeometry(routes, school.id, mode, itinerary.legs);
       return {
         minutes, ...(mode !== "bike" ? itineraryStats(itinerary) : {}),
         onFootOnly: mode === "transit" && !itinerary.legs.some((leg) => leg.transit),
@@ -563,48 +674,62 @@ export async function setupClassesView(context: Context) {
     travelRun?.abort();
     const controller = new AbortController();
     travelRun = controller;
+    travelRunning = true;
     const origin = context.origin();
-    const date = new Date(context.departure());
-    const selected = context.mode();
-    if (!validPoint(origin) || Number.isNaN(date.getTime())) {
-      line.textContent = "Ustaw punkt A (u góry: „Skąd dojeżdżasz?” albo kliknij na mapie) i datę wyjazdu, aby obliczyć dojazd.";
-      return false;
-    }
-    for (const [index, { school, mode }] of requests.entries()) {
-      if (controller.signal.aborted) return false;
-      line.textContent = `Obliczam dojazd: ${index + 1} z ${requests.length}…`;
-      try {
-        const result = await routeTo(school, origin, date, mode, mode === selected, controller.signal);
-        if (controller.signal.aborted) return false;
-        travel[mode].set(school.id, result);
-      } catch {
+    const arrival = context.arrival();
+    const progress = el<HTMLProgressElement>("travel-progress");
+    try {
+      if (!validPoint(origin) || !arrival) {
+        progress.hidden = true;
+        line.textContent = !arrival
+          ? "Nie można obliczyć dojazdu bez dostępnego dnia w rozkładzie WTP."
+          : "Ustaw punkt A, aby automatycznie obliczyć dojazdy.";
         return false;
       }
-      render();
-      await new Promise((resolve) => setTimeout(resolve, REQUEST_GAP_MS));
+      if (!requests.length) {
+        progress.hidden = true;
+        line.textContent = done(0);
+        return true;
+      }
+      progress.hidden = false;
+      progress.max = requests.length;
+      progress.value = 0;
+      for (const [index, { school, mode }] of requests.entries()) {
+        if (controller.signal.aborted) return false;
+        line.textContent = `Obliczam dojazd ${mode === "transit" ? "komunikacją" : "rowerem"}: ${index + 1} z ${requests.length} tras…`;
+        try {
+          const result = await routeTo(school, origin, arrival, mode, controller.signal);
+          if (controller.signal.aborted) return false;
+          travel[mode].set(school.id, result);
+        } catch {
+          return false;
+        }
+        progress.value = index + 1;
+        render();
+        if (index + 1 < requests.length) await new Promise((resolve) => setTimeout(resolve, REQUEST_GAP_MS));
+      }
+      if (controller.signal.aborted) return false;
+      const failures = requests.filter(({ school, mode }) => {
+        const result = travel[mode].get(school.id);
+        return !!result && "status" in result && result.status === "error";
+      }).length;
+      line.textContent = `${done(requests.length)}${failures ? ` Nie udało się obliczyć ${failures} tras.` : ""}`;
+      return true;
+    } finally {
+      if (travelRun === controller) travelRunning = false;
     }
-    if (controller.signal.aborted) return false;
-    line.textContent = done(requests.length);
-    return true;
   }
 
-  el<HTMLButtonElement>("compute-travel").addEventListener("click", () => {
-    const mode = context.mode();
-    const times = selectedTravel();
-    const targets = filterSchools(schools, { ...readFilters(), maxTravel: null }, times)
-      .filter((school) => school.lat !== null && school.lon !== null && !times.has(school.id))
-      .slice(0, MAX_TRAVEL_REQUESTS);
-    void computeFor(targets.map((school) => ({ school, mode })), travelStatus, (count) => count
-      ? `Obliczono dojazd dla ${count} szkół (maksymalnie ${MAX_TRAVEL_REQUESTS} naraz). Filtr czasu nie wyklucza szkół bez obliczonego dojazdu.`
-      : "Brak szkół ze współrzędnymi do obliczenia (albo wszystkie już obliczone).");
-  });
-
   el<HTMLButtonElement>("compare-travel").addEventListener("click", async () => {
+    if (travelRunning) {
+      trayStatus.textContent = "Automatyczne wyliczanie trwa; wyniki i trasy są uzupełniane na bieżąco.";
+      return;
+    }
     const all = comparedSchools();
     const targets = all.filter((school) => school.lat !== null && school.lon !== null);
     const missing = all.length - targets.length;
-    const selected = context.mode();
-    const modes = new Set<Mode>([selected, "transit", "bike"]);
+    const selected = commuteMode();
+    const modes: Mode[] = ["transit", "bike"];
     const requests = targets.flatMap((school) => [...modes].flatMap((mode) => {
       const cached = travel[mode].get(school.id);
       return cached && "minutes" in cached ? [] : [{ school, mode }];
@@ -622,18 +747,42 @@ export async function setupClassesView(context: Context) {
     }
   });
 
-  // A new origin, date or mode makes earlier estimates stale (main.ts announces changes, also programmatic ones).
-  const travelKey = () => `${JSON.stringify(context.origin())}|${context.departure()}|${context.mode()}`;
+  // A new origin or arrival time makes earlier estimates stale.
+  const travelKey = () => `${JSON.stringify(context.origin())}|${context.arrival() ?? ""}`;
   let lastKey = travelKey();
+  let startedKey: string | null = null;
   const reset = () => {
-    if (travelKey() === lastKey) return;
-    lastKey = travelKey();
-    travelRun?.abort();
-    for (const times of Object.values(travel)) times.clear();
-    routes.clear();
-    travelStatus.textContent = "";
-    trayStatus.textContent = "";
+    const key = travelKey();
+    if (key !== lastKey) {
+      lastKey = key;
+      startedKey = null;
+      travelRun?.abort();
+      travelRunning = false;
+      for (const times of Object.values(travel)) times.clear();
+      routes.clear();
+      travelStatus.textContent = "";
+      trayStatus.textContent = "";
+      const progress = el<HTMLProgressElement>("travel-progress");
+      progress.hidden = true;
+      progress.value = 0;
+      progress.max = 1;
+    }
     render();
+    const origin = context.origin();
+    if (!validPoint(origin)) return;
+    if (!context.arrival()) {
+      travelStatus.textContent = "Nie można obliczyć dojazdu bez dostępnego dnia w rozkładzie WTP.";
+      return;
+    }
+    if (startedKey === key) return;
+    startedKey = key;
+    const targets = schools.filter((school) => school.lat !== null && school.lon !== null);
+    const requests = targets.flatMap((school) => (["transit", "bike"] as const).map((mode) => ({ school, mode })));
+    const withoutCoordinates = schools.length - targets.length;
+    void computeFor(requests, travelStatus, () =>
+      `Obliczono dojazdy komunikacją i rowerem dla ${targets.length} szkół.` +
+      (withoutCoordinates ? ` ${withoutCoordinates} szkół bez lokalizacji pominięto.` : ""));
   };
   document.addEventListener("route-inputs-changed", reset);
+  reset();
 }

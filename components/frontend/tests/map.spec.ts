@@ -7,6 +7,14 @@ import type { Page } from "@playwright/test";
 // The point A/B coordinate fields live in a collapsible panel; opening it is idempotent.
 const openRoutePanel = (page: Page) => page.locator("#route-panel").evaluate((element) => { (element as HTMLDetailsElement).open = true; });
 
+test.beforeEach(async ({ page }) => {
+  await page.route("**/sources/manifest.json", (route) => route.fulfill({ json: { sources: [
+    { kind: "static-gtfs", id: "warsaw", service_valid_from: "2026-12-14", service_valid_to: "2027-01-11" },
+    { kind: "static-gtfs", id: "fixture-wkd", attribution: "Fixture Author", service_valid_to: "2027-01-11" },
+    { kind: "static-gtfs", id: "fixture-city", attribution: "Fixture Author", service_valid_to: "2027-01-11" },
+  ] } }));
+});
+
 test("map and point-to-point routing work with the local fixtures", async ({ page }) => {
   const tiles = page.waitForResponse(
     (response) => /\/tiles\/(?:versions\/[0-9a-f]{64}\/)?map\.pmtiles$/.test(new URL(response.url()).pathname) && response.status() === 206,
@@ -31,7 +39,7 @@ test("map and point-to-point routing work with the local fixtures", async ({ pag
   await page.locator("#to-lat").fill("52.23");
   await page.locator("#to-lon").fill("21.01");
   await page.locator("#mode").selectOption("walk");
-  await page.locator("#departure").fill("2026-12-14T07:55");
+  await page.locator("#arrival").fill("07:55");
   await page.getByRole("button", { name: "Wyznacz trasę" }).click();
   await expect(page.getByRole("status")).toContainText(/Czas podróży: \d+ min/);
   await expect(page.locator("#legs li").first()).toBeVisible();
@@ -108,6 +116,8 @@ test("warns and uses the uncached current archive if the manifest is invalid", a
 test("reuses cached ranges and fetches the new archive when the version changes", async ({ page, context }) => {
   const root = process.env.TILE_TEST_ROOT;
   test.skip(!root, "Requires the isolated synthetic tile volume");
+  // Playwright routing disables the browser HTTP cache.
+  await page.unroute("**/sources/manifest.json");
   const current = join(root!, "current");
   const originalTarget = await readlink(current);
   const original = JSON.parse(await readFile(join(current, "manifest.json"), "utf8"));
@@ -192,12 +202,12 @@ test("labels a walking-only fallback when transit is unavailable", async ({ page
   await expect(page.getByRole("status")).toContainText("pokazuję trasę pieszą");
 });
 
-test("ranks returned transit routes against the selected departure", async ({ page }) => {
+test("ranks returned transit routes by arrival time and generalized cost", async ({ page }) => {
   await page.route("**/otp/gtfs/v1", (route) => route.fulfill({ json: {
     data: { planConnection: { edges: [
-      { node: { start: "2030-01-01T08:30:00Z", end: "2030-01-01T09:00:00Z", generalizedCost: 1000,
+      { node: { start: "2026-12-15T06:20:00Z", end: "2026-12-15T06:40:00Z", generalizedCost: 1000,
         legs: [{ mode: "BUS", from: { name: "A" }, to: { name: "B" }, route: { shortName: "later" } }] } },
-      { node: { start: "2030-01-01T08:00:00Z", end: "2030-01-01T09:00:00Z", generalizedCost: 1500,
+      { node: { start: "2026-12-15T06:00:00Z", end: "2026-12-15T06:10:00Z", generalizedCost: 1500,
         legs: [{ mode: "BUS", from: { name: "A" }, to: { name: "B" }, route: { shortName: "earlier" } }] } },
     ] } },
   } }));
@@ -208,9 +218,9 @@ test("ranks returned transit routes against the selected departure", async ({ pa
   await page.locator("#to-lat").fill("52.23");
   await page.locator("#to-lon").fill("21.01");
   await page.locator("#mode").selectOption("transit");
-  await page.locator("#departure").fill("2030-01-01T08:00");
+  await expect(page.locator("#arrival")).toHaveValue("07:50");
   await page.getByRole("button", { name: "Wyznacz trasę" }).click();
-  await expect(page.locator("#legs")).toContainText("earlier");
+  await expect(page.locator("#legs")).toContainText("later");
 });
 
 test("finds separate rail and city bus services in the fixture graph", async ({ page }) => {
@@ -221,8 +231,8 @@ test("finds separate rail and city bus services in the fixture graph", async ({ 
   await page.locator("#to-lat").fill("52.23");
   await page.locator("#to-lon").fill("21.01");
   await page.locator("#mode").selectOption("transit");
-  for (const [departure, route] of [["2026-12-14T07:55", "RAIL"], ["2026-12-14T08:55", "BUS"]]) {
-    await page.locator("#departure").fill(departure);
+  for (const [arrival, route] of [["08:05", "RAIL"], ["09:05", "BUS"]]) {
+    await page.locator("#arrival").fill(arrival);
     await page.getByRole("button", { name: "Wyznacz trasę" }).click();
     await expect(page.locator("#legs")).toContainText(route);
   }

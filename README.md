@@ -2,7 +2,7 @@
 
 A local tool for choosing a secondary school in Warsaw and powiat
 piaseczyński: filter classes by direction, class type and admission points,
-compare up to six classes side by side and estimate the public-transport
+compare any number of classes side by side and estimate the public-transport
 commute from point A. Everything runs on your machine. See [architecture and
 owner decisions](ARCHITECTURE.md).
 
@@ -13,12 +13,14 @@ are for local/LAN use only and are never committed or redistributed.
 ## Status
 
 Implemented: the frontend (map, point-to-point routing, school chooser and
-comparison tray), tile generator, transport refresh, OTP graph pipeline,
-self-hosted Photon geocoder, and the source parsers and local publisher for
-Warsaw (admission plan, minimum points) and powiat piaseczyński (Omikron
-offer). Saving comparison projects and JSON import/export are not implemented;
-adapters for other powiaty exist but publish no data. Connectivity from another
-LAN device has not been verified. This is not a production-ready release.
+comparison tray), local IndexedDB persistence of selected classes, and `.xlsx`
+export of the current comparison; tile generator, transport refresh, OTP graph
+pipeline, self-hosted Photon geocoder, and source parsers and local publisher
+for Warsaw (admission plan, minimum points) and powiat piaseczyński (Omikron
+offer). Saving named comparison projects and JSON import/export are not
+implemented; adapters for other powiaty exist but publish no data. Connectivity
+from another LAN device has not been verified. This is not a production-ready
+release.
 
 ## Getting started
 
@@ -69,8 +71,10 @@ is limited to 8 GB; the Photon index build peaks at about 6 GB).
    | `docker-compose.yml` + `docker-compose.wtp.yml` | WKD and WTP Warsaw |
    | `docker-compose.yml` + `docker-compose.trains.yml` | the default feeds, WTP Warsaw and Polish Trains |
 
-   WKD and the default feeds contain no Warsaw bus, tram or metro, so most
-   commutes to Warsaw schools need the WTP overlay. WTP and Polish Trains are
+   The route date is derived from WTP, so all route calculations (including
+   cycling) require a configuration containing that feed, such as the WTP or
+   Polish Trains overlay. Without WTP, the frontend reports that no date is
+   available and sends no routing requests. WTP and Polish Trains are
    approved for local use only and have their own attribution and terms; read
    [Local Docker deployment](#local-docker-deployment) before using them.
 
@@ -141,7 +145,7 @@ is limited to 8 GB; the Photon index build peaks at about 6 GB).
    ```
 
    Open <http://127.0.0.1:8088>. OTP needs a short while to load the graph.
-   Set point A on the map or by address, filter the classes, add up to six to
+   Set point A on the map or by address, filter the classes, add profiles to
    the tray and choose "Pokaż na mapie i policz dojazd". "Źródła danych" lists
    each source with its retrieval date.
 
@@ -210,6 +214,17 @@ The interface is unauthenticated HTTP; use it only on a trusted network. OTP
 itself is not published to the host. Coordinates are sent to the local OTP
 service. The update and scheduler services have Docker socket access, which
 grants powerful control over the host; run them only in a trusted environment.
+
+For Hostido's HTTP PKI validation, the frontend serves only
+`/.well-known/pki-validation/C6AD70B2815C674175A9DF2B604E7FA4.txt`. Put that
+file directly in a host directory outside the repository and set
+`PKI_VALIDATION_DIR` to its absolute path (default:
+`/run/secrets/pki-validation`). Compose mounts the directory read-only; the
+file is not copied into the image or Git. The public HTTP endpoint for
+`srednia-szansa.edu.pl` must route this path to the frontend. For a local
+smoke test, request
+`http://127.0.0.1:8088/.well-known/pki-validation/C6AD70B2815C674175A9DF2B604E7FA4.txt`;
+no public domain or DNS is needed.
 
 Data are stored in the `mazowian-highschool-data` Docker volume, not in Git.
 Snapshots retain source URLs, retrieval times and checksums. The optional
