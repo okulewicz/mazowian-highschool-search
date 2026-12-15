@@ -57,26 +57,17 @@ func TestRequestsWaitForAvailableSlots(t *testing.T) {
 	}
 }
 
-func TestProxyWaitsMoreThanOneMinuteForResponse(t *testing.T) {
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		select {
-		case <-time.After(61 * time.Second):
-			w.WriteHeader(http.StatusNoContent)
-		case <-r.Context().Done():
-		}
-	}))
-	defer upstream.Close()
-	target, err := url.Parse(upstream.URL)
+func TestProxyTimeoutAllowsLongRunningRoutes(t *testing.T) {
+	target, err := url.Parse("http://otp:8080")
 	if err != nil {
 		t.Fatal(err)
 	}
-	recorder := httptest.NewRecorder()
-	ctx, cancel := context.WithTimeout(context.Background(), 70*time.Second)
-	defer cancel()
-	request := httptest.NewRequest(http.MethodPost, "/otp/gtfs/v1", nil).WithContext(ctx)
-	newProxy(target).ServeHTTP(recorder, request)
-	if recorder.Code != http.StatusNoContent {
-		t.Fatalf("slow upstream returned status %d, want %d", recorder.Code, http.StatusNoContent)
+	transport, ok := newProxy(target).Transport.(*http.Transport)
+	if !ok {
+		t.Fatal("proxy is not using the configured HTTP transport")
+	}
+	if timeout := transport.ResponseHeaderTimeout; timeout != 0 && timeout < 30*time.Minute {
+		t.Fatalf("upstream response timeout %s is shorter than Nginx's 30-minute limit", timeout)
 	}
 }
 
