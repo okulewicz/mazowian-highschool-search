@@ -36,7 +36,7 @@ before there is an implementation to run.
 The owner selected a Dockerized self-hosted GitHub Actions runner beside the
 local Docker installation for automated image releases. `local-runner` is
 trusted release infrastructure, not a school-data or user-facing service. Its
-planned boundary and security requirements are in
+implementation, boundary and security requirements are in
 [its brief](components/local-runner/ARCHITECTURE.md).
 
 ## Intended data flow

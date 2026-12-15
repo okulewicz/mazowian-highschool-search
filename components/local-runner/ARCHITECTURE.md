@@ -18,8 +18,7 @@ The `local-runner` component is the trusted execution environment for
 operator-approved, manually initiated release jobs that:
 
 - run against a verified commit on this repository;
-- build versioned container images, including the future geocoder image and
-  index integration;
+- build versioned container images, including the indexed geocoder image;
 - verify the built revision and image contents before publication;
 - publish versioned releases and private packages to GitHub Container Registry
   (GHCR) when source permissions and operator approval permit it.
@@ -30,9 +29,9 @@ manifests and schemas. The runner does not scrape sources, choose source
 versions, select a release version automatically, or publish without an
 operator-selected commit and explicit manual approval.
 
-The current release plan remains coordinated by issue #150. Its geocoder image
-and index integration are outside this component round and must be supplied as
-a separate, verified change before a release workflow can use this runner.
+The current release plan remains coordinated by issue #150. The geocoder
+component owns index validation and image packaging; the separate private
+release workflow must integrate and verify that packaging before publication.
 
 ## Trust model
 
@@ -406,8 +405,8 @@ use a changed runner binary or Docker engine as if it were reproducible.
   licensing, distribution terms or public attribution obligations.
 - The initial 1.0.0 plan is not a reusable CI runner for forks or untrusted
   pull requests.
-- The geocoder image/index integration is intentionally not specified here as
-  implemented. It must be added by the separate integration round.
+- The geocoder image packager is implemented separately; integration into the
+  private release workflow is not yet complete.
 - No live runner registration, hosted workflow integration or GHCR publication
   is part of this round.
 
