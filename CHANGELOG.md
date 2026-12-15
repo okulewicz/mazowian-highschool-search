@@ -50,8 +50,9 @@ All notable changes to this project are documented here, following
   Technikum Nr 1. The local school catalog preserves the year, threshold kind
   and source, and the school view shows a separate selectable archive. When
   current offers have no numeric threshold, the newest archive can filter at
-  school level only when its scale and kind are explicit; unknown scales remain
-  visible without normalization or assignment to current classes. Historical
+  school level with a known kind. Unknown scales are compared approximately
+  without normalization, with a warning that schools may be wrongly excluded;
+  no threshold is assigned to current classes. Historical
   comparisons show the full cycle and leave unknown-scale values uncoloured.
 - Frontend Nginx serves the Hostido PKI validation path from a read-only
   host-directory mount (`PKI_VALIDATION_DIR`); the validation file stays

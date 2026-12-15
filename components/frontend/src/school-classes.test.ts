@@ -147,18 +147,45 @@ test("the newest comparable archive filters the school without assigning its thr
   assert.deepEqual(matched.historicalClasses.map((item) => item.id), ["latest-qualified", "latest-admitted", "older"]);
 });
 
-test("unknown-scale archive thresholds do not exclude schools, including schools with no current offer", () => {
+test("unknown-scale archive thresholds filter approximately without changing archived data", () => {
   const archive = {
     school_id: "s", class_id: "archive", school_year: "2024/2025", id_status: "confirmed",
     min_points: 120, max_points: 150, points_year: 2024, points_kind: "zakwalifikowani", points_scale: null,
     source: "piaseczno-thresholds-county", source_kind: "official_public", source_url: "https://example.org/archive",
   };
   const [school] = buildSchools([{ school_id: "s", city: "Piaseczno" }], [archive]);
-  assert.equal(historicalThresholdFilter(school, 100).state, "unknown");
-  assert.deepEqual(filterSchools([school], { ...NO_FILTERS, myPoints: 100 }).map((item) => item.id), ["s"]);
+  assert.equal(historicalThresholdFilter(school, 100).state, "no-match");
+  assert.equal(historicalThresholdFilter(school, 100).hasUnknownScale, true);
+  assert.deepEqual(filterSchools([school], { ...NO_FILTERS, myPoints: 100 }), []);
+  assert.deepEqual(filterSchools([school], { ...NO_FILTERS, myPoints: 120 }).map((item) => item.id), ["s"]);
+  assert.equal(school.historicalClasses[0].threshold.scale, null);
   assert.equal(school.historicalClasses[0].sourceUrl, "https://example.org/archive");
   assert.equal(thresholdText(school.historicalClasses[0].threshold, school.historicalClasses[0].schoolYear, true),
-    "Próg zakwalifikowanych 2024/2025: min 120, max 150 (skala nieznana; bez automatycznego porównania).");
+    "Próg zakwalifikowanych 2024/2025: min 120, max 150 (skala nieznana; ewentualny filtr orientacyjny bez przeliczania).");
+});
+
+test("Piaseczno admitted minima use the newest cycle, keeping multiple records and non-comparable scales", () => {
+  const base = { school_id: "s", id_status: "confirmed", source_kind: "official_public" };
+  const [school] = buildSchools([{ school_id: "s", city: "Piaseczno" }], [
+    { ...base, class_id: "offer", school_year: "2026/2027", class_label_raw: "Nowa klasa", min_points: null },
+    { ...base, class_id: "old", school_year: "2024/2025", points_year: 2024, points_kind: "zakwalifikowani",
+      min_points: 100, points_scale: null, source: "piaseczno-thresholds-county-2024-2025" },
+    ...[["programista", 167.7], ["informatyk", 156.8]].map(([label, points]) => ({
+      ...base, class_id: label, class_label_raw: `Technik ${label}`, school_year: "2025/2026",
+      points_year: 2025, points_kind: "przyjeci", min_points: points, points_scale: null,
+      source: "piaseczno-thresholds-school-2025-2026",
+    })),
+  ]);
+  assert.equal(historicalThresholdFilter(school, 156).state, "no-match");
+  assert.equal(historicalThresholdFilter(school, 156.8).state, "match");
+  assert.deepEqual(filterSchools([school], { ...NO_FILTERS, myPoints: 156 }), []);
+  assert.equal(filterSchools([school], { ...NO_FILTERS, myPoints: 156.8 })[0].classes[0].threshold.min, null);
+  assert.deepEqual(school.historicalClasses.map((item) => item.threshold.scale), [null, null, null]);
+  const unknownKind = { ...school.historicalClasses[0], threshold: { ...school.historicalClasses[0].threshold, kind: null } };
+  const otherScale = { ...unknownKind, threshold: { ...unknownKind.threshold, kind: "przyjeci" as const, scale: 250 } };
+  assert.equal(historicalThresholdFilter({ ...school, historicalClasses: [unknownKind] }, 1).state, "unknown");
+  assert.equal(historicalThresholdFilter({ ...school, historicalClasses: [otherScale] }, 1).state, "unknown");
+  assert.equal(historicalThresholdFilter({ ...school, historicalClasses: [school.historicalClasses[1], otherScale] }, 1).state, "unknown");
 });
 
 test("shows profile, language and bilingual information", () => {

@@ -282,10 +282,11 @@ function schoolRow(
     if (archiveFilter.state !== "none") {
       const period = `${archiveFilter.year ?? "rok nieznany"}; ${archiveFilter.kinds.join(", ") || "rodzaj nieznany"}`;
       const note = archiveFilter.state === "unknown"
-        ? `Najnowsze progi archiwalne (${period}) mają nieznaną skalę, rodzaj lub wartość minimalną. Nie porównuję ich automatycznie; szkoła pozostaje w wynikach i progi nie są przypisane do obecnych oddziałów.`
+        ? `Najnowsze progi archiwalne (${period}) mają nieporównywalną skalę, nieznany rodzaj lub wartość minimalną. Szkoła pozostaje w wynikach; progi nie są przypisane do obecnych oddziałów.`
         : `Moje punkty filtrują szkołę na podstawie najnowszego archiwum (${period}), nie na podstawie progów obecnych oddziałów.`
-          + (archiveFilter.hasUncomparable ? " Pozostałe wpisy o nieznanej skali, rodzaju lub wartości minimalnej nie są porównywane." : "");
-      body.append(text("p", note, archiveFilter.state === "unknown" ? "warning small" : "muted small"));
+          + (archiveFilter.hasUnknownScale ? " Nieznaną skalę porównuję orientacyjnie bez przeliczania; wynik może być błędny." : "")
+          + (archiveFilter.hasUncomparable ? " Wpisy o innej znanej skali, nieznanym rodzaju lub bez minimum nie są porównywane." : "");
+      body.append(text("p", note, archiveFilter.state === "unknown" || archiveFilter.hasUnknownScale ? "warning small" : "muted small"));
     }
   }
   if (school.historicalClasses.length) {
@@ -556,6 +557,7 @@ export async function setupClassesView(context: Context) {
     const shown = sortSchools(filterSchools(schools, filters, times), el<HTMLSelectElement>("f-sort").value as SortKey, times);
     status.textContent = `Szkoły: ${shown.length} z ${schools.length}` +
       (shown.length > MAX_RENDERED ? ` (pokazano pierwsze ${MAX_RENDERED}, zawęź filtry).` : ".");
+    el<HTMLElement>("points-filter-warning").hidden = filters.myPoints === null;
     list.hidden = view !== "list";
     const head = document.createElement("div");
     head.className = "list-head";

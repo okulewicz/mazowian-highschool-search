@@ -176,15 +176,18 @@ test("shows the latest historical threshold as a school-level fallback with its 
   await page.route("**/data/schools.json", (route) => route.fulfill({ json: schools }));
   await page.goto("/");
   await page.locator("#f-points").fill("100");
+  await expect(page.locator("#points-filter-warning")).toContainText("błędnie wykluczyć szkołę");
+  await expect(page.locator('.school-row[data-id="piaseczno-lo"]')).toHaveCount(0);
+  await page.locator("#f-points").fill("120");
   const row = page.locator('.school-row[data-id="piaseczno-lo"]');
   await expect(row).toContainText("progi archiwalne 2024/2025");
-  await expect(row).toContainText("Najnowsze progi archiwalne (2024/2025; zakwalifikowanych)");
-  await expect(row).toContainText("Nie porównuję ich automatycznie");
+  await expect(row).toContainText("najnowszego archiwum (2024/2025; zakwalifikowanych)");
+  await expect(row).toContainText("Nieznaną skalę porównuję orientacyjnie bez przeliczania; wynik może być błędny");
   await expect(row.locator("table.classes").first()).toContainText("brak oficjalnego progu");
   await expect(row.locator("table.classes").first()).not.toContainText("120");
   const archive = row.locator(".historical-thresholds");
   await expect(archive).toContainText("Próg zakwalifikowanych 2024/2025: min 120, max 150");
-  await expect(archive).toContainText("skala nieznana; bez automatycznego porównania");
+  await expect(archive).toContainText("skala nieznana; ewentualny filtr orientacyjny bez przeliczania");
   await expect(archive.getByRole("link", { name: "źródło" })).toHaveAttribute("href", "https://example.org/archive");
 });
 
@@ -426,7 +429,7 @@ test("shows sourced thresholds in the archive and keeps a historical comparison 
   await page.goto("/");
   await expect(page.locator(`[data-id="${schoolId}"]`)).toContainText("Brak opublikowanej aktualnej oferty.");
   const archive = page.locator(".historical-thresholds").filter({ hasText: "Dawny profil testowy" });
-  await expect(archive).toContainText("Próg przyjętych 2025/2026: min 127,5 (skala nieznana; bez automatycznego porównania).");
+  await expect(archive).toContainText("Próg przyjętych 2025/2026: min 127,5 (skala nieznana; ewentualny filtr orientacyjny bez przeliczania).");
   await expect(archive.getByRole("link", { name: "źródło" })).toHaveAttribute("href", sourceUrl);
   const checkbox = archive.getByRole("checkbox", { name: "Porównaj: Dawny profil testowy" });
   await checkbox.check();

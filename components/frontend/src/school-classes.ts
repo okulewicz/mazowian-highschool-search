@@ -41,6 +41,7 @@ export type HistoricalThresholdFilter = {
   year: string | null;
   kinds: string[];
   hasUncomparable: boolean;
+  hasUnknownScale: boolean;
 };
 export type TravelStats = { transfers: number | null; walkMinutes: number | null; waitMinutes: number | null };
 export type Travel = ({ minutes: number; onFootOnly?: boolean } & Partial<TravelStats>) | { status: "noroute" | "error" | "nocoords" };
@@ -216,16 +217,17 @@ export function latestHistoricalThresholds(school: SchoolView): ClassView[] {
 
 export function historicalThresholdFilter(school: SchoolView, points: number): HistoricalThresholdFilter {
   const latest = latestHistoricalThresholds(school);
-  if (!latest.length) return { state: "none", year: null, kinds: [], hasUncomparable: false };
+  if (!latest.length) return { state: "none", year: null, kinds: [], hasUncomparable: false, hasUnknownScale: false };
   const comparable = latest.filter((item) =>
-    item.threshold.min !== null && item.threshold.scale === 200 && item.threshold.kind !== null);
+    item.threshold.min !== null && (item.threshold.scale === 200 || item.threshold.scale === null) && item.threshold.kind !== null);
   const hasUncomparable = comparable.length !== latest.length;
+  const hasUnknownScale = comparable.some((item) => item.threshold.scale === null);
   const kinds = [...new Set(latest.map((item) => item.threshold.kind === "zakwalifikowani" ? "zakwalifikowanych"
     : item.threshold.kind === "przyjeci" ? "przyjętych" : "rodzaj nieznany"))];
   const state = comparable.some((item) => item.threshold.min! <= points) ? "match"
     : hasUncomparable ? "unknown" : "no-match";
   const year = latest.map((item) => item.schoolYear ?? item.threshold.year).find((value) => value !== null) ?? null;
-  return { state, year, kinds, hasUncomparable };
+  return { state, year, kinds, hasUncomparable, hasUnknownScale };
 }
 
 const pl = (value: number) => String(value).replace(".", ",");
@@ -245,7 +247,7 @@ export function thresholdText(value: Threshold, year = value.year, showUnknownSc
     : value.kind === "przyjeci" ? "przyjętych" : "(rodzaj progu nieznany)";
   const yearText = year ? ` ${year}` : "";
   const scale = value.scale !== null && parts.length ? ` (skala ${pl(value.scale)} pkt)`
-    : showUnknownScale && parts.length ? " (skala nieznana; bez automatycznego porównania)" : "";
+    : showUnknownScale && parts.length ? " (skala nieznana; ewentualny filtr orientacyjny bez przeliczania)" : "";
   const note = value.note ? ` Uwaga ze źródła: ${value.note}.` : "";
   return `Próg ${kind}${yearText}: ${parts.length ? parts.join(", ") : "brak liczbowego progu"}${scale}.${note}`;
 }
