@@ -106,10 +106,10 @@ table.classes input[type="checkbox"] { width: 1.1rem; height: 1.1rem; }
 /* Comparison table. */
 .compare-controls { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 0; }
 .compare-controls button { width: auto; margin: 0; }
-.compare-scroll { max-height: min(60vh, 36rem); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line); }
+.compare-scroll { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; border: 1px solid var(--line); }
 #compare-table { width: max-content; border-collapse: separate; border-spacing: 0; font-size: .86rem; background: white; }
 #compare-table th, #compare-table td { padding: .35rem .5rem; border: 1px solid var(--line); vertical-align: top; text-align: left; min-width: 10rem; max-width: 18rem; }
-#compare-table thead th { position: sticky; top: 0; z-index: 2; background: #eef3f5; }
+#compare-table thead th { z-index: 2; background: #eef3f5; }
 #compare-table thead th:first-child, #compare-table tbody th { position: sticky; left: 0; z-index: 1; background: #f6f8f9; font-weight: 600; min-width: 9rem; }
 #compare-table thead th:first-child { z-index: 3; }
 #compare-warnings { margin: .25rem 0; padding-left: 1.2rem; }
