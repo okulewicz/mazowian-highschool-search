@@ -47,9 +47,14 @@ test("school sources keep the published fields and skip malformed entries", () =
 
 test("unknown and legacy owner-only restrictions do not assert source restrictions", () => {
   const notice = "Local/LAN use only (owner decision of 14 Dec 2026). The reuse terms of the source files (Warsaw, powiat piaseczynski) are not confirmed, so do not redistribute or deploy this data publicly.";
-  const legacy = { ...warsaw, notice };
+  const legacy = { ...warsaw, notice, source_details: [warsaw.source_details[0]] };
   assert.equal(dataLabel(legacy), "Warunki ponownego użycia danych szkolnych są niepotwierdzone.");
   assert.equal(schoolSources(legacy)[0].distribution, null);
+  const mixed = { ...legacy, source_details: [
+    warsaw.source_details[0], { id: "another-source", distribution: "local-only" },
+  ] };
+  assert.equal(schoolSources(mixed)[1].distribution, "local-only");
+  assert.equal(dataLabel(mixed), "Dane lokalne, tylko do użytku lokalnego.");
   assert.equal(dataLabel({ distribution: null }), "Warunki ponownego użycia danych szkolnych są niepotwierdzone.");
   assert.equal(schoolSources(warsaw)[0].distribution, "local-only");
 });

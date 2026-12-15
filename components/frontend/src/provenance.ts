@@ -27,6 +27,10 @@ const list = (manifest: unknown, key: string): Record<string, unknown>[] => {
 };
 const legacyOwnerRestriction = (manifest: unknown): boolean =>
   text(object(manifest)?.notice) === "Local/LAN use only (owner decision of 14 Dec 2026). The reuse terms of the source files (Warsaw, powiat piaseczynski) are not confirmed, so do not redistribute or deploy this data publicly.";
+const legacySourceIds = new Set([
+  "warsaw-plan-2026-2027", "warsaw-min-points-2026-2027", "omikron-powiat-piaseczynski-2026-2027",
+  "piaseczno-thresholds-county-2024-2025", "piaseczno-thresholds-school-2025-2026",
+]);
 
 export function schoolSources(manifest: unknown): SchoolSource[] {
   return list(manifest, "source_details").flatMap((item) => {
@@ -35,7 +39,7 @@ export function schoolSources(manifest: unknown): SchoolSource[] {
       id, title: text(item.title), publisher: text(item.publisher), label: text(item.label), kind: text(item.kind),
       url: safeUrl(item.source_url), retrievedAt: text(item.retrieved_at), edition: text(item.edition),
       pointsKind: text(item.points_kind), terms: text(item.terms_status),
-      distribution: legacyOwnerRestriction(manifest) && item.distribution === "local-only" ? null : text(item.distribution),
+      distribution: legacyOwnerRestriction(manifest) && legacySourceIds.has(id) && item.distribution === "local-only" ? null : text(item.distribution),
       processing: text(item.processing),
     }] : [];
   });
@@ -56,7 +60,10 @@ export function dataLabel(manifest: unknown): string | null {
   const file = object(manifest);
   if (!file) return null;
   if (file.demo === true) return "Dane demonstracyjne (syntetyczne): szkoły i progi są nieprawdziwe.";
-  if (legacyOwnerRestriction(manifest) || ("distribution" in file && file.distribution === null)) {
+  const legacySources = schoolSources(manifest);
+  if ((legacyOwnerRestriction(manifest) && legacySources.length > 0
+      && legacySources.every((source) => legacySourceIds.has(source.id) && source.distribution === null))
+      || ("distribution" in file && file.distribution === null)) {
     return "Warunki ponownego użycia danych szkolnych są niepotwierdzone.";
   }
   if (file.distribution !== "local-only") return null;

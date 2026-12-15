@@ -230,7 +230,8 @@ Consequences for the contract:
   unknown, not permission or prohibition;
   source details retain unconfirmed terms, source URLs, retrieval time and
   processing disclosure. The frontend recognizes the exact historical
-  owner-decision notice in existing manifests without rewriting catalog data;
+  owner-decision notice and five known source IDs in the current manifest
+  without rewriting catalog data;
   other explicit `local-only` restrictions remain visible.
 - **Official sources only (owner, 13 Dec 2026):** published data comes only from
   official public sources, namely school websites and websites of the organs
