@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { MAX_COMPARED, compareKey, compareTable, pointsMargin, scoreStyle, toggleCompare } from "./compare.ts";
+import { compareKey, compareTable, pointsMargin, scoreStyle, toggleCompare } from "./compare.ts";
 import { parseTagConfig } from "./profile-tags.ts";
 import { buildSchools, parseEnvelope, type Threshold } from "./school-classes.ts";
 
@@ -16,11 +16,11 @@ const entry = (schoolId: string, classId: string) => {
 };
 const row = (table: ReturnType<typeof compareTable>, label: string) => table.rows.find((item) => item.label === label)!.cells;
 
-test("selection toggles, is capped and keeps order", () => {
+test("selection toggles without a fixed limit and keeps order", () => {
   assert.deepEqual(toggleCompare([], "a"), ["a"]);
   assert.deepEqual(toggleCompare(["a", "b"], "a"), ["b"]);
-  const full = Array.from({ length: MAX_COMPARED }, (_, index) => `k${index}`);
-  assert.deepEqual(toggleCompare(full, "x"), full);
+  const selected = Array.from({ length: 20 }, (_, index) => `k${index}`);
+  assert.deepEqual(toggleCompare(selected, "x"), [...selected, "x"]);
   assert.equal(compareKey("s", "c"), compareKey("s", "c"));
   assert.notEqual(compareKey("s", "c1"), compareKey("s", "c"));
 });

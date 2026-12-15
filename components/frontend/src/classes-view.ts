@@ -1,5 +1,6 @@
 import tagConfigFile from "../config/profile-tags.json";
-import { MAX_COMPARED, NOTE_MARK, compareKey, compareTable, pointsMargin, scoreStyle, toggleCompare } from "./compare";
+import { NOTE_MARK, compareKey, compareTable, pointsMargin, scoreStyle, toggleCompare, type CompareTable } from "./compare";
+import { loadComparedSelection, saveComparedSelection } from "./comparison-storage";
 import { missingThresholdNotice } from "./missing-threshold";
 import { recordSourceText } from "./provenance";
 import { parseTagConfig, type TagConfig } from "./profile-tags";
@@ -33,7 +34,19 @@ const REQUEST_GAP_MS = 250;
 const SCALE = 200;
 // Some classes add extra tests above 200 points; the bar clamps them to its end.
 const pct = (value: number) => (Math.min(Math.max(value, 0), SCALE) / SCALE) * 100;
-const COLORS = ["#c2410c", "#1d4ed8", "#15803d", "#a21caf", "#b45309", "#0e7490"];
+function comparisonColor(index: number): string {
+  const hue = ((index * 137.508) % 360) / 60;
+  const chroma = 0.4;
+  const x = chroma * (1 - Math.abs((hue % 2) - 1));
+  const match = 0.05;
+  const channels = hue < 1 ? [chroma, x, 0]
+    : hue < 2 ? [x, chroma, 0]
+      : hue < 3 ? [0, chroma, x]
+        : hue < 4 ? [0, x, chroma]
+          : hue < 5 ? [x, 0, chroma]
+            : [chroma, 0, x];
+  return `#${channels.map((channel) => Math.round((channel + match) * 255).toString(16).padStart(2, "0")).join("")}`;
+}
 
 const el = <T extends HTMLElement>(id: string) => {
   const element = document.getElementById(id);
@@ -277,7 +290,7 @@ function compareView(
     const cell = document.createElement("th");
     cell.setAttribute("scope", "col");
     cell.append(text("span", String(index + 1), "num"), " ", header);
-    cell.style.borderTop = `4px solid ${COLORS[index % COLORS.length]}`;
+    cell.style.borderTop = `4px solid ${comparisonColor(index)}`;
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "secondary small-button";
@@ -308,7 +321,7 @@ function compareView(
   });
   const notes = table.notes.map((note) => text("li", note));
   if (table.missingThreshold) notes.push(missingThresholdNotice("li", "warning"));
-  return { head, body, warnings: table.warnings, notes };
+  return { table, head, body, warnings: table.warnings, notes };
 }
 
 function readFilters(): Filters {
@@ -348,6 +361,12 @@ export async function setupClassesView(context: Context) {
   const list = el<HTMLElement>("schools-list");
   const travelStatus = el<HTMLElement>("travel-status");
   const trayStatus = el<HTMLElement>("tray-status");
+  const storageStatus = el<HTMLElement>("comparison-storage-status");
+  const compareScroll = el<HTMLDivElement>("compare-scroll");
+  const compareScrollLeft = el<HTMLButtonElement>("compare-scroll-left");
+  const compareScrollRight = el<HTMLButtonElement>("compare-scroll-right");
+  const compareExport = el<HTMLButtonElement>("compare-export");
+  const compareExportStatus = el<HTMLElement>("compare-export-status");
   const comparePanel = el<HTMLElement>("compare");
   let schools: SchoolView[] = [];
   const byId = new Map<string, SchoolView>();
@@ -358,6 +377,8 @@ export async function setupClassesView(context: Context) {
   const open = new Set<string>();
   let view: "list" | "compare" = "list";
   let travelRun: AbortController | undefined;
+  let lastComparisonTable: CompareTable | null = null;
+  let saveQueue: Promise<void> = Promise.resolve();
 
   const entries = () => compared.flatMap((key) => {
     const [schoolId, classId] = JSON.parse(key) as [string, string];
@@ -366,14 +387,27 @@ export async function setupClassesView(context: Context) {
     return school && item ? [{ school, item, travel: { transit: travel.transit.get(school.id), bike: travel.bike.get(school.id) } }] : [];
   });
 
+  function persistComparison() {
+    const snapshot = [...compared];
+    storageStatus.textContent = "Zapisywanie zmian porównania w tej przeglądarce…";
+    saveQueue = saveQueue.then(() => saveComparedSelection(snapshot)).then(
+      () => { storageStatus.textContent = "Wybrane klasy zapisano lokalnie w tej przeglądarce."; },
+      (error: unknown) => {
+        storageStatus.textContent = `Nie udało się zapisać porównania w przeglądarce: ${error instanceof Error ? error.message : "błąd zapisu"}.`;
+      },
+    );
+  }
+
   const handlers: Handlers = {
     isCompared: (school, item) => compared.includes(compareKey(school.id, item.id)),
     onCompare: (school, item, on) => {
       const key = compareKey(school.id, item.id);
-      if (on !== compared.includes(key)) compared.splice(0, compared.length, ...toggleCompare(compared, key));
-      trayStatus.textContent = on && !compared.includes(key)
-        ? `Można porównać najwyżej ${MAX_COMPARED} oddziałów naraz. Usuń któryś z porównania.` : "";
-      el<HTMLElement>("compare-status").textContent = trayStatus.textContent;
+      if (on !== compared.includes(key)) {
+        compared.splice(0, compared.length, ...toggleCompare(compared, key));
+        persistComparison();
+      }
+      trayStatus.textContent = "";
+      el<HTMLElement>("compare-status").textContent = "";
       render();
     },
     onDestination: (school) => {
@@ -393,11 +427,15 @@ export async function setupClassesView(context: Context) {
 
   // Distinct compared schools in tray order: map markers and route colours follow this numbering.
   const comparedSchools = () => [...new Map(entries().map(({ school }) => [school.id, school])).values()];
-  const colorOf = (index: number) => COLORS[index % COLORS.length];
+  const updateCompareScrollButtons = () => {
+    const maxScroll = compareScroll.scrollWidth - compareScroll.clientWidth;
+    compareScrollLeft.disabled = maxScroll <= 1 || compareScroll.scrollLeft <= 1;
+    compareScrollRight.disabled = maxScroll <= 1 || compareScroll.scrollLeft >= maxScroll - 1;
+  };
 
   function renderTray() {
     const current = entries();
-    el<HTMLElement>("tray-count").textContent = `(${current.length}/${MAX_COMPARED})`;
+    el<HTMLElement>("tray-count").textContent = `(${current.length})`;
     el<HTMLElement>("tab-compare").textContent = `Porównanie (${current.length})`;
     el<HTMLElement>("tray-empty").hidden = current.length > 0;
     const order = comparedSchools().map((school) => school.id);
@@ -405,7 +443,7 @@ export async function setupClassesView(context: Context) {
       const li = document.createElement("li");
       const number = order.indexOf(school.id);
       const badge = text("span", String(number + 1), "num");
-      badge.style.background = colorOf(number);
+      badge.style.background = comparisonColor(number);
       li.append(badge, text("span", `${school.name} - ${item.code ?? item.label}`, "tray-name"));
       if (item.tags.length) li.append(chips(item.tags.slice(0, 2), config));
       const time = selectedTravel().get(school.id);
@@ -418,41 +456,52 @@ export async function setupClassesView(context: Context) {
       remove.className = "secondary small-button";
       remove.textContent = "×";
       remove.setAttribute("aria-label", `Usuń: ${school.name} - ${item.label}`);
-      remove.addEventListener("click", () => { compared.splice(index, 1); render(); });
+      remove.addEventListener("click", () => removeCompared(index));
       li.append(remove);
       return li;
     }));
     for (const id of ["compare-open", "compare-travel", "tray-clear"]) el<HTMLButtonElement>(id).disabled = current.length === 0;
     context.map.setCompared(comparedSchools().flatMap((school, index) => school.lat !== null && school.lon !== null
-      ? [{ label: String(index + 1), title: school.name, color: colorOf(index), latitude: school.lat, longitude: school.lon }] : []));
+      ? [{ label: String(index + 1), title: school.name, color: comparisonColor(index), latitude: school.lat, longitude: school.lon }] : []));
     context.map.setRoutes(comparedSchools().flatMap((school, index) => routes.has(school.id)
-      ? [{ color: colorOf(index), coordinates: routes.get(school.id)! }] : []));
+      ? [{ color: comparisonColor(index), coordinates: routes.get(school.id)! }] : []));
   }
 
   function renderCompare(myPoints: number | null) {
     const current = entries();
     comparePanel.hidden = view !== "compare";
     if (!current.length) {
+      lastComparisonTable = null;
+      compareExport.disabled = true;
       el<HTMLElement>("compare-status").textContent = "Nic nie wybrano. Zaznacz „Porównaj” przy klasach na liście.";
       el<HTMLElement>("compare-warnings").replaceChildren();
       el<HTMLTableSectionElement>("compare-head").replaceChildren();
       el<HTMLTableSectionElement>("compare-body").replaceChildren();
       el<HTMLElement>("compare-notes").replaceChildren();
+      requestAnimationFrame(updateCompareScrollButtons);
       return;
     }
     const profiles = new Map([...specializations].flatMap(([id, spec]) => (spec ? [[id, spec.text] as [string, string]] : [])));
     const tableView = compareView(current, { labels: config.labels, profiles, myPoints }, (index) => {
-      compared.splice(index, 1);
-      render();
+      removeCompared(index);
     });
+    lastComparisonTable = tableView.table;
+    compareExport.disabled = false;
     if (!trayStatus.textContent) {
       el<HTMLElement>("compare-status").textContent =
-        `Porównanie: ${current.length} z ${MAX_COMPARED} oddziałów. Progi z poprzedniego naboru to kontekst, nie prognoza przyjęcia.`;
+        `Porównanie: ${current.length} pozycji. Progi z poprzedniego naboru to kontekst, nie prognoza przyjęcia.`;
     }
     el<HTMLElement>("compare-warnings").replaceChildren(...tableView.warnings.map((warning) => text("li", warning, "warning")));
     el<HTMLTableSectionElement>("compare-head").replaceChildren(tableView.head);
     el<HTMLTableSectionElement>("compare-body").replaceChildren(...tableView.body);
     el<HTMLElement>("compare-notes").replaceChildren(...tableView.notes);
+    requestAnimationFrame(updateCompareScrollButtons);
+  }
+
+  function removeCompared(index: number) {
+    compared.splice(index, 1);
+    persistComparison();
+    render();
   }
 
   function render() {
@@ -492,6 +541,20 @@ export async function setupClassesView(context: Context) {
       byId.set(school.id, school);
       specializations.set(school.id, schoolSpecialization(school.classes, config));
     }
+    try {
+      const saved = await loadComparedSelection();
+      const valid = saved.filter((key) => {
+        const [schoolId, classId] = JSON.parse(key) as [string, string];
+        return byId.get(schoolId)?.classes.some((item) => item.id === classId) ?? false;
+      });
+      compared.splice(0, compared.length, ...valid);
+      const omitted = saved.length - valid.length;
+      storageStatus.textContent = omitted
+        ? `Pominięto ${omitted} zapisanych wyborów, których nie ma już w opublikowanych danych.`
+        : "Wybrane klasy są zapisywane lokalnie w tej przeglądarce.";
+    } catch (error) {
+      storageStatus.textContent = `Nie można odczytać zapisanego porównania: ${error instanceof Error ? error.message : "błąd odczytu"}.`;
+    }
     const present = new Set(schools.flatMap((school) => school.classes.flatMap((item) => item.tags)));
     checkboxes("f-tags", config.tags.filter((id) => present.has(id)).map((id) => ({ value: id, label: config.labels[id] ?? id, title: config.hints[id] })));
     const codes = new Set(schools.flatMap((school) => school.classes.flatMap((item) => item.subjectCodes ?? [])));
@@ -521,7 +584,44 @@ export async function setupClassesView(context: Context) {
   el<HTMLButtonElement>("tab-list").addEventListener("click", () => setView("list"));
   el<HTMLButtonElement>("tab-compare").addEventListener("click", () => setView("compare"));
   el<HTMLButtonElement>("compare-open").addEventListener("click", () => setView("compare"));
-  el<HTMLButtonElement>("tray-clear").addEventListener("click", () => { compared.splice(0); trayStatus.textContent = ""; render(); });
+  el<HTMLButtonElement>("tray-clear").addEventListener("click", () => {
+    compared.splice(0);
+    trayStatus.textContent = "";
+    persistComparison();
+    render();
+  });
+  compareScroll.addEventListener("scroll", updateCompareScrollButtons, { passive: true });
+  window.addEventListener("resize", updateCompareScrollButtons);
+  compareScrollLeft.addEventListener("click", () => {
+    compareScroll.scrollBy({ left: -Math.max(compareScroll.clientWidth * 0.8, 160), behavior: "smooth" });
+  });
+  compareScrollRight.addEventListener("click", () => {
+    compareScroll.scrollBy({ left: Math.max(compareScroll.clientWidth * 0.8, 160), behavior: "smooth" });
+  });
+  compareExport.addEventListener("click", async () => {
+    const table = lastComparisonTable;
+    if (!table) return;
+    const selected = entries();
+    compareExportStatus.textContent = "Przygotowuję plik Excel…";
+    try {
+      const { buildComparisonXlsx } = await import("./comparison-export");
+      const workbook = buildComparisonXlsx(table, selected.map(({ school, item }) => ({
+        entry: `${school.name}: ${item.label}`,
+        source: recordSourceText(item),
+        url: item.sourceUrl,
+      })));
+      const blob = new Blob([workbook], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const url = URL.createObjectURL(blob);
+      const download = document.createElement("a");
+      download.href = url;
+      download.download = `porownanie-szkol-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      download.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      compareExportStatus.textContent = "Przygotowano skoroszyt Excel z porównaniem, uwagami i źródłami.";
+    } catch (error) {
+      compareExportStatus.textContent = `Nie udało się przygotować pliku Excel: ${error instanceof Error ? error.message : "błąd eksportu"}.`;
+    }
+  });
   context.map.onCatalogClick((id) => {
     const school = byId.get(id);
     if (!school) return;

@@ -109,7 +109,13 @@
           <h3 id="compare-title">Porównanie oddziałów</h3>
           <p id="compare-status" aria-live="polite"></p>
           <ul id="compare-warnings"></ul>
-          <div class="compare-scroll">
+          <div class="compare-controls" aria-label="Przewijanie i eksport porównania">
+            <button type="button" class="secondary" id="compare-scroll-left" aria-label="Przewiń porównanie w lewo" aria-controls="compare-scroll" disabled>← W lewo</button>
+            <button type="button" class="secondary" id="compare-scroll-right" aria-label="Przewiń porównanie w prawo" aria-controls="compare-scroll" disabled>W prawo →</button>
+            <button type="button" id="compare-export" disabled>Eksportuj do Excela (.xlsx)</button>
+          </div>
+          <p id="compare-export-status" aria-live="polite"></p>
+          <div class="compare-scroll" id="compare-scroll" role="region" aria-label="Tabela porównania; przewijaj w poziomie, aby zobaczyć wszystkie oddziały" tabindex="0">
             <table id="compare-table">
               <thead id="compare-head"></thead>
               <tbody id="compare-body"></tbody>
@@ -132,6 +138,7 @@
           <h2 id="tray-title">Do porównania <span id="tray-count">(0)</span></h2>
           <p id="tray-empty" class="privacy">Zaznacz „Porównaj” przy klasach z listy - trafią tutaj.</p>
           <ol id="tray-list"></ol>
+          <p id="comparison-storage-status" class="privacy" aria-live="polite">Wczytuję zapisane porównanie z tej przeglądarki…</p>
           <div class="tray-actions">
             <button type="button" id="compare-open">Porównaj obok siebie</button>
             <button type="button" id="compare-travel" class="secondary">Pokaż na mapie i policz dojazd</button>
