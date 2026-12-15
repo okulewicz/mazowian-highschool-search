@@ -97,6 +97,34 @@ class Paragraphs(HTMLParser):
             self.current.append(data.replace("\n", " "))
 
 
+def school_line(line, row):
+    decimal = r"(\d+(?:[,.]\d+)?)"
+    single = re.fullmatch(r"(Technik [^:]+?)\s*[-–]\s*" + decimal, line)
+    if single:
+        profession, values = single[1], [(None, single[2])]
+    else:
+        grouped = re.fullmatch(r"(Technik [^:]+):\s*klasa (.+)", line)
+        if not grouped:
+            raise ValueError("expected an admitted minimum")
+        profession = grouped[1]
+        parts = re.split(r",\s+(?=z językiem )", grouped[2])
+        values = []
+        for part in parts:
+            match = re.fullmatch(r"(z językiem [\w]+)\s*[-–:]\s*" + decimal, part)
+            if not match:
+                raise ValueError("malformed language group")
+            values.append((match[1], match[2]))
+    records = []
+    for language, raw in values:
+        minimum = points(raw)
+        if minimum is None:
+            raise ValueError("expected a positive admitted minimum")
+        label = f"{profession} ({language})" if language else profession
+        records.append(record(TECHNIKUM, label, row, minimum,
+                              profession=profession, language=language, source_points_raw=line))
+    return records
+
+
 def school_rows(html):
     parser = Paragraphs()
     parser.feed(html)
@@ -104,26 +132,12 @@ def school_rows(html):
         r"minimalna liczba punktow kandydatow przyjetych\s*do klas w roku 2025 2026", name_key(paragraph))]
     if len(starts) != 1:
         raise ValueError("expected one admitted-threshold heading for 2025/2026")
-    decimal = r"(\d+(?:[,.]\d+)?)"
     records, unparsed = [], []
     for row, line in enumerate(parser.paragraphs[starts[0] + 1].splitlines(), 1):
-        line = text(line)
-        single = re.fullmatch(r"(Technik [^:]+?)\s*[-–]\s*" + decimal, line)
-        grouped = re.fullmatch(r"(Technik [^:]+):\s*klasa (.+)", line)
-        if single and (minimum := points(single[2])) is not None:
-            records.append(record(TECHNIKUM, single[1], row, minimum, profession=single[1], source_points_raw=line))
-        elif grouped:
-            parts = [re.fullmatch(r"z językiem ([\w]+)\s*[-–:]\s*" + decimal, part)
-                     for part in re.split(r",\s+(?=z językiem )", grouped[2])]
-            if len(parts) > 1 and all(part and points(part[2]) for part in parts):
-                for part in parts:
-                    language = f"z językiem {part[1]}"
-                    records.append(record(TECHNIKUM, f"{grouped[1]} ({language})", row, points(part[2]),
-                                          profession=grouped[1], language=language, source_points_raw=line))
-                continue
-            unparsed.append({"source_row": row, "reason": "malformed language groups"})
-        else:
-            unparsed.append({"source_row": row, "reason": "expected a positive admitted minimum"})
+        try:
+            records.extend(school_line(text(line), row))
+        except ValueError as exc:
+            unparsed.append({"source_row": row, "reason": str(exc)})
     return records, unparsed
 
 

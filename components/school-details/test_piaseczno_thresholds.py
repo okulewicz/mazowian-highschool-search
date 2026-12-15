@@ -63,6 +63,15 @@ class ThresholdsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "heading"):
             pts.school_rows(html.replace("przyjętych", "zakwalifikowanych"))
 
+    def test_school_reports_invalid_number_without_publishing_partial_language_group(self):
+        html = ("<p>Minimalna liczba punktów kandydatów przyjętych do klas w roku 2025/2026</p>"
+                "<p>Technik pierwszy: klasa z językiem czeskim - 119,05, z językiem włoskim - "
+                + "9" * 320 + "<br>Technik drugi - 122</p>")
+        rows, unparsed = pts.school_rows(html)
+        self.assertEqual([row["class"]["profession_raw"] for row in rows], ["Technik drugi"])
+        self.assertEqual(unparsed[0]["source_row"], 1)
+        self.assertIn("invalid points", unparsed[0]["reason"])
+
     def test_threshold_only_publication_preserves_current_classes_and_is_atomic(self):
         schools, classes, _ = fx.build()
         schools["records"].append({**schools["records"][0], "school_id": "frozen-id", "city": "Piaseczno",
