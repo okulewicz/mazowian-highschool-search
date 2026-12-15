@@ -10,6 +10,8 @@ All notable changes to this project are documented here, following
 - Persistent local release-runner mode that reuses protected runner registration
   state across container restarts and requires no registration token after
   initial setup.
+- Installable Windows Docker Desktop Compose service and one-time interactive
+  registration launcher for the persistent release runner.
 
 ### Changed
 

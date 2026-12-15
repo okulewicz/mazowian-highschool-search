@@ -1,7 +1,8 @@
 # Local Docker release runner
 
 Status: the pinned Linux/amd64 runner image supports one-job ephemeral use and
-persistent service mode, with Linux and Windows launchers for one-job checks.
+persistent service mode, with Linux and Windows launchers for one-job checks
+and an installable Windows Docker Desktop persistent service.
 The runner is not registered, started or published by this change. See
 [the architecture brief](ARCHITECTURE.md) for the trust boundary and remaining
 operational risks.
@@ -28,7 +29,7 @@ does not isolate the host from a malicious or compromised trusted job.
 
 ## Keep the release runner online
 
-The private release repository's Compose service uses `RUNNER_MODE=persistent`
+The supplied Windows Compose service uses `RUNNER_MODE=persistent`
 and mounts a dedicated writable Docker volume at `/runner-state`, configured
 as `RUNNER_RUNTIME_DIR=/runner-state`. It mounts the local Docker socket and
 uses the `mazowian-release` label for job selection. The label is not an
@@ -53,14 +54,55 @@ set `RUNNER_WINDOWS_TOKEN_DIRECTORY=/run/windows-secrets`; the entrypoint
 copies the token into `/run` tmpfs and removes the Windows bind-mounted copy
 before configuration.
 
-The private release Compose service must use `restart: unless-stopped`. On
-Windows, the intended setup is Docker Desktop starting when the trusted
-operator signs in. Actual Docker and runner availability on the target host
-has not been verified; if Docker Desktop requires interactive sign-in, the
-runner is unavailable before that session. Do not claim pre-login availability
-without verifying it on the target machine. These host and Compose settings
-are owned by the private release repository and are not installed by this
-project change.
+### Install on Windows after integration
+
+These are operator instructions; this change does not install or register the
+runner. Use a trusted Windows account, local Docker Desktop Linux engine and a
+local checkout with the image built as described below. Keep Docker Desktop
+configured to start on sign-in (Settings > General > Start Docker Desktop when
+you sign in). Once the container has been created, its
+`restart: unless-stopped` policy restarts it when Docker Desktop restarts; no
+scheduled task, administrative PAT or token is needed on subsequent starts.
+Stopping the container explicitly suppresses automatic restart until manually
+started. Docker Desktop is user-level: do not expect availability before
+interactive Windows sign-in. Actual startup on the target machine has not
+been verified.
+
+1. In GitHub settings for the **private release repository**, generate a
+   short-lived repository runner registration token. Do not paste it in chat.
+2. In Windows PowerShell, from the checkout, run:
+
+   ```powershell
+   powershell.exe -NoProfile -File components\local-runner\install_persistent_windows.ps1
+   ```
+
+   Paste the token into the hidden prompt. The installer refuses an existing
+   container or state volume, pins the verified local image ID, checks the local
+   Docker Desktop endpoint and socket GID, and creates a private NTFS token
+   directory limited to the current user, SYSTEM and Administrators. The
+   entrypoint deletes the token before configuring the runner. The directory
+   remains empty and must remain in place for container restarts. An abrupt
+   interruption may leave a token file; inspect and remove it immediately.
+3. Check GitHub repository settings show `mazowian-windows-release` online.
+   The installer confirms only container startup and token consumption; it
+   cannot confirm GitHub connectivity. If startup fails, inspect
+   `docker --context desktop-linux logs mazowian-persistent-release-runner`
+   and GitHub runner settings before any recovery. A failed configuration may
+   leave a registered runner or incomplete state. Do not blindly retry,
+   discard the volume, or delete an unknown runner registration.
+4. After a normal Windows sign-in and Docker Desktop startup, verify the same
+   runner comes online again. This is a real-host acceptance check, not covered
+   by synthetic tests.
+
+The named state volume is initialized from the image with UID 10001 and mode
+0700; persistent state files are restricted to mode 0600. These permissions do
+not protect credentials from the runner user, workflow jobs, Docker
+administrators or host administrators. The separate work volume can contain
+checkout artifacts and must also remain private. Docker Desktop's VM storage
+and backups require host-level access controls. Never run untrusted jobs on
+this runner. If Docker Desktop's socket GID changes, the container must be
+recreated with the new GID while preserving and verifying the existing state;
+do not rerun the first-install bootstrap or register a duplicate.
 
 Only a trusted actor's manual `workflow_dispatch` starts a release, but the
 runner accepts an eligible job automatically: there is no local queue

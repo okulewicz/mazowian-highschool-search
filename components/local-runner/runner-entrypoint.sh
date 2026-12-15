@@ -99,6 +99,12 @@ mkdir -p "$HOME" "$RUNNER_RUNTIME_DIR"
 if [[ -L "$RUNNER_RUNTIME_DIR" || ! -d "$RUNNER_RUNTIME_DIR" || ! -w "$RUNNER_RUNTIME_DIR" ]]; then
     fail "runner runtime directory must be a writable, non-symlink directory"
 fi
+if [[ "$RUNNER_MODE" == "persistent" ]]; then
+    if [[ "$(stat -c '%u' "$RUNNER_RUNTIME_DIR")" != "$(id -u)" ]]; then
+        fail "persistent runner state directory must be owned by the runner user"
+    fi
+    chmod 700 "$RUNNER_RUNTIME_DIR"
+fi
 
 configured=false
 if [[ "$RUNNER_MODE" == "persistent" ]]; then
@@ -151,6 +157,17 @@ if [[ "$configured" != "true" ]]; then
     fi
     ./config.sh "${config_args[@]}"
     unset token
+fi
+
+if [[ "$RUNNER_MODE" == "persistent" ]]; then
+    for state_file in .runner .credentials .credentials_rsaparams; do
+        if [[ -L "$state_file" ]]; then
+            fail "persistent runner state files must not be symlinks"
+        fi
+        if [[ -e "$state_file" ]]; then
+            chmod 600 "$state_file"
+        fi
+    done
 fi
 
 exec ./run.sh

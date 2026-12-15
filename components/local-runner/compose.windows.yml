@@ -1,0 +1,36 @@
+services:
+  runner:
+    image: ${RUNNER_IMAGE_ID:?Set the verified local runner image ID}
+    container_name: mazowian-persistent-release-runner
+    platform: linux/amd64
+    init: true
+    read_only: true
+    user: "10001:10001"
+    group_add:
+      - "${RUNNER_SOCKET_GID:?Set the Docker socket group ID}"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    tmpfs:
+      - /run:rw,exec,nosuid,nodev,size=768m,uid=10001,gid=10001,mode=0755
+      - /tmp:rw,nosuid,nodev,mode=1777,size=64m
+    environment:
+      RUNNER_MODE: persistent
+      RUNNER_RUNTIME_DIR: /runner-state
+      RUNNER_WORK_DIR: /home/runner
+      RUNNER_NAME: mazowian-windows-release
+      RUNNER_WINDOWS_TOKEN_DIRECTORY: /run/windows-secrets
+    volumes:
+      - runner-state:/runner-state
+      - runner-work:/home/runner
+      - type: bind
+        source: ${RUNNER_TOKEN_DIR:?Set the private token directory}
+        target: /run/windows-secrets
+      - /var/run/docker.sock:/var/run/docker.sock
+volumes:
+  runner-state:
+    name: mazowian-persistent-runner-state
+  runner-work:
+    name: mazowian-persistent-runner-work

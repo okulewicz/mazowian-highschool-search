@@ -350,6 +350,8 @@ class EntrypointTests(unittest.TestCase):
         self.assertFalse(self.token.exists())
         self.assertTrue((state_dir / ".runner").is_file())
         self.assertTrue((state_dir / ".credentials").is_file())
+        self.assertEqual(state_dir.stat().st_mode & 0o777, 0o700)
+        self.assertEqual((state_dir / ".credentials").stat().st_mode & 0o777, 0o600)
         self.assertEqual(
             (state_dir / "runner-image-version").read_text(encoding="utf-8"),
             "image-one",
@@ -379,6 +381,17 @@ class EntrypointTests(unittest.TestCase):
             "synthetic-one-time-token",
             restarted.stdout + restarted.stderr,
         )
+
+    def test_persistent_runner_rejects_symlinked_private_key(self):
+        state_dir = self.persistent_root / "persistent-state"
+        state_dir.mkdir()
+        (state_dir / ".runner").write_text("{}", encoding="utf-8")
+        (state_dir / ".credentials").write_text("synthetic", encoding="utf-8")
+        (state_dir / ".credentials_rsaparams").symlink_to(self.capture)
+        result = self.invoke(runner_mode="persistent", runtime_dir=state_dir)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("must not be symlinks", result.stderr)
+        self.assertFalse(self.run_calls.exists())
 
     def test_persistent_runner_consumes_windows_token_mount_before_config(self):
         state_dir = self.persistent_root / "persistent-state"

@@ -351,9 +351,12 @@ The implementation in this component consists of `Dockerfile`,
   without a token, refreshing runner files from the pinned image while
   preserving registration credentials; incomplete state fails closed rather
   than registering a duplicate. Persistent mode omits `--ephemeral` and stays
-  online for future jobs. The private release repository owns the Compose
-  service and must use `restart: unless-stopped`; on Windows, Docker Desktop
-  is expected to start at user sign-in. The actual Docker and runner
+  online for future jobs. The supplied Windows Compose service uses
+  `restart: unless-stopped` and a private Windows token directory; its
+  installer accepts the short-lived token interactively, pins the local image,
+  refuses existing state and never passes an administrative PAT. State is
+  owned by UID 10001 with directory mode 0700 and credential mode 0600. On
+  Windows, Docker Desktop is expected to start at user sign-in. The actual Docker and runner
   availability on the target host has not been verified. If Docker Desktop
   requires interactive sign-in, the runner will not be available before that
   session; do not claim pre-login availability. Neither host auto-start nor
