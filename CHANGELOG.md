@@ -7,58 +7,6 @@ All notable changes to this project are documented here, following
 
 ## [1.0.0] - 2026-12-15
 
-### Changed
-
-- Require manual operator review before starting a release runner; GitHub Free
-  does not enforce a separate approval for the private release repository.
-- Repository release skills now follow SemVer, reserve `1.0.0` for the first
-  stable release, and keep unreleased changes under Keep a Changelog categories.
-- Show selected admission thresholds in yearless min/med/max comparison rows;
-  mark older and unknown years with an explanatory asterisk while retaining
-  their source values.
-- Keep unknown school-source reuse terms out of the data banner while retaining
-  detailed terms and source attribution in the sources panel.
-- Record the owner's clarification on source labels and the outstanding PKP PLK
-  processing notification in the architecture decisions and component briefs.
-- Keep unconfirmed school-source distribution unknown instead of applying the
-  superseded owner-only restriction; display source processing and preserve
-  explicit restrictions. Public reuse remains subject to source verification.
-- Prototype UI: combine the prototype and data notices, highlight community
-  support above the header, and compact the filter column.
-- Describe the support appeal as help for the author rather than the project.
-- Fit the map to the active list or comparison and point A, distinguish school
-  types on the map, and apply the selected school sort to comparison columns.
-- Show schools sharing a complete address with a combined map symbol.
-- Calculate up to ten school routes concurrently.
-- Remove arbitrary point-to-point controls; show current schedule and privacy
-  details in sources and retain transit and bicycle school routes locally
-  alongside the selected origin.
-- GitHub Actions skips draft PR jobs and runs checks when PRs become ready;
-  push-triggered checks run on `master` rather than every feature branch.
-- School commute estimates now display public transport and bicycle routes on
-  separate lines, calculating both automatically for every located school with
-  progress feedback. They use arrival time 07:50 on the oldest Tuesday in the
-  current WTP service range; the date is shown beside the time and is no longer
-  user-selected. When WTP is not loaded, the UI explains which local
-  configuration is needed instead of guessing a date.
-
-### Fixed
-
-- Permit packaging an existing geocoder index after an identical OSM snapshot
-  is retrieved again, and serialize competing packagers for the same image tag.
-- Use the newest comparable historical minima for threshold sorting and show
-  those exact values, their year, and unknown-scale uncertainty in the collapsed
-  school row when the current offer has no numeric minimum.
-- Keep the map popup's close control from covering school names.
-- Queue routing bursts and retry rate-limited requests instead of treating
-  normal parallel routing as a server error.
-- Allow the routing queue to wait as long as Nginx for slow OTP responses.
-- Limit concurrent OTP requests through an in-container queue shared by clients.
-- Copilot Lite review workflow reuses existing reviews for the current PR head
-  and avoids duplicate requests while a review is pending.
-- Comparison map routes now retain transit and bicycle geometry, so changing the
-  selected routing mode redraws the matching route.
-
 ### Added
 
 - A Dockerized, ephemeral local release runner restricted to the private
@@ -285,6 +233,38 @@ All notable changes to this project are documented here, following
 
 ### Changed
 
+- Require manual operator review before starting a release runner; GitHub Free
+  does not enforce a separate approval for the private release repository.
+- Repository release skills now follow SemVer, reserve `1.0.0` for the first
+  stable release, and keep unreleased changes under Keep a Changelog categories.
+- Show selected admission thresholds in yearless min/med/max comparison rows;
+  mark older and unknown years with an explanatory asterisk while retaining
+  their source values.
+- Keep unknown school-source reuse terms out of the data banner while retaining
+  detailed terms and source attribution in the sources panel.
+- Record the owner's clarification on source labels and the outstanding PKP PLK
+  processing notification in the architecture decisions and component briefs.
+- Keep unconfirmed school-source distribution unknown instead of applying the
+  superseded owner-only restriction; display source processing and preserve
+  explicit restrictions. Public reuse remains subject to source verification.
+- Prototype UI: combine the prototype and data notices, highlight community
+  support above the header, and compact the filter column.
+- Describe the support appeal as help for the author rather than the project.
+- Fit the map to the active list or comparison and point A, distinguish school
+  types on the map, and apply the selected school sort to comparison columns.
+- Show schools sharing a complete address with a combined map symbol.
+- Calculate up to ten school routes concurrently.
+- Remove arbitrary point-to-point controls; show current schedule and privacy
+  details in sources and retain transit and bicycle school routes locally
+  alongside the selected origin.
+- GitHub Actions skips draft PR jobs and runs checks when PRs become ready;
+  push-triggered checks run on `master` rather than every feature branch.
+- School commute estimates now display public transport and bicycle routes on
+  separate lines, calculating both automatically for every located school with
+  progress feedback. They use arrival time 07:50 on the oldest Tuesday in the
+  current WTP service range; the date is shown beside the time and is no longer
+  user-selected. When WTP is not loaded, the UI explains which local
+  configuration is needed instead of guessing a date.
 - Map place labels: cities and towns now use larger zoom-scaled text and get
   placement priority over village and smaller-settlement labels.
 - Map roads: graded widths grow through zoom 19, footways and paths are shown
@@ -330,6 +310,20 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- Permit packaging an existing geocoder index after an identical OSM snapshot
+  is retrieved again, and serialize competing packagers for the same image tag.
+- Use the newest comparable historical minima for threshold sorting and show
+  those exact values, their year, and unknown-scale uncertainty in the collapsed
+  school row when the current offer has no numeric minimum.
+- Keep the map popup's close control from covering school names.
+- Queue routing bursts and retry rate-limited requests instead of treating
+  normal parallel routing as a server error.
+- Allow the routing queue to wait as long as Nginx for slow OTP responses.
+- Limit concurrent OTP requests through an in-container queue shared by clients.
+- Copilot Lite review workflow reuses existing reviews for the current PR head
+  and avoids duplicate requests while a review is pending.
+- Comparison map routes now retain transit and bicycle geometry, so changing the
+  selected routing mode redraws the matching route.
 - Link to the exact Warsaw PDF and XLSX in source attribution and make
   current and historical class sources clickable in the comparison.
 - Warsaw writer: classes whose points-table label lists more than three subjects
