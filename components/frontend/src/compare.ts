@@ -2,7 +2,6 @@
 import { isMissingThreshold, thresholdText, travelText, type ClassView, type SchoolView, type Travel } from "./school-classes.ts";
 import { recordSourceText } from "./provenance.ts";
 
-export const MAX_COMPARED = 6;
 export type CompareEntry = { school: SchoolView; item: ClassView; travel?: { transit?: Travel; bike?: Travel } };
 export type CompareOptions = {
   // Direction id -> label, the school profile text per school id, and the user's own points.
@@ -17,9 +16,9 @@ export type CompareTable = {
 
 export const compareKey = (schoolId: string, classId: string): string => JSON.stringify([schoolId, classId]);
 
-export function toggleCompare(keys: string[], key: string, max = MAX_COMPARED): string[] {
+export function toggleCompare(keys: string[], key: string): string[] {
   if (keys.includes(key)) return keys.filter((item) => item !== key);
-  return keys.length >= max ? keys : [...keys, key];
+  return [...keys, key];
 }
 
 const unknown = "brak danych";

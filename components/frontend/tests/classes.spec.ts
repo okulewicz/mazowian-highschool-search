@@ -148,7 +148,7 @@ test("filters by profile tags and subjects, compares classes side by side and se
   await expect(page.locator("#tray-list")).toContainText("Technik programista");
   await page.locator("#compare-open").click();
   const table = page.locator("#compare-table");
-  await expect(page.locator("#compare-status")).toContainText("Porównanie: 2 z 6");
+  await expect(page.locator("#compare-status")).toContainText("Porównanie: 2 pozycji");
   await expect(table.getByRole("row", { name: /^Próg 2026 min/ })).toContainText("150,5");
   await expect(table.getByRole("row", { name: /^Próg 2026 med/ })).toContainText("171,25");
   await expect(table.getByRole("row", { name: /^Próg 2026 max/ })).toContainText("190");
@@ -161,7 +161,7 @@ test("filters by profile tags and subjects, compares classes side by side and se
   await expect(table).toContainText("Technik programista");
   await expect(page.locator("#compare-warnings")).toContainText("niezweryfikowana");
   await page.getByRole("button", { name: "Usuń z porównania: Technikum Testowe nr 2: Technik programista - mat (ang - niem)" }).click();
-  await expect(page.locator("#compare-status")).toContainText("Porównanie: 1 z 6");
+  await expect(page.locator("#compare-status")).toContainText("Porównanie: 1 pozycji");
 
   await page.locator("#tab-list").click();
   await page.getByRole("button", { name: "Ustaw jako punkt B: Liceum Testowe nr 1" }).click();
@@ -221,4 +221,85 @@ test("comparison splits the threshold into coloured min, med and max rows with n
   await expect(notes).toContainText("uwaga ze źródła: powyżej 200 pkt: skala nieznana.");
   await expect(page.locator("#compare-legend")).toBeVisible();
   await expect(page.locator("#compare-warnings")).toContainText("zakwalifikowanych i przyjętych");
+});
+
+test("keeps comparison selections after reload, removal, and clearing", async ({ page }) => {
+  await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
+  await page.goto("/");
+
+  const first = page.getByLabel("Porównaj: 1A - (O) - mat, geo, ang (ang - niem)", { exact: true });
+  const second = page.getByLabel(/^Porównaj: 1B - \(D\)/);
+  await first.check();
+  await expect(page.locator("#comparison-storage-status")).toContainText("zapisano lokalnie");
+  await second.check();
+  await expect(page.locator("#comparison-storage-status")).toContainText("zapisano lokalnie");
+
+  await page.reload();
+  await expect(page.locator("#schools-status")).toContainText("Szkoły: 4 z 4");
+  await expect(page.getByLabel("Porównaj: 1A - (O) - mat, geo, ang (ang - niem)", { exact: true })).toBeChecked();
+  await expect(page.getByLabel(/^Porównaj: 1B - \(D\)/)).toBeChecked();
+
+  await page.locator("#compare-open").click();
+  await page.getByRole("button", { name: /^Usuń z porównania: Liceum Testowe nr 1: 1A/ }).click();
+  await expect(page.locator("#comparison-storage-status")).toContainText("zapisano lokalnie");
+  await page.reload();
+  await expect(page.locator("#schools-status")).toContainText("Szkoły: 4 z 4");
+  await expect(page.getByLabel("Porównaj: 1A - (O) - mat, geo, ang (ang - niem)", { exact: true })).not.toBeChecked();
+  await expect(page.getByLabel(/^Porównaj: 1B - \(D\)/)).toBeChecked();
+
+  await page.locator("#tray-clear").click();
+  await expect(page.locator("#comparison-storage-status")).toContainText("zapisano lokalnie");
+  await page.reload();
+  await expect(page.locator("#schools-status")).toContainText("Szkoły: 4 z 4");
+  await expect(page.locator('#schools-list input[type="checkbox"][aria-label^="Porównaj:"]:checked')).toHaveCount(0);
+});
+
+test("compares more than six classes with internal scrolling and exports an XLSX workbook", async ({ page }) => {
+  const classes = JSON.parse(await fixture("classes"));
+  const template = classes.records.find((record: { class_id: string }) => record.class_id === "c-1a-2026");
+  for (let index = 1; index <= 4; index++) {
+    classes.records.push({
+      ...template,
+      class_id: `c-extra-${index}`,
+      class_code: `D${index}`,
+      class_label_raw: `Dodatkowy oddział ${index}`,
+    });
+  }
+  await page.route("**/data/classes.json", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(classes) }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
+  await page.goto("/");
+  const checkboxes = page.locator('#schools-list input[type="checkbox"][aria-label^="Porównaj:"]');
+  await expect(checkboxes).toHaveCount(11);
+  for (let index = 0; index < 7; index++) await checkboxes.nth(index).check();
+  await expect(page.locator("#comparison-storage-status")).toContainText("zapisano lokalnie");
+  await page.locator("#compare-open").click();
+  await expect(page.locator("#compare-status")).toContainText("Porównanie: 7 pozycji");
+  await expect(page.locator("#compare-scroll-right")).toBeEnabled();
+
+  await page.locator("#compare-scroll-right").click();
+  await expect.poll(() => page.locator("#compare-scroll").evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.locator("#compare-export").click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/\.xlsx$/);
+  const path = await download.path();
+  if (!path) throw new Error("Excel export did not create a downloadable file.");
+  const bytes = await readFile(path);
+  expect(bytes.subarray(0, 2).toString()).toBe("PK");
+});
+
+test("reports IndexedDB read and write failures visibly", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "indexedDB", { configurable: true, value: undefined });
+  });
+  await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
+  await page.goto("/");
+
+  await expect(page.locator("#comparison-storage-status")).toContainText("Nie można odczytać zapisanego porównania");
+  await page.getByLabel("Porównaj: 1A - (O) - mat, geo, ang (ang - niem)", { exact: true }).check();
+  await expect(page.locator("#comparison-storage-status")).toContainText("Nie udało się zapisać porównania");
 });

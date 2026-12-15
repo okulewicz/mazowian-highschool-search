@@ -3,8 +3,9 @@
 Status: a local point-to-point map and routing interface exists. A regional
 map and walking route have been exercised locally; access from another LAN
 device has not been verified. A school classes view with filters, profile tags,
-class comparison and "set as point B" exists on synthetic data; comparison
-projects and persistence remain unimplemented.
+comparison selections persisted in browser IndexedDB, XLSX export, and "set as
+point B" exists on synthetic data. Named comparison projects and JSON
+import/export remain unimplemented.
 Read [the main architecture](../../ARCHITECTURE.md) first.
 
 The first milestone is a LAN-accessible map using self-hosted OSM tiles and
@@ -14,8 +15,9 @@ selected coordinates are sent to the local routing service.
 
 ## Responsibility and boundary
 
-Provide school selection/comparison projects, JSON import/export, simple map
-visualization, and fast routing between a clicked home point and school.
+Provide school selection/comparison projects, comparison XLSX export, JSON
+import/export, simple map visualization, and fast routing between a clicked
+home point and school.
 Serve a static client application and catalog artifacts from this component.
 No project backend, accounts, or server-side project storage.
 
@@ -90,8 +92,11 @@ No project backend, accounts, or server-side project storage.
 - Keep user-entered transit/bike/mixed travel estimates and route notes
   distinguishable from computed OTP results. Preserve uncertain raw values;
   never silently replace a manual estimate with a computed duration.
-- Persistence: browser-local storage only, plus user-triggered JSON files.
-  Document whether home location is included in exports after owner decision.
+- Persistence: selected comparison IDs are stored in browser IndexedDB only.
+  Selection changes, removals, and clearing update the saved state. This is not
+  full project persistence; named projects and user-triggered JSON import/export
+  remain future work. Document whether home location is included in project
+  exports after owner decision.
 - Display source years/editions, stale data, and unknown fields. Historical
   cutoffs and rankings are context, not admission predictions.
 
@@ -113,7 +118,9 @@ browsing, a short readable comparison once chosen.
   deduplication, filters, sorting, threshold and travel text),
   `src/profile-tags.ts` the classification, `src/specialization.ts` the school
   profile, `src/compare.ts` the comparison table, `src/classes-view.ts` the DOM.
-  Not yet: EWD, saving a comparison in a project.
+  The selected comparison IDs are persisted locally in IndexedDB and the
+  current comparison can be exported to `.xlsx`; named projects and JSON
+  import/export are not yet implemented. EWD is also not implemented.
 - Input: `/data/schools.json` and `/data/classes.json` (envelope and fields in
   the [data contract](../school-data-format/ARCHITECTURE.md); nginx serves them
   from `/data/school-data/current/` of the data volume with `no-cache`). The
@@ -193,8 +200,12 @@ browsing, a short readable comparison once chosen.
   language, bilingual, class type, profession and a free-text profile search
   (case- and diacritics-insensitive).
 - Tray and comparison: "Porównaj" adds a class to the tray in the side column
-  (up to 6, also from different schools; numbered colours shared by the tray,
-  the map markers and the route lines; the selection survives filtering).
+  (no fixed selection limit; also from different schools; numbered colours
+  shared by the tray, the map markers and the route lines; the selection
+  survives filtering and reloads from browser IndexedDB). Removing an entry or
+  clearing the tray updates the saved selection. The tray list has its own
+  vertical scroll; the comparison table has bounded two-axis scrolling and
+  visible left/right controls.
   "Porównaj obok siebie" opens the "Porównanie" tab: `src/compare.ts` builds rows school,
   district, class, direction, extended subjects/profession, class type,
   language, bilingual, seats, three threshold rows "Próg <rok> min/med/max",
@@ -215,6 +226,9 @@ browsing, a short readable comparison once chosen.
   when the thresholds are of different kinds or years and when data is
   unverified. The comparison lists one language per line and marks the leading
   language in a bilingual class without repeating it in a second row.
+  "Eksportuj do Excela (.xlsx)" downloads the current comparison, notes and
+  warnings, plus a separate sheet with source URLs; it is generated in the
+  browser and sends no project data to a service.
   "Pokaż na mapie i policz dojazd" estimates transit and cycling separately
   from point A for each distinct compared school, one request at a time
   (250 ms gap), using the existing local routing service. It also calculates
@@ -297,9 +311,12 @@ heating or shelter at a first stop.
 
 ## Acceptance checks
 
-Test project export/import round trips, reload persistence, invalid/oversized
-JSON, unsupported schema versions, removed school IDs, storage failure, and
-explicit deletion. Validate coordinates and never render imported raw HTML.
+Test selected-comparison reload persistence, removal and clearing, invalid
+storage data, and visible storage failures. Test that the XLSX workbook opens
+and contains the comparison, notes, warnings and source URLs. For future
+project JSON import/export, test round trips, invalid/oversized JSON,
+unsupported schema versions, removed school IDs and explicit deletion.
+Validate coordinates and never render imported raw HTML.
 Use synthetic report-like fixtures for multiple profiles at one school,
 private reviewer notes, partial addresses, unknown/approximate ranking and fee
 values, open days without a year, and `HH:MM`/`HH:MM:SS` duration estimates.

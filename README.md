@@ -2,7 +2,7 @@
 
 A local tool for choosing a secondary school in Warsaw and powiat
 piaseczyński: filter classes by direction, class type and admission points,
-compare up to six classes side by side and estimate the public-transport
+compare any number of classes side by side and estimate the public-transport
 commute from point A. Everything runs on your machine. See [architecture and
 owner decisions](ARCHITECTURE.md).
 
@@ -13,12 +13,14 @@ are for local/LAN use only and are never committed or redistributed.
 ## Status
 
 Implemented: the frontend (map, point-to-point routing, school chooser and
-comparison tray), tile generator, transport refresh, OTP graph pipeline,
-self-hosted Photon geocoder, and the source parsers and local publisher for
-Warsaw (admission plan, minimum points) and powiat piaseczyński (Omikron
-offer). Saving comparison projects and JSON import/export are not implemented;
-adapters for other powiaty exist but publish no data. Connectivity from another
-LAN device has not been verified. This is not a production-ready release.
+comparison tray), local IndexedDB persistence of selected classes, and `.xlsx`
+export of the current comparison; tile generator, transport refresh, OTP graph
+pipeline, self-hosted Photon geocoder, and source parsers and local publisher
+for Warsaw (admission plan, minimum points) and powiat piaseczyński (Omikron
+offer). Saving named comparison projects and JSON import/export are not
+implemented; adapters for other powiaty exist but publish no data. Connectivity
+from another LAN device has not been verified. This is not a production-ready
+release.
 
 ## Getting started
 
@@ -141,7 +143,7 @@ is limited to 8 GB; the Photon index build peaks at about 6 GB).
    ```
 
    Open <http://127.0.0.1:8088>. OTP needs a short while to load the graph.
-   Set point A on the map or by address, filter the classes, add up to six to
+   Set point A on the map or by address, filter the classes, add profiles to
    the tray and choose "Pokaż na mapie i policz dojazd". "Źródła danych" lists
    each source with its retrieval date.
 
