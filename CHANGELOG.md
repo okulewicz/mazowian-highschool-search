@@ -44,6 +44,8 @@ All notable changes to this project are documented here, following
 
 - An optional frontend HTTPS configuration that reads the certificate chain
   and private key from runtime secrets rather than embedding them in the image.
+- A release Compose configuration for private GHCR images, HTTPS secrets and
+  an existing external data volume; OTP remains the separately supplied image.
 - A bilingual BuyCoffee support link in the README.
 - A BuyCoffee funding link in the frontend footer and GitHub sponsorship configuration.
 - A shared issue-driven development skill for Claude Code, Copilot and

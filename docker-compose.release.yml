@@ -1,0 +1,48 @@
+name: mazowian-highschool-release
+
+services:
+  frontend:
+    image: ghcr.io/okulewicz/mazowian-highschool-search-frontend:${RELEASE_VERSION:-1.0.0}
+    ports:
+      - "${FRONTEND_BIND_ADDRESS:-127.0.0.1}:${FRONTEND_TLS_PORT:-8443}:8443"
+    volumes:
+      - transport-data:/data:ro
+      - ./components/frontend/nginx-tls.conf:/etc/nginx/tls.conf:ro
+    secrets:
+      - tls_certificate
+      - tls_private_key
+    depends_on:
+      - otp
+      - geocoder
+    restart: unless-stopped
+
+  otp:
+    image: opentripplanner/opentripplanner:2.10.0@sha256:8d54e5c589186707ee365417f2202dc878c451fa3001b8edff07019531100933
+    entrypoint: ["java", "-Xmx6g", "-cp", "@/app/jib-classpath-file", "@/app/jib-main-class-file"]
+    command: ["--load", "/data/routing/active"]
+    mem_limit: 8g
+    cpus: 4
+    volumes:
+      - transport-data:/data:ro
+    restart: unless-stopped
+
+  geocoder:
+    image: ghcr.io/okulewicz/mazowian-highschool-search-geocoder:${RELEASE_VERSION:-1.0.0}
+    expose:
+      - "2322"
+    volumes:
+      - geocoder-work:/work
+    mem_limit: 3g
+    restart: unless-stopped
+
+secrets:
+  tls_certificate:
+    file: ${TLS_CERT_FILE:?Set TLS_CERT_FILE to the certificate chain file}
+  tls_private_key:
+    file: ${TLS_KEY_FILE:?Set TLS_KEY_FILE to the private key file}
+
+volumes:
+  transport-data:
+    external: true
+    name: ${DATA_VOLUME:-mazowian-highschool-data}
+  geocoder-work:

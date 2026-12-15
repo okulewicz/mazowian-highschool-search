@@ -73,6 +73,8 @@ No project backend, accounts, or server-side project storage.
   as `/run/secrets/tls_certificate` and `/run/secrets/tls_private_key`.
   Neither secret belongs in an image, Git, or an Actions log. Publish only the
   HTTPS port for TLS deployments; Nginx still listens on 8080 internally.
+  `docker-compose.release.yml` connects the GHCR images, runtime secrets and
+  the existing read-only data volume without exposing the HTTP port.
 - Address search (issue #24, implemented): the client queries the self-hosted
   `geocoder` through the same-origin `/geocode/` proxy only (nginx rewrites it
   to `http://geocoder:2322/api`, GET only, rate limited, 10 s timeout, access

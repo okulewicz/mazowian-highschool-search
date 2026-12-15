@@ -31,6 +31,13 @@ Package each implemented component as a container or document its designated
 process. Do not add pretend Dockerfiles or successful no-op service commands
 before there is an implementation to run.
 
+## Release infrastructure
+
+The owner selected a self-hosted GitHub Actions runner beside the local Docker
+installation for automated image releases. `local-runner` is trusted release
+infrastructure, not a school-data or user-facing service. Its planned boundary
+and security requirements are in [its brief](components/local-runner/ARCHITECTURE.md).
+
 ## Intended data flow
 
 ```text
@@ -197,6 +204,7 @@ Technical details within the agreed boundaries remain Copilot's responsibility.
 | Is browser-local storage sufficient, or must the app also work offline? What project-size limits are expected? | Partly answered: the owner requires the selected comparison, point A and successful school routes to survive reload in browser-local storage. Offline operation and size limits for future full projects remain open. |
 | Where will public catalogs, routing, refresh jobs, and graph builds be hosted, and with what resource budget? | First deploy locally using Docker Compose, with the frontend reachable from the local subnet. Future cloud hosting, public catalogs, and resource budget remain open. |
 | What access should the GHCR release images have? | Answered 15 Dec 2026: private images; include school data only when each source's redistribution rights have been verified and retain attribution. Secrets remain outside images. |
+| How should GHCR releases access the local Docker data? | Answered 15 Dec 2026: use a self-hosted GitHub Actions runner beside the local Docker installation and document its architecture. |
 
 ## Suggested implementation order
 
