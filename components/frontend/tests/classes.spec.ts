@@ -255,7 +255,7 @@ test("keeps comparison selections after reload, removal, and clearing", async ({
   await expect(page.locator('#schools-list input[type="checkbox"][aria-label^="Porównaj:"]:checked')).toHaveCount(0);
 });
 
-test("compares more than six classes with internal scrolling and exports an XLSX workbook", async ({ page }) => {
+test("compares more than six classes with panel scrolling and exports an XLSX workbook", async ({ page }) => {
   const classes = JSON.parse(await fixture("classes"));
   const template = classes.records.find((record: { class_id: string }) => record.class_id === "c-1a-2026");
   for (let index = 1; index <= 4; index++) {
@@ -278,6 +278,12 @@ test("compares more than six classes with internal scrolling and exports an XLSX
   const comparisonColors = await page.locator("#compare-head th[scope=col]").evaluateAll((headers) =>
     headers.map((header) => getComputedStyle(header).borderTopColor));
   expect(new Set(comparisonColors).size).toBe(7);
+  const schoolPanel = page.locator("#schools");
+  await expect(schoolPanel).toHaveCSS("overflow-y", "auto");
+  await expect.poll(() => schoolPanel.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+  const comparisonScroll = page.locator("#compare-scroll");
+  await expect(comparisonScroll).toHaveCSS("overflow-y", "hidden");
+  await expect.poll(() => comparisonScroll.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true);
   await expect(page.locator("#compare-scroll-right")).toBeEnabled();
 
   await page.locator("#compare-scroll-right").click();
