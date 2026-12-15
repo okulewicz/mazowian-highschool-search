@@ -357,13 +357,48 @@ def verify_archive(archive, info):
             fail(f"bundle entry checksum mismatch: {member.name}")
 
 
+def verify_installed(destination, staging):
+    if not destination.is_symlink():
+        fail("destination already exists; refusing to overwrite")
+    target = os.readlink(destination)
+    if not re.fullmatch(r"\.restore-[a-zA-Z0-9_-]+", target):
+        fail("existing destination has an unsafe target")
+    installed = destination.parent / target
+    if installed.is_symlink() or not installed.is_dir():
+        fail("existing destination has an invalid target")
+
+    def compare(expected, actual):
+        expected_entries = {item.name: item for item in os.scandir(expected)}
+        actual_entries = {item.name: item for item in os.scandir(actual)}
+        if expected_entries.keys() != actual_entries.keys():
+            fail("existing release contents differ from the bundle")
+        for name, entry in expected_entries.items():
+            other = actual_entries[name]
+            expected_path, actual_path = Path(entry.path), Path(other.path)
+            if entry.is_symlink():
+                if not other.is_symlink() or os.readlink(expected_path) != os.readlink(actual_path):
+                    fail("existing release pointer differs from the bundle")
+            elif entry.is_dir(follow_symlinks=False):
+                if not other.is_dir(follow_symlinks=False):
+                    fail("existing release directory differs from the bundle")
+                compare(expected_path, actual_path)
+            elif entry.is_file(follow_symlinks=False):
+                if (not other.is_file(follow_symlinks=False)
+                        or entry.stat(follow_symlinks=False).st_size != other.stat(follow_symlinks=False).st_size
+                        or sha256(expected_path) != sha256(actual_path)):
+                    fail("existing release file differs from the bundle")
+            else:
+                fail("unexpected staging entry")
+
+    compare(staging, installed)
+
+
 def restore(bundle, destination, expected_sha256):
     require_hash(expected_sha256, "expected bundle")
     regular(bundle)
-    if destination.exists() or destination.is_symlink():
+    if destination.exists() and not destination.is_symlink():
         fail("destination already exists; refusing to overwrite")
-    if not destination.parent.is_dir():
-        fail("destination parent does not exist")
+    destination.parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=".restore-", dir=destination.parent))
     published = False
     try:
@@ -412,8 +447,11 @@ def restore(bundle, destination, expected_sha256):
             (staging / component / pointer).symlink_to(target)
         for directory in (staging, *[path for path in staging.rglob("*") if path.is_dir() and not path.is_symlink()]):
             os.chmod(directory, 0o755)
-        destination.symlink_to(staging.name, target_is_directory=True)
-        published = True
+        try:
+            destination.symlink_to(staging.name, target_is_directory=True)
+            published = True
+        except FileExistsError:
+            verify_installed(destination, staging)
     finally:
         if not published and staging.exists():
             shutil.rmtree(staging)

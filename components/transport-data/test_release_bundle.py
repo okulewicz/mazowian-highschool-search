@@ -1,12 +1,16 @@
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import unittest
+from unittest import mock
 
 import release_bundle as bundle
 
@@ -138,7 +142,7 @@ class BundleTest(unittest.TestCase):
              "--policy", str(self.policy), "--output", str(self.output)],
             text=True, capture_output=True, check=True,
         )
-        target = self.base / "cli-restored"
+        target = self.base / "new-parent" / "cli-restored"
         subprocess.run(
             [sys.executable, str(executable), "restore", "--bundle", str(self.output),
              "--data-root", str(target), "--expected-sha256", packed.stdout.strip()],
@@ -253,6 +257,104 @@ class BundleTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "already exists"):
             bundle.restore(self.output, target, expected)
         self.assertEqual((target / "keep").read_bytes(), b"untouched")
+
+    def test_existing_identical_release_is_verified_without_replacement(self):
+        expected = bundle.pack(self.root, self.policy, self.output)
+        target = self.base / "restored"
+        bundle.restore(self.output, target, expected)
+        original_target = target.readlink()
+        bundle.restore(self.output, target, expected)
+        self.assertEqual(target.readlink(), original_target)
+        with self.assertRaisesRegex(ValueError, "externally supplied digest"):
+            bundle.restore(self.output, target, "0" * 64)
+        self.assertEqual(target.readlink(), original_target)
+        self.review["sources"][0]["reviewer"] = "another reviewer"
+        self.save_review()
+        other = self.base / "other.tar"
+        other_digest = bundle.pack(self.root, self.policy, other)
+        with self.assertRaisesRegex(ValueError, "release file differs"):
+            bundle.restore(other, target, other_digest)
+        self.assertEqual(target.readlink(), original_target)
+
+    def test_existing_release_rejects_modified_extra_or_replaced_content(self):
+        expected = bundle.pack(self.root, self.policy, self.output)
+        target = self.base / "restored"
+        bundle.restore(self.output, target, expected)
+        original_target = target.readlink()
+        graph = target / "routing" / "active" / "graph.obj"
+        graph.write_bytes(b"tampered graph!")
+        with self.assertRaisesRegex(ValueError, "release file differs"):
+            bundle.restore(self.output, target, expected)
+        self.assertEqual(graph.read_bytes(), b"tampered graph!")
+        graph.write_bytes(b"synthetic graph")
+        extra = target / "release-metadata" / "unexpected"
+        extra.write_text("extra")
+        with self.assertRaisesRegex(ValueError, "release contents differ"):
+            bundle.restore(self.output, target, expected)
+        extra.unlink()
+        pointer = target / "routing" / "active"
+        pointer.unlink()
+        pointer.symlink_to("../other")
+        with self.assertRaisesRegex(ValueError, "release pointer differs"):
+            bundle.restore(self.output, target, expected)
+        self.assertEqual(target.readlink(), original_target)
+
+    def test_concurrent_restores_verify_the_single_winner(self):
+        expected = bundle.pack(self.root, self.policy, self.output)
+        target = self.base / "restored"
+        barrier = threading.Barrier(2)
+        original = Path.symlink_to
+
+        def simultaneous_publish(path, *args, **kwargs):
+            if path == target:
+                barrier.wait(timeout=10)
+            return original(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "symlink_to", simultaneous_publish):
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                futures = [pool.submit(bundle.restore, self.output, target, expected) for _ in range(2)]
+                for future in futures:
+                    future.result(timeout=30)
+        self.assertEqual((target / "routing" / "active" / "graph.obj").read_bytes(), b"synthetic graph")
+        self.assertEqual(len(list(self.base.glob(".restore-*"))), 1)
+
+    def test_interruption_before_or_after_publish_is_recoverable(self):
+        expected = bundle.pack(self.root, self.policy, self.output)
+        script = """
+import os
+from pathlib import Path
+import release_bundle as bundle
+original = Path.symlink_to
+target = Path(os.environ["TARGET"])
+def interrupt(path, *args, **kwargs):
+    if path == target:
+        if os.environ["AFTER"] == "1":
+            original(path, *args, **kwargs)
+        os._exit(73)
+    return original(path, *args, **kwargs)
+Path.symlink_to = interrupt
+bundle.restore(Path(os.environ["BUNDLE"]), target, os.environ["EXPECTED"])
+"""
+        for after in ("0", "1"):
+            target = self.base / ("restored-" + after)
+            result = subprocess.run(
+                [sys.executable, "-c", script],
+                cwd=Path(bundle.__file__).parent,
+                env={**os.environ, "TARGET": str(target), "BUNDLE": str(self.output),
+                     "EXPECTED": expected, "AFTER": after},
+            )
+            self.assertEqual(result.returncode, 73)
+            self.assertEqual(target.is_symlink(), after == "1")
+            bundle.restore(self.output, target, expected)
+            self.assertEqual((target / "routing" / "active" / "graph.obj").read_bytes(), b"synthetic graph")
+
+    def test_existing_destination_rejects_unsafe_link(self):
+        expected = bundle.pack(self.root, self.policy, self.output)
+        target = self.base / "restored"
+        target.symlink_to("source")
+        with self.assertRaisesRegex(ValueError, "unsafe target"):
+            bundle.restore(self.output, target, expected)
+        self.assertEqual(target.readlink(), Path("source"))
 
     def test_unsafe_archive_and_mismatched_content_are_rejected(self):
         expected = bundle.pack(self.root, self.policy, self.output)

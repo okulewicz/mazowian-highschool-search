@@ -89,19 +89,34 @@ put credentials in the review.
 
 `restore` requires the tar checksum from a separately verified release record,
 not from inside the tar. It copies and checks the archive before reading it,
-rejects unexpected, duplicate or non-regular entries, revalidates the files
-and review, and atomically creates the requested previously nonexistent path as
-a symlink to a newly staged sibling directory. It never replaces existing
-data. The parent directory must already exist and have room for the archive
-copy and extracted files. Retain the staged directory and symlink together.
-Mount the directory resolved by that path read-only for OTP and the frontend.
-The eventual initializer must use a private data image pinned by digest and an
-independently verified tar digest. The workflow must separately verify that
-the pinned geocoder image contains the bundled geocoder manifest/index; this
-prototype compares metadata only. Expired reviews prevent restoration.
-The initializer needs Python 3.12 plus `release_bundle.py`, the existing
-`school-details/schema_check.py` and the `school-data-format/schemas` files,
-preserving their relative `components` directory layout.
+rejects unexpected, duplicate or non-regular entries, and revalidates the files
+and review on every invocation. It creates a missing parent directory and
+atomically publishes a previously nonexistent path as a symlink to a staged
+sibling directory. If that path already exists, it succeeds only when its
+entire directory tree and symlinks match the freshly validated bundle. It
+never replaces existing data. Concurrent initializers can publish only one
+tree; a loser verifies the winner. An abrupt interruption can leave an
+unpublished `.restore-*` directory; do not remove it until confirming no
+initializer is using it. Retain the published directory and symlink together.
+The volume needs room for the archive copy and extracted files on each run.
+The initializer must be the only writer to this trusted volume while verifying;
+consumers should mount it read-only. Expired reviews prevent restoration.
+
+The planned initializer image is private and digest-pinned, with entrypoint
+`["python3","/app/components/transport-data/release_bundle.py"]`, bundle
+`/bundle/bundle.tar`, Python 3.12 and the existing
+`/app/components/school-details/schema_check.py` and
+`/app/components/school-data-format/schemas` files. Its command is
+`restore --bundle /bundle/bundle.tar --data-root /volume/releases/VERSION --expected-sha256 EXTERNAL_SHA256`.
+The separately verified release record supplies the image digest and external
+tar digest; validate `VERSION` as one safe path component. This image and its
+Compose integration have not been built or published. Mounting the versioned
+symlink and its sibling correctly is an integration requirement.
+
+The separately pinned geocoder image must support `GEOCODER_EXPECTED_MANIFEST`
+and read the restored `release-metadata/geocoder-manifest.json`; it then
+compares that file with its own manifest before verifying its index. Existing
+geocoder images without that option do not provide this release check.
 
 Current school manifests have unconfirmed terms, so they cannot pass this
 gate. The existing publisher does not yet produce approved school manifests.

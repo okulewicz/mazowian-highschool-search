@@ -10,6 +10,8 @@ All notable changes to this project are documented here, following
 - An experimental, synthetic-tested release data bundle and fail-closed
   restore interface with checksums, source review and versioned data paths.
   It is not yet integrated with release Compose or image publishing.
+- Verified repeat restores and an opt-in geocoder image manifest check for
+  future digest-pinned release deployments.
 
 ## [1.0.0] - 2026-12-15
 
