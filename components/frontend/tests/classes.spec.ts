@@ -294,6 +294,30 @@ test("compares more than six classes with internal scrolling and exports an XLSX
   expect(bytes.subarray(0, 2).toString()).toBe("PK");
 });
 
+test("reports malformed saved comparison data visibly without restoring it", async ({ page }) => {
+  await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
+  await page.goto("/");
+  await page.evaluate(async () => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("mazowian-highschool", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error ?? new Error("Could not open IndexedDB."));
+    });
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database.transaction("comparison", "readwrite");
+      transaction.objectStore("comparison").put(["not-a-comparison-key"], "selected-classes");
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error ?? new Error("Could not seed IndexedDB."));
+      transaction.onerror = () => reject(transaction.error ?? new Error("Could not seed IndexedDB."));
+    });
+    database.close();
+  });
+  await page.reload();
+  await expect(page.locator("#comparison-storage-status")).toContainText("Zapisane porównanie ma nieprawidłowy format");
+  await expect(page.locator('#schools-list input[type="checkbox"][aria-label^="Porównaj:"]:checked')).toHaveCount(0);
+});
+
 test("reports IndexedDB read and write failures visibly", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, "indexedDB", { configurable: true, value: undefined });
