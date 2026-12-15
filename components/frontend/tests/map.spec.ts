@@ -137,6 +137,9 @@ test("uses a versioned archive and renders labels without remote glyphs", async 
 });
 
 test("renders stop labels without OSM school labels from the synthetic tiles", async ({ page }) => {
+  for (const artifact of ["schools", "classes"]) {
+    await page.route(`**/data/${artifact}.json`, (route) => route.fulfill({ json: { schema_version: 1, records: [] } }));
+  }
   await page.addInitScript(() => {
     const original = OffscreenCanvasRenderingContext2D.prototype.fillText;
     OffscreenCanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
@@ -170,7 +173,7 @@ test("reuses cached ranges and fetches the new archive when the version changes"
   const root = process.env.TILE_TEST_ROOT;
   test.skip(!root, "Requires the isolated synthetic tile volume");
   // Playwright routing disables the browser HTTP cache.
-  await page.unroute("**/sources/manifest.json");
+  await page.unrouteAll({ behavior: "wait" });
   const current = join(root!, "current");
   const originalTarget = await readlink(current);
   const original = JSON.parse(await readFile(join(current, "manifest.json"), "utf8"));
