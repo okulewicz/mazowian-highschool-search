@@ -129,7 +129,9 @@ browsing, a short readable comparison once chosen.
   independently: filters (left), schools (middle, tabs "Lista szkół" and
   "Porównanie"), and the side column (right) with the auxiliary map, the
   comparison tray and sources. Schedule validity and privacy disclosures are
-  inside the sources panel. "Powiększ mapę" expands the map to a full
+  inside the sources panel; the owner confirmed that the address and coordinate
+  transmission disclosure remains there rather than beside the origin field.
+  "Powiększ mapę" expands the map to a full
   overlay (`body.map-expanded`, Escape closes it). Below 1100 px the side column
   narrows to preserve space for the filters; below 760 px everything is one
   column.
