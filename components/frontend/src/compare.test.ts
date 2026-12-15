@@ -175,6 +175,25 @@ test("Piaseczno archive comparisons show the full cycle and leave unknown-scale 
   assert.match(table.warnings.join(" "), /surowe wartości nie są przeliczane ani kolorowane/);
 });
 
+test("all historical sources use the full cycle and do not compare or colour unknown-scale values", () => {
+  const [school] = buildSchools([{ school_id: "other-archive-school", name: "LO" }], [{
+    school_id: "other-archive-school", class_id: "current", school_year: "2026/2027", id_status: "confirmed",
+    class_code: "A", min_points: null,
+  }, {
+    school_id: "other-archive-school", class_id: "other-archive", school_year: "2025/2026", id_status: "confirmed",
+    min_points: 120, points_year: 2025, points_kind: "zakwalifikowani", points_scale: null,
+    source: "other-official-archive", source_kind: "official_public",
+  }]);
+  const table = compareTable([{ school, item: school.historicalClasses[0] }], { myPoints: 150 });
+  assert.deepEqual(thresholdCells(table), [
+    ["Próg 2025/2026 min", ["120"], [null]],
+    ["Próg 2025/2026 med", ["—"], [null]],
+    ["Próg 2025/2026 max", ["—"], [null]],
+  ]);
+  assert.deepEqual(row(table, "Twoje punkty a próg"), ["brak progu do porównania"]);
+  assert.match(table.warnings.join(" "), /Skala archiwalnych progów nie jest potwierdzona/);
+});
+
 test("colours: black below 100, soft green at 100, yellow at 150, red from 200 (clamped)", () => {
   assert.deepEqual(scoreStyle(99.9), { color: "#000000", background: null });
   assert.deepEqual(scoreStyle(100), { color: "hsl(130 65% 22%)", background: "hsl(130 75% 87%)" });
