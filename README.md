@@ -50,6 +50,11 @@ Release publication belongs to the separate private release repository. New
 GHCR packages must remain private and must not inherit access from the public
 application repository.
 
+An experimental, synthetic-tested
+[data bundle interface](components/transport-data/ARCHITECTURE.md#release-bundle-prototype)
+is available for a future initializer. It is not integrated into this Compose
+file, does not publish images, and rejects the current unconfirmed catalog.
+
 ```powershell
 $env:RELEASE_VERSION = "1.0.0"
 $env:TLS_CERT_FILE = "C:\path\to\certificate-chain.pem"

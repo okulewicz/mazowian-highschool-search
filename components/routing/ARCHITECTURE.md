@@ -44,6 +44,9 @@ See the README for synthetic-model and early-boarding limitations.
   updating the volume's `routing/active` pointer. The frontend exposes the
   active `graph-manifest.json` read-only and uses its graph checksum and matching
   transport snapshot to invalidate browser-local school route estimates.
+  The experimental [release bundle](../transport-data/ARCHITECTURE.md#release-bundle-prototype)
+  restores only the graph, build configurations and manifest; its review must
+  attest a smoke test of that exact graph. It does not publish or start OTP.
 - Retained OTP build caches are performance aids, not graph artifacts. Keep them
   separate from published graphs and associate them with the exact OTP version,
   build-configuration checksum, and input checksums from the manifest. The

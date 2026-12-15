@@ -21,6 +21,9 @@ No project backend, accounts, or server-side project storage.
 
 - Inputs: versioned discovery/details/ranking artifacts and the documented
   OTP v2.10 routing interface. Join catalogs on stable `school_id`.
+- The experimental [release bundle](../transport-data/ARCHITECTURE.md#release-bundle-prototype)
+  restores the same read-only transport, tile and school paths. It is not yet
+  wired into release Compose and requires reviewed source rights.
 - Map tiles: read the versioned local OSM PMTiles artifact produced by
   `transport-data` from `current/manifest.json` and `current/map.pmtiles`.
   The manifest declares PMTiles v3/Mapbox Vector Tiles, zooms 5–16, source

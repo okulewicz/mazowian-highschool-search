@@ -5,6 +5,12 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+### Added
+
+- An experimental, synthetic-tested release data bundle and fail-closed
+  restore interface with checksums, source review and versioned data paths.
+  It is not yet integrated with release Compose or image publishing.
+
 ## [1.0.0] - 2026-12-15
 
 ### Added

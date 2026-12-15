@@ -1,0 +1,446 @@
+#!/usr/bin/env python3
+"""Prepare and restore a reviewed, versioned data bundle without raw inputs."""
+
+import argparse
+from datetime import date, datetime, timezone
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import sys
+import tarfile
+import tempfile
+from urllib.parse import urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "school-details"))
+import schema_check  # noqa: E402
+
+
+FILES = (
+    "graph.obj", "graph-manifest.json", "build-config.json",
+    "pipeline-build-config.json", "map.pmtiles", "tiles-manifest.json",
+    "transport-manifest.json", "schools.json", "classes.json",
+    "school-manifest.json", "geocoder-manifest.json", "review.json",
+)
+MAX_METADATA = 16 * 1024 * 1024
+MAX_FILE = 20 * 1024 * 1024 * 1024
+HASH = re.compile(r"[0-9a-f]{64}")
+ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}")
+OTP_IMAGE = (
+    "opentripplanner/opentripplanner:2.10.0@sha256:"
+    "8d54e5c589186707ee365417f2202dc878c451fa3001b8edff07019531100933"
+)
+
+
+def fail(message):
+    raise ValueError(message)
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def json_file(path):
+    if path.stat().st_size > MAX_METADATA:
+        fail(f"metadata too large: {path.name}")
+    with path.open(encoding="utf-8") as stream:
+        value = json.load(stream)
+    if not isinstance(value, dict):
+        fail(f"metadata must be an object: {path.name}")
+    return value
+
+
+def timestamp(value):
+    if not isinstance(value, str):
+        fail("missing timezone-aware review timestamp")
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        fail("review timestamp has no timezone")
+    return parsed.astimezone(timezone.utc)
+
+
+def safe_url(value):
+    if not isinstance(value, str):
+        return False
+    try:
+        url = urlsplit(value)
+        return bool(url.scheme == "https" and url.hostname and not url.username
+                    and not url.password and url.port in (None, 443))
+    except ValueError:
+        return False
+
+
+def current(root, component, pointer, parent):
+    base = root / component
+    link = base / pointer
+    if base.is_symlink() or not link.is_symlink():
+        fail(f"{component}/{pointer} must be a versioned symlink")
+    target = Path(os.readlink(link))
+    if len(target.parts) != 2 or target.parts[0] != parent or not ID.fullmatch(target.parts[1]):
+        fail(f"unsafe {component}/{pointer} target")
+    versions = base / parent
+    if versions.is_symlink():
+        fail(f"unsafe {component} versions directory")
+    directory = versions / target.parts[1]
+    if directory.is_symlink() or not directory.is_dir():
+        fail(f"invalid {component} version")
+    return directory, target.parts[1]
+
+
+def regular(path):
+    if path.is_symlink() or not path.is_file():
+        fail(f"missing or non-regular file: {path}")
+    size = path.stat().st_size
+    if size <= 0 or size > MAX_FILE:
+        fail(f"invalid file size: {path}")
+    return path
+
+
+def require_hash(value, name):
+    if not isinstance(value, str) or not HASH.fullmatch(value):
+        fail(f"invalid {name} SHA-256")
+    return value
+
+
+def reject_restrictions(value):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == "distribution" and item not in (None, "redistributable"):
+                fail("source data has restricted or unknown distribution")
+            if key == "terms_status" and item not in (None, "confirmed"):
+                fail("source data has unconfirmed terms")
+            reject_restrictions(item)
+    elif isinstance(value, list):
+        for item in value:
+            reject_restrictions(item)
+
+
+def validate_documents(paths, *, source_root=None):
+    graph = json_file(paths["graph-manifest.json"])
+    transport = json_file(paths["transport-manifest.json"])
+    tiles = json_file(paths["tiles-manifest.json"])
+    school = json_file(paths["school-manifest.json"])
+    geocoder = json_file(paths["geocoder-manifest.json"])
+    review = json_file(paths["review.json"])
+    if any(item.get("schema_version") != 1 for item in (graph, transport, tiles, school, geocoder, review)):
+        fail("unsupported manifest or review schema")
+    if graph.get("transport_snapshot_id") != transport.get("snapshot_id"):
+        fail("graph and transport snapshot differ")
+    if transport.get("distribution") not in (None, "redistributable") or transport.get("terms_status") not in (None, "confirmed"):
+        fail("transport manifest has restricted or unconfirmed terms")
+    if graph.get("otp_version") != "2.10.0" or graph.get("otp_image") != OTP_IMAGE:
+        fail("graph was not built by a pinned OTP 2.10.0 image")
+    for name, key in (("graph.obj", "graph_sha256"), ("build-config.json", "otp_build_configuration_sha256"),
+                      ("pipeline-build-config.json", "build_configuration_sha256")):
+        if sha256(paths[name]) != require_hash(graph.get(key), key):
+            fail(f"graph artifact checksum mismatch: {name}")
+    if sha256(paths["map.pmtiles"]) != require_hash(tiles.get("tiles_sha256"), "tiles"):
+        fail("tile checksum mismatch")
+    if not tiles.get("attribution") or not safe_url(tiles.get("source_url")):
+        fail("tile provenance is incomplete")
+    timestamp(tiles.get("retrieved_at"))
+    if tiles.get("tiles_bytes") != paths["map.pmtiles"].stat().st_size:
+        fail("tile size mismatch")
+    with paths["map.pmtiles"].open("rb") as tile_file:
+        if tile_file.read(8) != b"PMTiles\x03":
+            fail("unsupported tile format")
+    if not HASH.fullmatch(str(tiles.get("version", ""))):
+        fail("invalid tile version")
+    sources = transport.get("sources")
+    inputs = graph.get("inputs")
+    if not isinstance(sources, list) or not sources or not isinstance(inputs, list):
+        fail("missing transport sources")
+    indexed = {}
+    for source in sources:
+        if not isinstance(source, dict) or not isinstance(source.get("id"), str) or not ID.fullmatch(source["id"]):
+            fail("invalid transport source")
+        key = source["id"]
+        if key in indexed or source.get("kind") not in ("osm", "static-gtfs"):
+            fail("duplicate or unsupported transport source")
+        if source.get("distribution") not in (None, "redistributable") or source.get("terms_status") not in (None, "confirmed"):
+            fail(f"transport source has restricted or unconfirmed terms: {key}")
+        require_hash(source.get("sha256"), key)
+        if not safe_url(source.get("source_url")) or not source.get("license") or not source.get("attribution"):
+            fail(f"incomplete provenance: {key}")
+        timestamp(source.get("retrieved_at"))
+        if key == "polish-trains":
+            fail("Polish Trains is excluded from this release")
+        if source["kind"] == "static-gtfs":
+            try:
+                date.fromisoformat(source["service_valid_to"])
+            except (KeyError, TypeError, ValueError):
+                fail(f"feed validity is missing or invalid: {key}")
+        indexed[key] = source
+        if source_root is not None:
+            filename = "mazowieckie.osm.pbf" if source["kind"] == "osm" else f"{key}.gtfs.zip"
+            source_path = regular(source_root / filename)
+            if sha256(source_path) != source["sha256"] or source_path.stat().st_size != source.get("size_bytes"):
+                fail(f"transport input checksum or size mismatch: {key}")
+    if len(inputs) != len(indexed) or any(
+        not isinstance(item, dict) or item.get("id") not in indexed
+        or item.get("sha256") != indexed[item["id"]]["sha256"] for item in inputs
+    ) or len({item["id"] for item in inputs}) != len(indexed):
+        fail("graph inputs do not match transport manifest")
+    osm = [source for source in sources if source["kind"] == "osm"]
+    if len(osm) != 1 or tiles.get("input_sha256") != osm[0]["sha256"]:
+        fail("tiles and graph use different OSM inputs")
+    if not isinstance(geocoder.get("source"), dict) or geocoder["source"].get("sha256") != osm[0]["sha256"]:
+        fail("geocoder and graph use different OSM inputs")
+    require_hash(geocoder.get("index_sha256"), "geocoder index")
+    if school.get("distribution") not in (None, "redistributable"):
+        fail("school catalog is restricted to local use")
+    details = school.get("source_details")
+    school_ids = school.get("sources")
+    if not isinstance(details, list) or not isinstance(school_ids, list) or not school_ids:
+        fail("school catalog lacks source provenance")
+    if len(set(school_ids)) != len(school_ids) or any(not isinstance(i, str) or not ID.fullmatch(i) for i in school_ids):
+        fail("invalid school source IDs")
+    school_sources = {}
+    for source in details:
+        if not isinstance(source, dict) or source.get("id") not in school_ids or source["id"] in school_sources:
+            fail("invalid school source details")
+        if source.get("terms_status") != "confirmed" or source.get("distribution") not in (None, "redistributable"):
+            fail(f"school source terms not confirmed: {source['id']}")
+        if not safe_url(source.get("source_url")):
+            fail("school source URL missing")
+        timestamp(source.get("retrieved_at"))
+        school_sources[source["id"]] = source
+    if set(school_sources) != set(school_ids):
+        fail("school source details are incomplete")
+    reject_restrictions(school)
+    documents = {}
+    for name in ("schools.json", "classes.json"):
+        if sha256(paths[name]) != require_hash(school.get("files", {}).get(name, {}).get("sha256"), name):
+            fail(f"school checksum mismatch: {name}")
+        document = json_file(paths[name])
+        reject_restrictions(document)
+        if document.get("schema_version") != 1 or not isinstance(document.get("records"), list):
+            fail(f"invalid school artifact: {name}")
+        errors = schema_check.validate(document, schema_check.load_schema(name.split(".")[0]))
+        if errors:
+            fail(f"school schema validation failed: {name}: {errors[0]}")
+        declared_sources = document.get("sources")
+        if not isinstance(declared_sources, list) or not set(declared_sources).issubset(school_sources):
+            fail(f"unreviewed school source: {name}")
+        for record in document["records"]:
+            if not isinstance(record, dict) or (record.get("source") and record["source"] not in school_sources):
+                fail(f"unreviewed school record: {name}")
+        documents[name] = document
+    school_keys = {record["school_id"] for record in documents["schools.json"]["records"]}
+    if any(record["school_id"] not in school_keys for record in documents["classes.json"]["records"]):
+        fail("class references a missing school")
+    if review.get("transport_manifest_sha256") != sha256(paths["transport-manifest.json"]) or \
+       review.get("school_manifest_sha256") != sha256(paths["school-manifest.json"]):
+        fail("review does not match the exact source manifests")
+    if review.get("graph_sha256") != graph["graph_sha256"] or review.get("graph_smoke_verified") is not True:
+        fail("review must attest a smoke test of this exact graph")
+    if review.get("catalog_excludes_private_data") is not True:
+        fail("catalog must be reviewed for private project data")
+    reviews = review.get("sources")
+    if not isinstance(reviews, list):
+        fail("source reviews are missing")
+    now = datetime.now(timezone.utc)
+    expected = {("transport", key) for key in indexed} | {("school", key) for key in school_sources}
+    reviewed = set()
+    for entry in reviews:
+        if not isinstance(entry, dict):
+            fail("invalid source review")
+        key = (entry.get("domain"), entry.get("id"))
+        if key not in expected or key in reviewed:
+            fail("unexpected or duplicate source review")
+        if entry.get("redistribution") != "confirmed" or entry.get("conditions_met") is not True:
+            fail(f"redistribution not confirmed: {key[1]}")
+        if not safe_url(entry.get("evidence_url")) or not isinstance(entry.get("reviewer"), str) or not entry["reviewer"].strip():
+            fail(f"review evidence missing: {key[1]}")
+        if timestamp(entry.get("reviewed_at")) > now or timestamp(entry.get("expires_at")) <= now:
+            fail(f"review is not currently valid: {key[1]}")
+        if key[0] == "transport" and indexed[key[1]]["kind"] == "static-gtfs":
+            expiry = date.fromisoformat(indexed[key[1]]["service_valid_to"])
+            if key[1] == "warsaw" and expiry < now.date():
+                fail("expired WTP feed cannot meet the currentness condition")
+            if expiry < now.date() and entry.get("expired_service_accepted") is not True:
+                fail(f"expired feed not explicitly accepted: {key[1]}")
+            if key[1] == "warsaw" and (
+                entry.get("currentness_verified") is not True or entry.get("processing_disclosed") is not True
+                or not isinstance(entry.get("processing_notice"), str) or not entry["processing_notice"].strip()
+                or entry["processing_notice"] not in indexed["warsaw"]["attribution"]
+                or not entry.get("information_created_at")
+            ):
+                fail("WTP currentness, processing and creation time must be reviewed")
+            if key[1] == "warsaw":
+                timestamp(entry["information_created_at"])
+                if entry["information_created_at"] not in indexed["warsaw"]["attribution"]:
+                    fail("WTP creation time must appear in the visible attribution")
+        reviewed.add(key)
+    if reviewed != expected:
+        fail("not every source has a redistribution review")
+    return graph, transport, tiles, school
+
+
+def pack(root, policy, output):
+    root = root.resolve(strict=True)
+    if not root.is_dir():
+        fail("data root must be a directory")
+    graph_dir, _ = current(root, "routing", "active", "graphs")
+    transport_dir, transport_id = current(root, "transport", "current", "snapshots")
+    tile_dir, tile_id = current(root, "tiles", "current", "versions")
+    school_dir, school_id = current(root, "school-data", "current", "versions")
+    geocoder_dir, geocoder_id = current(root, "geocoder", "current", "versions")
+    files = {
+        "graph.obj": graph_dir / "graph.obj", "graph-manifest.json": graph_dir / "graph-manifest.json",
+        "build-config.json": graph_dir / "build-config.json",
+        "pipeline-build-config.json": graph_dir / "pipeline-build-config.json",
+        "map.pmtiles": tile_dir / "map.pmtiles", "tiles-manifest.json": tile_dir / "manifest.json",
+        "transport-manifest.json": transport_dir / "manifest.json",
+        "schools.json": school_dir / "schools.json", "classes.json": school_dir / "classes.json",
+        "school-manifest.json": school_dir / "manifest.json", "review.json": policy,
+        "geocoder-manifest.json": geocoder_dir / "manifest.json",
+    }
+    files = {name: regular(path) for name, path in files.items()}
+    _, transport, tiles, school = validate_documents(files, source_root=transport_dir)
+    if (transport.get("snapshot_id") != transport_id or tiles.get("version") != tile_id
+            or school.get("version") != school_id or json_file(files["geocoder-manifest.json"]).get("version") != geocoder_id):
+        fail("artifact version does not match its current pointer")
+    if output.exists() or output.is_symlink():
+        fail("refusing to overwrite an existing bundle")
+    if output.resolve().is_relative_to(root):
+        fail("bundle must be outside the input data root")
+    info = {"schema_version": 1, "files": {
+        name: {"sha256": sha256(path), "size": path.stat().st_size} for name, path in files.items()
+    }}
+    fd, temporary = tempfile.mkstemp(prefix=".bundle-", dir=output.parent)
+    os.close(fd)
+    try:
+        with tarfile.open(temporary, "w") as archive:
+            for name in FILES:
+                archive.add(files[name], arcname=name, recursive=False)
+            content = json.dumps(info, sort_keys=True).encode("utf-8")
+            metadata = tarfile.TarInfo("bundle.json")
+            metadata.size = len(content)
+            archive.addfile(metadata, io.BytesIO(content))
+        # A concurrent producer must not yield a bundle with inconsistent files.
+        with tarfile.open(temporary, "r:") as archive:
+            verify_archive(archive, info)
+        os.link(temporary, output)
+    finally:
+        os.unlink(temporary)
+    return sha256(output)
+
+
+def verify_archive(archive, info):
+    members = archive.getmembers()
+    names = [entry.name for entry in members]
+    if len(names) != len(FILES) + 1 or set(names) != set(FILES) | {"bundle.json"}:
+        fail("bundle has unexpected or duplicate entries")
+    if info.get("schema_version") != 1 or set(info.get("files", {})) != set(FILES):
+        fail("invalid bundle manifest")
+    for member in members:
+        if not member.isfile() or member.size <= 0 or member.size > MAX_FILE or getattr(member, "sparse", None):
+            fail(f"invalid bundle entry: {member.name}")
+        if member.name == "bundle.json":
+            continue
+        expected = info["files"][member.name]
+        if not isinstance(expected, dict) or expected.get("size") != member.size:
+            fail(f"bundle entry size mismatch: {member.name}")
+        digest = hashlib.sha256()
+        stream = archive.extractfile(member)
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+        if digest.hexdigest() != require_hash(expected.get("sha256"), member.name):
+            fail(f"bundle entry checksum mismatch: {member.name}")
+
+
+def restore(bundle, destination, expected_sha256):
+    require_hash(expected_sha256, "expected bundle")
+    regular(bundle)
+    if destination.exists() or destination.is_symlink():
+        fail("destination already exists; refusing to overwrite")
+    if not destination.parent.is_dir():
+        fail("destination parent does not exist")
+    staging = Path(tempfile.mkdtemp(prefix=".restore-", dir=destination.parent))
+    published = False
+    try:
+        private_copy = staging / ".bundle.tar"
+        shutil.copyfile(bundle, private_copy)
+        if sha256(private_copy) != expected_sha256:
+            fail("bundle does not match the externally supplied digest")
+        with tarfile.open(private_copy, "r:") as archive:
+            members = archive.getmembers()
+            manifests = [member for member in members if member.name == "bundle.json"]
+            if len(manifests) != 1 or not manifests[0].isfile() or manifests[0].size > MAX_METADATA:
+                fail("missing or invalid bundle manifest")
+            info = json.load(archive.extractfile(manifests[0]))
+            verify_archive(archive, info)
+            for name in FILES:
+                with archive.extractfile(name) as source, (staging / name).open("xb") as target:
+                    shutil.copyfileobj(source, target, 1024 * 1024)
+                (staging / name).chmod(0o644)
+        private_copy.unlink()
+        paths = {name: staging / name for name in FILES}
+        graph, transport, tiles, school = validate_documents(paths)
+        graph_id = graph["graph_sha256"]
+        snapshot_id = transport.get("snapshot_id")
+        tile_id, school_id = tiles.get("version"), school.get("version")
+        if not all(isinstance(value, str) and ID.fullmatch(value) for value in (snapshot_id, tile_id, school_id)):
+            fail("invalid restored version ID")
+        layout = {
+            "routing/graphs/" + graph_id: ("graph.obj", "graph-manifest.json", "build-config.json", "pipeline-build-config.json"),
+            "transport/snapshots/" + snapshot_id: ("transport-manifest.json",),
+            "tiles/versions/" + tile_id: ("map.pmtiles", "tiles-manifest.json"),
+            "school-data/versions/" + school_id: ("schools.json", "classes.json", "school-manifest.json"),
+            "release-metadata": ("review.json", "geocoder-manifest.json"),
+        }
+        for directory, names in layout.items():
+            target = staging / directory
+            target.mkdir(parents=True)
+            for name in names:
+                output_name = "manifest.json" if name in ("transport-manifest.json", "tiles-manifest.json", "school-manifest.json") else name
+                (staging / name).rename(target / output_name)
+        for component, pointer, target in (
+            ("routing", "active", "graphs/" + graph_id),
+            ("transport", "current", "snapshots/" + snapshot_id),
+            ("tiles", "current", "versions/" + tile_id),
+            ("school-data", "current", "versions/" + school_id),
+        ):
+            (staging / component / pointer).symlink_to(target)
+        for directory in (staging, *[path for path in staging.rglob("*") if path.is_dir() and not path.is_symlink()]):
+            os.chmod(directory, 0o755)
+        destination.symlink_to(staging.name, target_is_directory=True)
+        published = True
+    finally:
+        if not published and staging.exists():
+            shutil.rmtree(staging)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    package = commands.add_parser("pack")
+    package.add_argument("--data-root", type=Path, required=True)
+    package.add_argument("--policy", type=Path, required=True)
+    package.add_argument("--output", type=Path, required=True)
+    unpack = commands.add_parser("restore")
+    unpack.add_argument("--bundle", type=Path, required=True)
+    unpack.add_argument("--data-root", type=Path, required=True)
+    unpack.add_argument("--expected-sha256", required=True)
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "pack":
+            print(pack(args.data_root, args.policy, args.output))
+        else:
+            restore(args.bundle, args.data_root, args.expected_sha256)
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, json.JSONDecodeError, tarfile.TarError) as error:
+        print(f"release bundle failed: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

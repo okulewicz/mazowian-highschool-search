@@ -47,6 +47,73 @@ docker compose -f docker-compose.yml -f docker-compose.wkd.yml --profile jobs bu
 docker compose -f docker-compose.yml -f docker-compose.wkd.yml --profile jobs run --rm update
 ```
 
+## Release bundle prototype
+
+`release_bundle.py` provides a filesystem-only packaging and restore interface;
+it has been exercised only with synthetic fixtures and is not connected to
+release Compose or the private workflow. It never publishes an image.
+
+```
+python components/transport-data/release_bundle.py pack --data-root /data --policy /review/review.json --output /out/bundle.tar
+python components/transport-data/release_bundle.py restore --bundle /bundle/bundle.tar --data-root /volume/releases/VERSION --expected-sha256 EXTERNAL_SHA256
+```
+
+`pack` prints the SHA-256 of the completed tar. `/data` must contain the
+versioned current pointers for routing, transport, tiles, school-data and
+geocoder. The tar contains the graph, build configurations and manifest,
+transport manifest, tiles and manifest, school files and manifest, geocoder
+manifest, and review record; it contains no raw PBF, GTFS, Photon index,
+projects or secrets. It checks input files against transport checksums, graph
+and tile checksums, source identity, the school schemas and references, and
+the OSM checksum shared by graph, tiles and geocoder. It rejects Polish Trains.
+
+The JSON review is a **human attestation, not automatic legal verification**.
+Its `schema_version` is 1; `transport_manifest_sha256` and
+`school_manifest_sha256` bind it to the exact manifest bytes; `graph_sha256`
+and `graph_smoke_verified: true` attest the exact graph's smoke test, and
+`catalog_excludes_private_data: true` attests that the catalog contains no
+private project data. `sources` has exactly one object for each transport and
+school source: `domain` (`transport` or `school`), `id`,
+`redistribution: "confirmed"`, `conditions_met: true`, `reviewer`, HTTPS
+`evidence_url`, timezone-aware `reviewed_at` and `expires_at`. The reviewer
+must independently establish the permissions and satisfy every condition for
+the intended release. An expired GTFS calendar additionally requires
+`expired_service_accepted: true` for that source. For `warsaw`, the review
+also requires `currentness_verified: true`, `processing_disclosed: true`, and
+timezone-aware `information_created_at`, plus a nonempty `processing_notice`;
+the time and notice must occur in the transport source's visible `attribution`.
+An expired Warsaw feed is refused even if expiration was accepted. These are
+attestations, not a check against the provider. A source's explicit unconfirmed
+terms or `local-only` restriction cannot be overridden by the review. Do not
+put credentials in the review.
+
+`restore` requires the tar checksum from a separately verified release record,
+not from inside the tar. It copies and checks the archive before reading it,
+rejects unexpected, duplicate or non-regular entries, revalidates the files
+and review, and atomically creates the requested previously nonexistent path as
+a symlink to a newly staged sibling directory. It never replaces existing
+data. The parent directory must already exist and have room for the archive
+copy and extracted files. Retain the staged directory and symlink together.
+Mount the directory resolved by that path read-only for OTP and the frontend.
+The eventual initializer must use a private data image pinned by digest and an
+independently verified tar digest. The workflow must separately verify that
+the pinned geocoder image contains the bundled geocoder manifest/index; this
+prototype compares metadata only. Expired reviews prevent restoration.
+The initializer needs Python 3.12 plus `release_bundle.py`, the existing
+`school-details/schema_check.py` and the `school-data-format/schemas` files,
+preserving their relative `components` directory layout.
+
+Current school manifests have unconfirmed terms, so they cannot pass this
+gate. The existing publisher does not yet produce approved school manifests.
+Neither warning about expired WKD nor a review of a different source proves
+WTP is current. No real dataset has been packed by this prototype.
+
+Run the offline synthetic tests from the repository root:
+
+```
+docker run --rm --network none -v "${PWD}:/repo:ro" -w /repo/components/transport-data python:3.12-slim python -m unittest -v test_release_bundle
+```
+
 Snapshots are written to the `mazowian-highschool-data` Docker volume. The
 update command also generates tiles and builds and activates a graph. Source
 terms and attribution are recorded in the selected configuration; review the upstream

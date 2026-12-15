@@ -32,6 +32,10 @@ configuration) and holds no user data.
   version (latest release checked: 1.3.0), the Nominatim image and the source
   snapshot checksum. Record source, retrieval time, edition and ODbL
   attribution in a manifest.
+- The experimental [release bundle](../transport-data/ARCHITECTURE.md#release-bundle-prototype)
+  checks this manifest's OSM checksum against the graph and tiles but does not
+  include the index. The release workflow must independently bind that manifest
+  and index to the digest-pinned geocoder image.
 
 ## Rules
 
