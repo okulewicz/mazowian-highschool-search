@@ -69,6 +69,9 @@ no private projects or secrets; the packer cannot generally detect secrets in
 arbitrary input files. It checks input files against transport checksums, graph
 and tile checksums, source identity, the school schemas and references, and
 the OSM checksum shared by graph, tiles and geocoder. It rejects Polish Trains.
+Transport sources require known, nonblank license and attribution. The
+geocoder manifest must retain its source URL and retrieval time, ODbL license
+and attribution; matching the OSM checksum alone is insufficient.
 Every school source must have a confirmed nonempty `license` and `attribution`
 in its manifest details, and every school or class record must name a reviewed
 source also declared by that document. Missing or unknown values fail closed;

@@ -36,7 +36,8 @@ configuration) and holds no user data.
   checks this manifest's OSM checksum against the graph and tiles but does not
   include the index. A release must pin a compatible geocoder image by digest
   and set `GEOCODER_EXPECTED_MANIFEST` to the restored manifest; images built
-  before this option was added do not enforce the check.
+  before this option was added do not enforce the check. The bundle requires
+  the geocoder source URL, retrieval time, ODbL license and attribution.
 
 ## Rules
 

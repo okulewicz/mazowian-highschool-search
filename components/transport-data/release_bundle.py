@@ -78,6 +78,11 @@ def safe_url(value):
         return False
 
 
+def known_text(value):
+    return (isinstance(value, str) and bool(value.strip())
+            and value.strip().lower() not in ("unknown", "unconfirmed", "n/a"))
+
+
 def current(root, component, pointer, parent):
     base = root / component
     link = base / pointer
@@ -143,7 +148,7 @@ def validate_documents(paths, *, source_root=None, review=None):
             fail(f"graph artifact checksum mismatch: {name}")
     if sha256(paths["map.pmtiles"]) != require_hash(tiles.get("tiles_sha256"), "tiles"):
         fail("tile checksum mismatch")
-    if not tiles.get("attribution") or not safe_url(tiles.get("source_url")):
+    if not known_text(tiles.get("attribution")) or not safe_url(tiles.get("source_url")):
         fail("tile provenance is incomplete")
     timestamp(tiles.get("retrieved_at"))
     if tiles.get("tiles_bytes") != paths["map.pmtiles"].stat().st_size:
@@ -167,7 +172,8 @@ def validate_documents(paths, *, source_root=None, review=None):
         if source.get("distribution") not in (None, "redistributable") or source.get("terms_status") not in (None, "confirmed"):
             fail(f"transport source has restricted or unconfirmed terms: {key}")
         require_hash(source.get("sha256"), key)
-        if not safe_url(source.get("source_url")) or not source.get("license") or not source.get("attribution"):
+        if (not safe_url(source.get("source_url")) or not known_text(source.get("license"))
+                or not known_text(source.get("attribution"))):
             fail(f"incomplete provenance: {key}")
         timestamp(source.get("retrieved_at"))
         if key == "polish-trains":
@@ -193,6 +199,13 @@ def validate_documents(paths, *, source_root=None, review=None):
         fail("tiles and graph use different OSM inputs")
     if not isinstance(geocoder.get("source"), dict) or geocoder["source"].get("sha256") != osm[0]["sha256"]:
         fail("geocoder and graph use different OSM inputs")
+    geocoder_source = geocoder["source"]
+    if (not safe_url(geocoder_source.get("source_url"))
+            or geocoder_source.get("license") != "ODbL-1.0"
+            or geocoder.get("license") != "ODbL-1.0"
+            or not known_text(geocoder.get("attribution"))):
+        fail("geocoder provenance or ODbL attribution is incomplete")
+    timestamp(geocoder_source.get("retrieved_at"))
     require_hash(geocoder.get("index_sha256"), "geocoder index")
     if school.get("distribution") not in (None, "redistributable"):
         fail("school catalog is restricted to local use")
@@ -210,9 +223,7 @@ def validate_documents(paths, *, source_root=None, review=None):
             fail(f"school source terms not confirmed: {source['id']}")
         if not safe_url(source.get("source_url")):
             fail("school source URL missing")
-        if any(not isinstance(source.get(key), str) or not source[key].strip()
-               or source[key].strip().lower() in ("unknown", "unconfirmed", "n/a")
-               for key in ("license", "attribution")):
+        if any(not known_text(source.get(key)) for key in ("license", "attribution")):
             fail(f"school source license or attribution missing: {source['id']}")
         timestamp(source.get("retrieved_at"))
         school_sources[source["id"]] = source

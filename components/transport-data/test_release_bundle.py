@@ -85,7 +85,10 @@ class BundleTest(unittest.TestCase):
             "retrieved_at": "2026-01-01T00:00:00Z",
         })
         write(geocoder / "manifest.json", {
-            "schema_version": 1, "version": "geocoder1", "source": {"sha256": digest(osm)},
+            "schema_version": 1, "version": "geocoder1",
+            "source": {"sha256": digest(osm), "source_url": "https://example.test/osm",
+                       "retrieved_at": "2026-01-01T00:00:00Z", "license": "ODbL-1.0"},
+            "license": "ODbL-1.0", "attribution": "OpenStreetMap contributors",
             "index_sha256": digest(b"synthetic index"),
         })
         schools = json.dumps({"schema_version": 1, "sources": ["school"],
@@ -315,6 +318,37 @@ class BundleTest(unittest.TestCase):
         self.save_review()
         with self.assertRaisesRegex(ValueError, "not currently valid"):
             bundle.pack(self.root, self.policy, self.output)
+
+    def test_transport_requires_known_license_and_attribution(self):
+        original = json.loads(self.transport_manifest.read_text())
+        for field in ("license", "attribution"):
+            for value in (None, "", "  ", "unknown"):
+                manifest = json.loads(json.dumps(original))
+                manifest["sources"][0][field] = value
+                write(self.transport_manifest, manifest)
+                self.review["transport_manifest_sha256"] = bundle.sha256(self.transport_manifest)
+                self.save_review()
+                with self.subTest(field=field, value=value):
+                    with self.assertRaisesRegex(ValueError, "incomplete provenance"):
+                        bundle.pack(self.root, self.policy, self.output)
+
+    def test_geocoder_requires_source_provenance_and_odbl_metadata(self):
+        path = self.root / "geocoder" / "current" / "manifest.json"
+        original = json.loads(path.read_text())
+        for section, field, value, error in (
+            ("source", "source_url", None, "geocoder provenance"),
+            ("source", "retrieved_at", None, "timezone-aware"),
+            ("source", "license", "unknown", "geocoder provenance"),
+            ("manifest", "license", "unknown", "geocoder provenance"),
+            ("manifest", "attribution", "  ", "geocoder provenance"),
+        ):
+            manifest = json.loads(json.dumps(original))
+            target = manifest["source"] if section == "source" else manifest
+            target[field] = value
+            write(path, manifest)
+            with self.subTest(section=section, field=field):
+                with self.assertRaisesRegex(ValueError, error):
+                    bundle.pack(self.root, self.policy, self.output)
 
     def test_expired_service_requires_explicit_acceptance(self):
         manifest = json.loads(self.transport_manifest.read_text())
