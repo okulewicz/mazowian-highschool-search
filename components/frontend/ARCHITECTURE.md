@@ -206,8 +206,8 @@ browsing, a short readable comparison once chosen.
   shared by the tray, the map markers and the route lines; the selection
   survives filtering and reloads from browser IndexedDB). Removing an entry or
   clearing the tray updates the saved selection. The tray list has its own
-  vertical scroll; the comparison table has bounded two-axis scrolling and
-  visible left/right controls.
+  vertical scroll; the schools panel scrolls vertically while the comparison
+  table scrolls horizontally with visible left/right controls.
   "Porównaj obok siebie" opens the "Porównanie" tab: `src/compare.ts` builds rows school,
   district, class, direction, extended subjects/profession, class type,
   language, bilingual, seats, three threshold rows "Próg <rok> min/med/max",
