@@ -224,7 +224,10 @@ retain source links, dates and disclosure of processing. No notice was sent.
 
 Consequences for the contract:
 
-- Manifest `distribution: null` means unknown, not permission or prohibition;
+- The owner decided on 15 Dec 2026 not to automatically label non-PLK sources
+  `local-only` based solely on the earlier owner decision; this does not
+  establish their reuse conditions. Manifest `distribution: null` means
+  unknown, not permission or prohibition;
   source details retain unconfirmed terms, source URLs, retrieval time and
   processing disclosure. The frontend recognizes the exact historical
   owner-decision notice in existing manifests without rewriting catalog data;
