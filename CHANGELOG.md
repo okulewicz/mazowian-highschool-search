@@ -28,6 +28,9 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- Use the newest comparable historical minima for threshold sorting and show
+  those exact values, their year, and unknown-scale uncertainty in the collapsed
+  school row when the current offer has no numeric minimum.
 - Keep the map popup's close control from covering school names.
 - Queue routing bursts and retry rate-limited requests instead of treating
   normal parallel routing as a server error.

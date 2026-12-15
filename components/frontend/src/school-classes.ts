@@ -215,11 +215,15 @@ export function latestHistoricalThresholds(school: SchoolView): ClassView[] {
   return school.historicalClasses.filter((item) => historicalCycleYear(item) === latest);
 }
 
+export function comparableHistoricalThresholds(school: SchoolView): ClassView[] {
+  return latestHistoricalThresholds(school).filter((item) =>
+    item.threshold.min !== null && (item.threshold.scale === 200 || item.threshold.scale === null) && item.threshold.kind !== null);
+}
+
 export function historicalThresholdFilter(school: SchoolView, points: number): HistoricalThresholdFilter {
   const latest = latestHistoricalThresholds(school);
   if (!latest.length) return { state: "none", year: null, kinds: [], hasUncomparable: false, hasUnknownScale: false };
-  const comparable = latest.filter((item) =>
-    item.threshold.min !== null && (item.threshold.scale === 200 || item.threshold.scale === null) && item.threshold.kind !== null);
+  const comparable = comparableHistoricalThresholds(school);
   const hasUncomparable = comparable.length !== latest.length;
   const hasUnknownScale = comparable.some((item) => item.threshold.scale === null);
   const kinds = [...new Set(latest.map((item) => item.threshold.kind === "zakwalifikowani" ? "zakwalifikowanych"
@@ -354,14 +358,21 @@ export function thresholdRange(classes: ClassView[]): { lo: number; hi: number }
 }
 
 // Unknown values sort last in every order.
-export function sortSchools(schools: SchoolView[], key: SortKey, travel: Map<string, Travel> = new Map()): SchoolView[] {
+export function sortSchools(
+  schools: SchoolView[], key: SortKey, travel: Map<string, Travel> = new Map(), allSchools: readonly SchoolView[] = schools,
+): SchoolView[] {
+  const allCurrent = new Map(allSchools.map((school) => [school.id, school]));
   const value = (school: SchoolView): number | null => {
     if (key === "travel") {
       const time = travel.get(school.id);
       return time && "minutes" in time ? time.minutes : null;
     }
     const range = thresholdRange(school.classes);
-    return range === null ? null : key === "threshold-asc" ? range.lo : -range.hi;
+    if (range !== null) return key === "threshold-asc" ? range.lo : -range.hi;
+    const original = allCurrent.get(school.id) ?? school;
+    if (original.classes.some((item) => item.threshold.min !== null)) return null;
+    const archiveRange = thresholdRange(comparableHistoricalThresholds(school));
+    return archiveRange === null ? null : key === "threshold-asc" ? archiveRange.lo : -archiveRange.hi;
   };
   if (key === "name") return [...schools];
   return [...schools].sort((a, b) => {
