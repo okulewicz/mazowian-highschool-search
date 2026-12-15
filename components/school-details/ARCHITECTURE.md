@@ -416,6 +416,11 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   raw evidence, leave `median_points` null, and keep repeated profile labels as
   separate records. The school reports minima only and distinguishes groups
   by second language when stated.
+- Neither source specifies a common point scale for every class; keep
+  `points_scale` null for these imports. Do not infer the usual 200-point scale
+  or normalize the raw thresholds, particularly where special admission tests
+  may apply. The frontend may compare those raw minima approximately when
+  filtering schools, with an explicit warning about possible wrongful exclusion.
 - `publish_school_data.py --input DIR` merges `DIR/thresholds/*.json` after
   offers or into the current catalog on its own. It uses the registry's existing
   school ID only on a unique county/city/full address/school type match.

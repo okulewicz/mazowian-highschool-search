@@ -48,8 +48,12 @@ All notable changes to this project are documented here, following
 - Official historical thresholds for the Piaseczno county schools: the
   2024/25 main-round qualified candidates and the 2025/26 admitted minima from
   Technikum Nr 1. The local school catalog preserves the year, threshold kind
-  and source, and the school view shows a separate selectable archive rather
-  than applying past cutoffs to the current offer.
+  and source, and the school view shows a separate selectable archive. When
+  current offers have no numeric threshold, the newest archive can filter at
+  school level with a known kind. Unknown scales are compared approximately
+  without normalization, with a warning that schools may be wrongly excluded;
+  no threshold is assigned to current classes. Historical
+  comparisons show the full cycle and leave unknown-scale values uncoloured.
 - Frontend Nginx serves the Hostido PKI validation path from a read-only
   host-directory mount (`PKI_VALIDATION_DIR`); the validation file stays
   outside the repository and container image.
