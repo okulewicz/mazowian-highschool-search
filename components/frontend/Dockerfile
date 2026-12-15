@@ -19,7 +19,8 @@ CMD ["npm", "run", "test:e2e"]
 
 FROM nginx:1.28.0-alpine
 ARG REVISION=unknown
-LABEL org.opencontainers.image.revision=$REVISION
+LABEL org.opencontainers.image.revision=$REVISION \
+      org.mazowian.source_repository="https://github.com/okulewicz/mazowian-highschool-search"
 COPY components/frontend/nginx.conf /etc/nginx/conf.d/default.conf
 COPY components/frontend/graph-manifest.sh /docker-entrypoint.d/40-graph-manifest.sh
 COPY components/frontend/routing-queue.sh /docker-entrypoint.d/50-routing-queue.sh

@@ -9,7 +9,7 @@ ARG GEOCODER_INDEX_SHA256
 
 ENV GEOCODER_INDEX_DIR=/opt/photon/index
 LABEL org.opencontainers.image.revision="${GEOCODER_REVISION}" \
-      org.opencontainers.image.source="https://github.com/okulewicz/mazowian-highschool-search" \
+      org.mazowian.source_repository="https://github.com/okulewicz/mazowian-highschool-search" \
       org.opencontainers.image.licenses="ODbL-1.0 AND Apache-2.0" \
       org.opencontainers.image.description="Photon with a verified Mazowieckie OSM index" \
       org.mazowian.geocoder.index.version="${GEOCODER_INDEX_VERSION}" \

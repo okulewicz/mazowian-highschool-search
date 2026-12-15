@@ -122,6 +122,13 @@ ODbL-1.0; its notice carries OSM attribution and the license URL, and its
 manifest retains the Geofabrik source URL, retrieval time, edition and source
 checksum.
 
+Release images record the public code repository in the
+`org.mazowian.source_repository` label and the exact code commit in
+`org.opencontainers.image.revision`. They deliberately omit
+`org.opencontainers.image.source`: setting it to the public repository can
+make new GHCR packages inherit that repository's access permissions. The
+private release workflow must verify package visibility and access separately.
+
 PowerShell commands for preparing a local image from a clean, committed
 revision (no service restart and no publication):
 

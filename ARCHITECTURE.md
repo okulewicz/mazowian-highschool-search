@@ -33,10 +33,11 @@ before there is an implementation to run.
 
 ## Release infrastructure
 
-The owner selected a self-hosted GitHub Actions runner beside the local Docker
-installation for automated image releases. `local-runner` is trusted release
-infrastructure, not a school-data or user-facing service. Its planned boundary
-and security requirements are in [its brief](components/local-runner/ARCHITECTURE.md).
+The owner selected a Dockerized self-hosted GitHub Actions runner beside the
+local Docker installation for automated image releases. `local-runner` is
+trusted release infrastructure, not a school-data or user-facing service. Its
+planned boundary and security requirements are in
+[its brief](components/local-runner/ARCHITECTURE.md).
 
 ## Intended data flow
 
@@ -205,6 +206,7 @@ Technical details within the agreed boundaries remain Copilot's responsibility.
 | Where will public catalogs, routing, refresh jobs, and graph builds be hosted, and with what resource budget? | First deploy locally using Docker Compose, with the frontend reachable from the local subnet. Future cloud hosting, public catalogs, and resource budget remain open. |
 | What access should the GHCR release images have? | Answered 15 Dec 2026: private images; include school data only when each source's redistribution rights have been verified and retain attribution. Secrets remain outside images. |
 | How should GHCR releases access the local Docker data? | Answered 15 Dec 2026: use a self-hosted GitHub Actions runner beside the local Docker installation and document its architecture. |
+| How should the Dockerized release runner be isolated from untrusted workflows in this public repository? | Answered 15 Dec 2026: register it only with a separate private release repository restricted to trusted people; the runner uses the existing local Docker installation. |
 
 ## Suggested implementation order
 

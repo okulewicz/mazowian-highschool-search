@@ -75,6 +75,10 @@ No project backend, accounts, or server-side project storage.
   HTTPS port for TLS deployments; Nginx still listens on 8080 internally.
   `docker-compose.release.yml` connects the GHCR images, runtime secrets and
   the existing read-only data volume without exposing the HTTP port.
+  The image labels the public code repository with
+  `org.mazowian.source_repository` and the commit with
+  `org.opencontainers.image.revision`. It omits `org.opencontainers.image.source`
+  to avoid automatically inheriting access from the public repository.
 - Address search (issue #24, implemented): the client queries the self-hosted
   `geocoder` through the same-origin `/geocode/` proxy only (nginx rewrites it
   to `http://geocoder:2322/api`, GET only, rate limited, 10 s timeout, access
