@@ -11,6 +11,7 @@ export const OSM_ATTRIBUTION = "© OpenStreetMap contributors (ODbL)";
 export type SchoolSource = {
   id: string; title: string | null; publisher: string | null; label: string | null; kind: string | null; url: string | null;
   retrievedAt: string | null; edition: string | null; pointsKind: string | null; terms: string | null; distribution: string | null;
+  processing: string | null;
 };
 export type FeedSource = {
   id: string; kind: string | null; license: string | null; attribution: string | null; url: string | null;
@@ -24,6 +25,8 @@ const list = (manifest: unknown, key: string): Record<string, unknown>[] => {
   const items = object(manifest)?.[key];
   return Array.isArray(items) ? items.map(object).filter((item): item is Record<string, unknown> => item !== null) : [];
 };
+const legacyOwnerRestriction = (manifest: unknown): boolean =>
+  text(object(manifest)?.notice) === "Local/LAN use only (owner decision of 14 Dec 2026). The reuse terms of the source files (Warsaw, powiat piaseczynski) are not confirmed, so do not redistribute or deploy this data publicly.";
 
 export function schoolSources(manifest: unknown): SchoolSource[] {
   return list(manifest, "source_details").flatMap((item) => {
@@ -31,7 +34,9 @@ export function schoolSources(manifest: unknown): SchoolSource[] {
     return id ? [{
       id, title: text(item.title), publisher: text(item.publisher), label: text(item.label), kind: text(item.kind),
       url: safeUrl(item.source_url), retrievedAt: text(item.retrieved_at), edition: text(item.edition),
-      pointsKind: text(item.points_kind), terms: text(item.terms_status), distribution: text(item.distribution),
+      pointsKind: text(item.points_kind), terms: text(item.terms_status),
+      distribution: legacyOwnerRestriction(manifest) && item.distribution === "local-only" ? null : text(item.distribution),
+      processing: text(item.processing),
     }] : [];
   });
 }
@@ -46,11 +51,14 @@ export function feedSources(manifest: unknown): FeedSource[] {
   });
 }
 
-// What kind of data the school artifacts hold, shown permanently: demo (synthetic) or local-only real data.
+// Older owner-decision manifests are not evidence of source-imposed restrictions.
 export function dataLabel(manifest: unknown): string | null {
   const file = object(manifest);
   if (!file) return null;
   if (file.demo === true) return "Dane demonstracyjne (syntetyczne): szkoły i progi są nieprawdziwe.";
+  if (legacyOwnerRestriction(manifest) || ("distribution" in file && file.distribution === null)) {
+    return "Warunki ponownego użycia danych szkolnych są niepotwierdzone.";
+  }
   if (file.distribution !== "local-only") return null;
   return "Dane lokalne, tylko do użytku lokalnego.";
 }

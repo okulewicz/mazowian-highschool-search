@@ -61,6 +61,7 @@ export function renderProvenance(schoolManifest: unknown, transportManifest: unk
     row("Rodzaj źródła", kindText(source.kind)),
     row("Warunki ponownego użycia", termsText(source.terms)),
     row("Dystrybucja", distributionText(source.distribution)),
+    row("Przetwarzanie", source.processing ?? NO_DATA),
     row("Rodzaj progów", source.pointsKind ? pointsKindText(source.pointsKind) : "ten zbiór nie zawiera progów"),
   ]));
   const feeds = feedSources(transportManifest).map((feed) => card(feed.id, [

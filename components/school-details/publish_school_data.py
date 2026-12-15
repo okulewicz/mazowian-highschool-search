@@ -1,9 +1,7 @@
-"""Build and publish the Warsaw school data for LOCAL use (``schools.json``, ``classes.json``).
+"""Build and publish school data locally (``schools.json``, ``classes.json``).
 
-Owner decision (14 Dec 2026): Warsaw files may be used locally or on the LAN; publishing
-redistributable artifacts stays gated until the reuse terms are confirmed. So the only
-mode here is ``--local-use-only`` and the manifest says ``distribution: local-only``.
-Do not deploy the data volume publicly while such a version is current.
+Public redistribution stays gated until each source's terms are confirmed.
+The local publishing mode is an operational safeguard, not a source license.
 
 ``run_local`` reads the parser outputs ``plan.json`` and/or ``points.json`` from the input
 directory, builds the two files (ids and coordinates stay frozen from the currently
@@ -35,8 +33,9 @@ import source_artifacts  # noqa: E402
 import warsaw_artifacts  # noqa: E402
 
 FILES = ("schools.json", "classes.json")
-NOTICE = ("Local/LAN use only (owner decision of 14 Dec 2026). The reuse terms of the source files (Warsaw, "
-          "powiat piaseczynski) are not confirmed, so do not redistribute or deploy this data publicly.")
+NOTICE = ("Reuse terms are unconfirmed. Verify every source and its attribution before public redistribution; "
+          "this publisher supports local/LAN use only.")
+PROCESSING = "Dane wyodrębniono i znormalizowano; mogą być łączone z innymi źródłami."
 
 
 def read_documents(directory):
@@ -117,7 +116,8 @@ def describe_sources(classes_document, demo=False):
             "edition": edition,
             "points_kind": pick("points_kind"),
             "terms_status": "synthetic" if demo else "unconfirmed",
-            "distribution": "local-only",
+            "distribution": None,
+            "processing": None if demo else PROCESSING,
         })
     return details
 
@@ -127,7 +127,7 @@ def publish(source_dir, data_root, local_use_only=False, now=None, demo=False):
 
     ``demo`` marks synthetic data: the manifest gets ``demo: true`` and the frontend shows a notice."""
     if not local_use_only:
-        raise PermissionError("only local use is allowed: the reuse terms of the Warsaw files are not confirmed")
+        raise PermissionError("this publisher requires local use: source reuse terms are not confirmed")
     documents = read_documents(source_dir)
     if demo and {r.get("source") for r in documents["classes.json"]["records"]} != {SYNTHETIC_SOURCE}:
         raise ValueError("--demo accepts only synthetic data (every class record needs source %r)" % SYNTHETIC_SOURCE)
@@ -151,7 +151,7 @@ def publish(source_dir, data_root, local_use_only=False, now=None, demo=False):
             shutil.copyfile(os.path.join(source_dir, name), os.path.join(staging, name))
         manifest = {
             "version": version, "published_at": moment.strftime("%Y-%m-%dT%H:%M:%SZ"), "content_sha256": digest,
-            "schema_version": 1, "distribution": "local-only", "notice": NOTICE,
+            "schema_version": 1, "distribution": None, "notice": NOTICE,
             "sources": documents["classes.json"].get("sources", []),
             "source_details": details,
             "files": {name: {"records": len(documents[name]["records"]), "sha256": file_sha256(os.path.join(staging, name))}
@@ -251,7 +251,7 @@ def main(argv):
     parser.add_argument("--data-root", required=True, help="data volume root (contains school-data/)")
     parser.add_argument("--photon", help="Photon base URL; without it no coordinates are looked up")
     parser.add_argument("--local-use-only", action="store_true",
-                        help="required: the Warsaw files' terms are unconfirmed, the result is for local/LAN use only")
+                        help="required: local publishing only; verify source terms before any public use")
     args = parser.parse_args(argv)
     if not args.local_use_only:
         parser.error("--local-use-only is required (public publication stays gated until the terms are confirmed)")

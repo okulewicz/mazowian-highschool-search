@@ -102,14 +102,14 @@ records. It must not create a separate school identity scheme or scrape rankings
 - `schema_check.py` validates both files against the JSON Schemas (no third-party
   package); tests and the publisher use it. Records are checked in CI on synthetic
   data.
-- **Local publication** (owner decision, 14 Dec 2026: local/LAN use is fine,
-  redistributable publication stays gated until the terms of the Warsaw files are
-  confirmed): `publish_school_data.py --input DIR --data-root ROOT [--photon URL]
+- **Local publication**: `publish_school_data.py --input DIR --data-root ROOT [--photon URL]
   --local-use-only` builds, optionally geocodes, validates and swaps
   `ROOT/school-data/current` atomically (`versions/<id>`, `previous` kept, older
   versions pruned, unchanged content is not republished). Without
-  `--local-use-only` it refuses; there is no public mode. The manifest says
-  `distribution: local-only`, so never deploy that data volume publicly.
+  `--local-use-only` it refuses; there is no public mode. Since issue #147
+  superseded the blanket owner restriction, unverified distribution is `null`,
+  not `local-only` or permission to redistribute. Check each source's terms and
+  required attribution before any public deployment.
 - Compose (service `school-data`, profile `jobs`, image from
   `components/school-details/Dockerfile`): the parser outputs `plan.json` and
   `points.json` go to `.data/school-input/` (git-ignored; override with
@@ -395,8 +395,8 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   Compose service `school-data-real-geocoded` joins the main stack's network to reach
   its local Photon (`--photon http://geocoder:2322`); nothing is sent outside the machine.
 - Not verified: the HTML-table layout for other areas (header aliases are an
-  assumption). The reuse terms of the Omikron data are unconfirmed, so the data
-  stays local-only.
+  assumption). The reuse terms of the Omikron data are unconfirmed; public
+  redistribution must not be assumed.
 
 ## Piaseczno threshold sources (issue #50)
 
@@ -409,7 +409,7 @@ legend are skipped; any other non-empty row goes to `unparsed`.
   threshold heading governs, not the year of the surrounding offer.
 - Neither source is an Omikron offer. Use only the aggregate values with their
   own year and attribution; do not ingest individual applicant lists. Reuse
-  terms for public redistribution remain unconfirmed (local/LAN only).
+  terms for public redistribution remain unconfirmed.
 - `piaseczno_thresholds.py county|school INPUT OUTPUT --retrieved-at TIMESTAMP`
   parses the saved public XLS or HTML offline. An unexpected layout or unreadable
   row prevents publication. The county reports a mean, not a median: keep it in

@@ -43,7 +43,7 @@ class PublishTest(unittest.TestCase):
         self.assertEqual(os.readlink(self.current), os.path.join("versions", version))
         with open(os.path.join(self.current, "manifest.json"), encoding="utf-8") as f:
             manifest = json.load(f)
-        self.assertEqual(manifest["distribution"], "local-only")
+        self.assertIsNone(manifest["distribution"])
         self.assertEqual(manifest["files"]["schools.json"]["records"], 5)
         self.assertIn("warsaw-plan-2026-2027", manifest["sources"])
         self.assertTrue(os.path.exists(os.path.join(self.current, "classes.json")))
@@ -92,7 +92,8 @@ class PublishTest(unittest.TestCase):
         self.assertEqual(plan["edition"], "2026/2027")
         self.assertEqual(plan["kind"], "official_public")
         self.assertEqual(plan["terms_status"], "unconfirmed")
-        self.assertEqual(plan["distribution"], "local-only")
+        self.assertIsNone(plan["distribution"])
+        self.assertEqual(plan["processing"], pub.PROCESSING)
         self.assertEqual(plan["label"], "planu naboru m.st. Warszawy 2026/27")
         self.assertEqual(points["points_kind"], "zakwalifikowani")
         self.assertIn("source_url", plan)
