@@ -5,6 +5,8 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-15
+
 ### Changed
 
 - Require manual operator review before starting a release runner; GitHub Free
