@@ -35,7 +35,7 @@ import warsaw_artifacts  # noqa: E402
 FILES = ("schools.json", "classes.json")
 NOTICE = ("Reuse terms are unconfirmed. Verify every source and its attribution before public redistribution; "
           "this publisher supports local/LAN use only.")
-PROCESSING = "Dane wyodrębniono i znormalizowano; mogą być łączone z innymi źródłami."
+PROCESSING = "Dane wyodrębniono i znormalizowano."
 
 
 def read_documents(directory):
