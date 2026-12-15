@@ -68,7 +68,7 @@ consume_registration_token() {
         fail "runtime registration token copy is still present"
     fi
 
-    if [[ -z "$token" || "$token" == *$'\n'* ]]; then
+    if [[ -z "$token" || "$token" == *$'\n'* || "$token" == *$'\r'* ]]; then
         fail "registration token file must contain one non-empty line"
     fi
 }
@@ -109,10 +109,15 @@ fi
 configured=false
 if [[ "$RUNNER_MODE" == "persistent" ]]; then
     if [[ -e "$RUNNER_RUNTIME_DIR/.runner" || -L "$RUNNER_RUNTIME_DIR/.runner" ||
-        -e "$RUNNER_RUNTIME_DIR/.credentials" || -L "$RUNNER_RUNTIME_DIR/.credentials" ]]; then
+        -e "$RUNNER_RUNTIME_DIR/.credentials" || -L "$RUNNER_RUNTIME_DIR/.credentials" ||
+        -e "$RUNNER_RUNTIME_DIR/.credentials_rsaparams" ||
+        -L "$RUNNER_RUNTIME_DIR/.credentials_rsaparams" ]]; then
         if [[ ! -f "$RUNNER_RUNTIME_DIR/.runner" || -L "$RUNNER_RUNTIME_DIR/.runner" ||
             ! -s "$RUNNER_RUNTIME_DIR/.runner" || ! -f "$RUNNER_RUNTIME_DIR/.credentials" ||
-            -L "$RUNNER_RUNTIME_DIR/.credentials" || ! -s "$RUNNER_RUNTIME_DIR/.credentials" ]]; then
+            -L "$RUNNER_RUNTIME_DIR/.credentials" || ! -s "$RUNNER_RUNTIME_DIR/.credentials" ||
+            ! -f "$RUNNER_RUNTIME_DIR/.credentials_rsaparams" ||
+            -L "$RUNNER_RUNTIME_DIR/.credentials_rsaparams" ||
+            ! -s "$RUNNER_RUNTIME_DIR/.credentials_rsaparams" ]]; then
             fail "persistent runner state is incomplete or invalid"
         fi
         configured=true

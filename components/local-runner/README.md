@@ -34,8 +34,11 @@ The runner image can stay online as a persistent Linux container. Its service
 definition and host bootstrap belong to the private release repository. That
 repository's Compose service must set `RUNNER_MODE=persistent`, mount a
 dedicated writable volume at `/runner-state` and set
-`RUNNER_RUNTIME_DIR=/runner-state`. The service must mount the local Docker
-socket, use the `mazowian-release` label for job selection, and set
+`RUNNER_RUNTIME_DIR=/runner-state`. It must also set `RUNNER_NAME` to a name
+matching `^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$` and `RUNNER_WORK_DIR` to an
+existing, writable absolute path, such as `/home/runner`, backed by a dedicated
+writable volume or tmpfs. The service must mount the local Docker socket, use
+the `mazowian-release` label for job selection, and set
 `restart: unless-stopped`. The label is not an authorization boundary: any
 eligible workflow in the private release repository can request the runner, so
 only trusted people may access or change that repository's workflows and
@@ -53,9 +56,11 @@ contains sensitive runner credentials; it is not an administrative PAT, but
 jobs running as the same runner user may access it. Protect the volume and
 remove the GitHub runner registration before discarding or replacing its
 state. The entrypoint restricts its state directory and credential files to
-the runner user. These permissions do not protect credentials from the runner
-user, workflow jobs, Docker administrators or host administrators. Never run
-untrusted jobs on this runner.
+the runner user and requires all three configuration files (`.runner`,
+`.credentials`, and `.credentials_rsaparams`) before treating it as registered.
+These permissions do not protect credentials from the runner user, workflow
+jobs, Docker administrators or host administrators. Never run untrusted jobs
+on this runner.
 
 On Windows, Docker Desktop runs the Linux/amd64 runner container after its
 interactive user session and local engine start. Do not promise pre-login

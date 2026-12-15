@@ -25,6 +25,8 @@ All notable changes to this project are documented here, following
   through the shared data volume by default.
 - Validate the resolved runner-token path and recheck the opened file before
   copying it.
+- Reject carriage returns in registration tokens and require the complete
+  persistent runner credential set before reusing a registration.
 
 ## [1.0.0] - 2026-12-16
 

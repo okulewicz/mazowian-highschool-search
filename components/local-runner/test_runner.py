@@ -285,6 +285,7 @@ class EntrypointTests(unittest.TestCase):
             'if [[ "${RUNNER_MODE:-ephemeral}" == persistent ]]; then\n'
             '  printf "{}\\n" > .runner\n'
             '  printf "synthetic-runner-credential\\n" > .credentials\n'
+            '  printf "synthetic-rsa-parameters\\n" > .credentials_rsaparams\n'
             'fi\n'
             'printf "%s\\n" "$@" > "$CONFIG_ARGS_FILE"\n',
             encoding="utf-8",
@@ -364,8 +365,10 @@ class EntrypointTests(unittest.TestCase):
         self.assertFalse(self.token.exists())
         self.assertTrue((state_dir / ".runner").is_file())
         self.assertTrue((state_dir / ".credentials").is_file())
+        self.assertTrue((state_dir / ".credentials_rsaparams").is_file())
         self.assertEqual(state_dir.stat().st_mode & 0o777, 0o700)
         self.assertEqual((state_dir / ".credentials").stat().st_mode & 0o777, 0o600)
+        self.assertEqual((state_dir / ".credentials_rsaparams").stat().st_mode & 0o777, 0o600)
         self.assertEqual(
             (state_dir / "runner-image-version").read_text(encoding="utf-8"),
             "image-one",
@@ -404,7 +407,17 @@ class EntrypointTests(unittest.TestCase):
         (state_dir / ".credentials_rsaparams").symlink_to(self.capture)
         result = self.invoke(runner_mode="persistent", runtime_dir=state_dir)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("must not be symlinks", result.stderr)
+        self.assertIn("persistent runner state is incomplete or invalid", result.stderr)
+        self.assertFalse(self.run_calls.exists())
+
+    def test_persistent_runner_rejects_missing_rsa_parameters(self):
+        state_dir = self.persistent_root / "persistent-state"
+        state_dir.mkdir()
+        (state_dir / ".runner").write_text("{}", encoding="utf-8")
+        (state_dir / ".credentials").write_text("synthetic", encoding="utf-8")
+        result = self.invoke(runner_mode="persistent", runtime_dir=state_dir)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("persistent runner state is incomplete", result.stderr)
         self.assertFalse(self.run_calls.exists())
 
     def test_persistent_runner_consumes_windows_token_mount_before_config(self):
@@ -479,6 +492,15 @@ class EntrypointTests(unittest.TestCase):
         config.chmod(0o755)
         result = self.invoke()
         self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.token.exists())
+        self.assertNotIn("synthetic-one-time-token", result.stdout + result.stderr)
+
+    def test_registration_token_rejects_carriage_return(self):
+        self.token.write_bytes(b"synthetic-one-time-token\r\n")
+        result = self.invoke()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("one non-empty line", result.stderr)
+        self.assertFalse(self.capture.exists())
         self.assertFalse(self.token.exists())
         self.assertNotIn("synthetic-one-time-token", result.stdout + result.stderr)
 

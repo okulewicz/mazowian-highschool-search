@@ -349,12 +349,16 @@ The implementation in this component consists of `Dockerfile`,
   the short-lived token, then saves the runner state in that volume. On
   container restart, the entrypoint validates and reuses the saved registration
   without a token, refreshing runner files from the pinned image while
-  preserving registration credentials; incomplete state fails closed rather
-  than registering a duplicate. Persistent mode omits `--ephemeral` and stays
+  preserving registration credentials; all three registration files
+  (`.runner`, `.credentials`, `.credentials_rsaparams`) are required and
+  incomplete state fails closed rather than registering a duplicate.
+  Persistent mode omits `--ephemeral` and stays
   online for future jobs. The private release repository owns the deployment
   Compose file and host bootstrap. Its Compose service must set
   `restart: unless-stopped`, mount `/runner-state` as a dedicated writable
-  volume, and mount the one-time token through a protected runtime directory.
+  volume, set a valid `RUNNER_NAME`, and provide `RUNNER_WORK_DIR` as an
+  existing writable absolute path backed by a volume or tmpfs. It must mount
+  the one-time token through a protected runtime directory.
   The token must never be embedded in the image or passed as an environment
   value. On Windows, Docker Desktop runs this Linux container after user
   sign-in and local engine startup; pre-login availability is not promised.
