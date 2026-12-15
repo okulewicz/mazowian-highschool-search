@@ -106,7 +106,9 @@ Designed for a teenager choosing a school on a desktop: many options while
 browsing, a short readable comparison once chosen.
 
 - Layout (`index.html`, `src/style.css`): header with the app title, "Skąd
-  dojeżdżasz?" (point A search), mode and departure; three columns that scroll
+  dojeżdżasz?" (point A search), point-to-point mode and arrival time; the
+  arrival date is the oldest Tuesday within the current WTP feed's service
+  bounds and is shown beside the time. Three columns that scroll
   independently: filters (left), schools (middle, tabs "Lista szkół" and
   "Porównanie"), and the side column (right) with the auxiliary map, the
   comparison tray, the point-to-point route panel (collapsed `#route-panel`
@@ -242,14 +244,18 @@ browsing, a short readable comparison once chosen.
 - Point B: a school with coordinates has "Ustaw jako punkt B"; it opens the
   route panel, fills the point B fields, sets the marker and flies the map there
   (same path as a search result); "Wyznacz trasę" uses the existing routing.
-- Travel time (issue #39): "Oblicz dojazd" sends one `planConnection` request
-  (`route.ts`, same mode/departure) from point A to each visible school with
-  coordinates, one at a time (250 ms gap, at most 20 per click). OTP leg
-  durations (seconds) give transfers, walking and waiting (`itineraryStats`); the
+- Travel time (issue #39): Once point A is set, the frontend automatically sends separate transit and
+bicycle `planConnection` requests (`route.ts`, latest arrival) from point A
+to every catalog school with coordinates, one at a time (250 ms gap), with a
+progress bar. The school list displays both estimates independently; the
+route-mode selector remains for point-to-point routing. OTP leg durations
+(seconds) give transfers, walking and waiting (`itineraryStats`); the
   burden reads "łatwy" (no transfer, at most 12 min walking, 45 min total),
   "średni" (at most 1 transfer, 18 min walking, 60 min) or "uciążliwy". The
-  maximum-time filter hides only schools whose computed time is higher. Changing
-  point A, date or mode clears the estimates.
+  maximum-time filter hides only schools whose computed time is higher for the
+  selected commute mode (public transport or bicycle). Changing point A or
+  arrival time clears and recomputes the estimates; changing point-to-point
+  mode does not invalidate them.
 ## Versioned image and rollout
 
 Compose names the frontend image

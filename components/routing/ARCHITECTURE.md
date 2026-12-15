@@ -22,8 +22,9 @@ projects. Do not introduce a second engine without owner approval.
 The frontend requests five minutes of transfer slack and 120 additional
 generalized-cost seconds per ordinary transfer. With OTP defaults the
 separate walking board cost is 600 per boarding; configured or constrained
-transfer behavior may differ. The client reranks only returned itineraries and
-adds the interval before itinerary start, not all wait before first boarding.
+transfer behavior may differ. For school estimates, the frontend requests an
+arrival deadline and reranks returned transit itineraries by adding any time
+between itinerary end and the requested arrival to generalized cost.
 See the README for synthetic-model and early-boarding limitations.
 
 ## Inputs and outputs
@@ -89,7 +90,7 @@ not the transport snapshot, tiles or a running OTP process.
 
 The frontend sends GraphQL `planConnection` queries to `/otp/gtfs/v1` through
 its Nginx proxy (POST only; the query is built in `components/frontend/src/route.ts`):
-`origin`/`destination` WGS84 coordinates, `dateTime.earliestDeparture` as an
+`origin`/`destination` WGS84 coordinates, `dateTime.latestArrival` as an
 RFC 3339 timestamp with `Z` or an offset, `modes.direct` of `WALK` or
 `BICYCLE` (`directOnly` for those modes; transit searches use `[WALK]` access),
 and a transfer cost of 120 with `PT5M` slack. Results use

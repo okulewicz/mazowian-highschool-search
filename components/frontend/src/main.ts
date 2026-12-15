@@ -1,7 +1,7 @@
 import maplibregl from "maplibre-gl";
 import { Protocol } from "pmtiles";
-import { parseResponse, routeQuery, validPoint, type Mode, type Point } from "./route";
-import { scheduleSummary } from "./sources";
+import { arrivalTimestamp, parseResponse, routeQuery, validPoint, type Mode, type Point } from "./route";
+import { oldestTuesdayForWtp, scheduleSummary } from "./sources";
 import { MIN_QUERY_LENGTH, normalizeQuery, searchAddress, type Candidate } from "./geocode";
 import { mapStyle } from "./map-style";
 import { setupClassesView } from "./classes-view";
@@ -18,11 +18,13 @@ const status = byId<HTMLElement>("status");
 const mapStatus = byId<HTMLElement>("map-status");
 const legs = byId<HTMLOListElement>("legs");
 const mode = byId<HTMLSelectElement>("mode");
-const departure = input("departure");
+const arrival = input("arrival");
+const arrivalDateNote = byId<HTMLElement>("arrival-date-note");
 let scheduleSources: Record<string, unknown>[] | undefined;
 let transportManifest: unknown = null;
-const now = new Date();
-departure.value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+let travelDate: string | null = null;
+arrival.value = "07:50";
+const arrivalTime = () => travelDate && arrival.value ? arrivalTimestamp(travelDate, arrival.value) : null;
 
 async function showSources() {
   const output = byId<HTMLElement>("sources");
@@ -40,16 +42,23 @@ async function showSources() {
     });
     scheduleSources = sources;
     transportManifest = manifest;
+    travelDate = oldestTuesdayForWtp(sources);
+    arrivalDateNote.textContent = travelDate
+      ? `Wyliczanie wg daty: ${travelDate} (najstarszy wtorek w rozkładzie WTP).`
+      : "Nie można ustalić daty: brak prawidłowego zakresu rozkładu WTP.";
     output.textContent = sources.map((fields) =>
       ["id", "attribution", "source_url", "retrieved_at", "source_last_modified", "license", "terms_url", "approval_note", "service_valid_from", "service_valid_to", "feed_attributions"]
         .flatMap((key) => typeof fields[key] === "string" ? [`${key}: ${fields[key]}`] : [])
         .join("\n")
     ).join("\n\n");
-    validity.textContent = scheduleSummary(sources, departure.value.slice(0, 10));
+    validity.textContent = scheduleSummary(sources, travelDate ?? "");
   } catch (error) {
+    travelDate = null;
+    arrivalDateNote.textContent = "Nie można ustalić daty: informacje o rozkładach WTP są niedostępne.";
     output.textContent = `Nie można wczytać informacji o źródłach: ${error instanceof Error ? error.message : "błąd"}`;
     validity.textContent = "Nie można sprawdzić ważności rozkładów.";
   }
+  document.dispatchEvent(new Event("route-inputs-changed"));
 }
 void showSources().then(async () => renderProvenance(await loadSchoolManifest(), transportManifest));
 
@@ -214,11 +223,11 @@ map.on("click", (event) => {
 for (const id of ["from-lat", "from-lon", "to-lat", "to-lon"]) {
   input(id).addEventListener("input", () => { invalidateRoute(); updateMarkers(); });
 }
-for (const element of [mode, departure]) {
+for (const element of [mode, arrival]) {
   element.addEventListener("change", invalidateRoute);
 }
-departure.addEventListener("change", () => {
-  if (scheduleSources) byId<HTMLElement>("schedule-validity").textContent = scheduleSummary(scheduleSources, departure.value.slice(0, 10));
+arrival.addEventListener("change", () => {
+  if (scheduleSources) byId<HTMLElement>("schedule-validity").textContent = scheduleSummary(scheduleSources, travelDate ?? "");
 });
 byId<HTMLButtonElement>("clear").addEventListener("click", () => {
   invalidateRoute();
@@ -234,9 +243,9 @@ byId<HTMLFormElement>("route-form").addEventListener("submit", async (event) => 
   const controller = new AbortController();
   currentRequest = controller;
   try {
-    const date = new Date(departure.value);
-    if (Number.isNaN(date.getTime())) throw new Error("Sprawdź datę wyjazdu.");
-    const query = routeQuery(point("from"), point("to"), date.toISOString(), mode.value as Mode);
+    const time = arrivalTime();
+    if (!time) throw new Error("Nie można ustalić daty przyjazdu z dostępnego rozkładu WTP.");
+    const query = routeQuery(point("from"), point("to"), time, mode.value as Mode);
     status.textContent = "Szukam trasy…";
     const response = await fetch("/otp/gtfs/v1", {
       method: "POST",
@@ -245,7 +254,7 @@ byId<HTMLFormElement>("route-form").addEventListener("submit", async (event) => 
       signal: controller.signal,
     });
     if (!response.ok) throw new Error(`Serwer tras jest niedostępny (HTTP ${response.status}).`);
-    const result = parseResponse(await response.json(), mode.value as Mode, date.toISOString());
+    const result = parseResponse(await response.json(), mode.value as Mode, time);
     if (version !== requestVersion) return;
     if (!result) { status.textContent = "Nie znaleziono trasy."; return; }
     const minutes = Math.round((Date.parse(result.end) - Date.parse(result.start)) / 60000);
@@ -368,7 +377,7 @@ document.addEventListener("keydown", (event) => {
 void setupClassesView({
   setDestination,
   origin: () => point("from"),
-  departure: () => departure.value,
+  arrival: arrivalTime,
   mode: () => mode.value as Mode,
   map: schoolMap,
 });

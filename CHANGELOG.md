@@ -5,6 +5,13 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+### Changed
+
+- School commute estimates now calculate public transport and bicycle routes
+  automatically for every located school, with progress feedback. They use
+  arrival time 07:50 on the oldest Tuesday in the current WTP service range;
+  the date is shown beside the time and is no longer user-selected.
+
 ### Added
 
 - Frontend comparison: selected classes persist in browser IndexedDB across
