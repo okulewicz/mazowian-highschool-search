@@ -91,6 +91,16 @@ class PublishTest(unittest.TestCase):
             pub.publish(self.source, self.root, local_use_only=True)
         self.assertFalse(os.path.exists(self.current))
 
+    def test_refuses_previous_manifest_restrictions(self):
+        pub.publish(self.source, self.root, local_use_only=True)
+        path = os.path.join(self.current, "manifest.json")
+        manifest = wa.read_json(path)
+        manifest["source_details"][0]["distribution"] = "local-only"
+        wa.write_json(path, manifest)
+        with self.assertRaisesRegex(ValueError, "unsupported current source terms"):
+            pub.publish(self.source, self.root, local_use_only=True)
+        self.assertEqual(wa.read_json(path), manifest)
+
     def test_manifest_describes_every_source(self):
         pub.publish(self.source, self.root, local_use_only=True)
         with open(os.path.join(self.current, "manifest.json"), encoding="utf-8") as f:

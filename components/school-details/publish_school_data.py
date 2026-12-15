@@ -36,6 +36,37 @@ FILES = ("schools.json", "classes.json")
 NOTICE = ("Reuse terms are unconfirmed. Verify every source and its attribution before public redistribution; "
           "this publisher supports local/LAN use only.")
 PROCESSING = "Dane wyodrębniono i znormalizowano."
+LEGACY_NOTICE = ("Local/LAN use only (owner decision of 14 Dec 2026). The reuse terms of the source files (Warsaw, "
+                 "powiat piaseczynski) are not confirmed, so do not redistribute or deploy this data publicly.")
+LEGACY_SOURCES = {
+    "warsaw-plan-2026-2027", "warsaw-min-points-2026-2027", "omikron-powiat-piaseczynski-2026-2027",
+    "piaseczno-thresholds-county-2024-2025", "piaseczno-thresholds-school-2025-2026",
+}
+
+
+def check_previous_manifest(data_root):
+    path = os.path.join(data_root, "school-data", "current", "manifest.json")
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as source:
+        manifest = json.load(source)
+    if manifest.get("demo") is True:
+        return
+    details = manifest.get("source_details")
+    if not isinstance(details, list) or not all(isinstance(item, dict) for item in details):
+        raise ValueError("unsupported current manifest source details")
+    legacy = manifest.get("notice") == LEGACY_NOTICE and bool(details) and all(
+        item.get("id") in LEGACY_SOURCES and item.get("distribution") == "local-only"
+        and item.get("terms_status") == "unconfirmed" for item in details)
+    if manifest.get("distribution") is not None and not (
+        legacy and manifest["distribution"] == "local-only"
+    ):
+        raise ValueError("unsupported current manifest distribution; refusing to discard it")
+    for item in details:
+        if item.get("terms_status") not in (None, "unconfirmed") or (
+            item.get("distribution") is not None and not legacy
+        ):
+            raise ValueError("unsupported current source terms or distribution; refusing to discard them")
 
 
 def reject_source_terms(value):
@@ -141,6 +172,7 @@ def publish(source_dir, data_root, local_use_only=False, now=None, demo=False):
     ``demo`` marks synthetic data: the manifest gets ``demo: true`` and the frontend shows a notice."""
     if not local_use_only:
         raise PermissionError("this publisher requires local use: source reuse terms are not confirmed")
+    check_previous_manifest(data_root)
     documents = read_documents(source_dir)
     if demo and {r.get("source") for r in documents["classes.json"]["records"]} != {SYNTHETIC_SOURCE}:
         raise ValueError("--demo accepts only synthetic data (every class record needs source %r)" % SYNTHETIC_SOURCE)
@@ -234,6 +266,7 @@ def run_local(input_dir, data_root, fetch=None, local_use_only=True):
             reject_source_terms(json.load(source))
     base = os.path.join(data_root, "school-data")
     previous = os.path.join(base, "current")
+    check_previous_manifest(data_root)
     for name in FILES:
         path = os.path.join(previous, name)
         if os.path.exists(path):
