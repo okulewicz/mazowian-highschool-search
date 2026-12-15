@@ -9,7 +9,7 @@ cleanup() {
     if [ -n "$container" ]; then
         docker rm -f "$container" >/dev/null 2>&1 || true
     fi
-    rm -f "$tmp/cert.pem" "$tmp/key.pem"
+    rm -f "$tmp/cert.pem" "$tmp/key.pem" "$tmp/missing.log"
     rmdir "$tmp"
 }
 trap cleanup EXIT
@@ -19,8 +19,12 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
 
 if docker run --rm \
     -v "$root/components/frontend/nginx-tls.conf:/etc/nginx/tls.conf:ro" \
-    "$image" nginx -t >/dev/null 2>&1; then
+    "$image" nginx -t >"$tmp/missing.log" 2>&1; then
     echo "TLS configuration unexpectedly accepted missing secrets" >&2
+    exit 1
+fi
+if ! grep -q "cannot load certificate" "$tmp/missing.log"; then
+    cat "$tmp/missing.log" >&2
     exit 1
 fi
 
