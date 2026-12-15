@@ -203,8 +203,11 @@ browsing, a short readable comparison once chosen.
   schools, even when the affected school is hidden. Known non-200 scales and
   unknown kinds remain incomparable. If the newest archive cannot be compared, keep the school visible and
   explain why. This includes schools with no current offer, without presenting
-  their archive as one. In a historical comparison, show the full admission
-  cycle; raw archive values with an unknown scale are not coloured as comparable.
+  their archive as one. Comparison rows use yearless "Próg min/med/max" labels
+  and show every selected threshold value. Older or unknown years are marked
+  with an asterisk and explained with the source year below the table; their
+  values remain raw and are not coloured as comparable when the scale is
+  unknown.
 - Directions (issue #45, classification v2; a proposal awaiting the owner, see
   the open-questions table). `config/profile-tags.json` (version 2, bundled by
   Vite, reviewed like data) holds:
@@ -255,18 +258,22 @@ browsing, a short readable comparison once chosen.
   table scrolls horizontally with visible left/right controls.
   "Porównaj obok siebie" opens the "Porównanie" tab: `src/compare.ts` builds rows school,
   district, class, direction, extended subjects/profession, class type,
-  language, bilingual, seats, three threshold rows "Próg <rok> min/med/max",
+  language, bilingual, seats, three yearless threshold rows "Próg min/med/max",
   "your points vs threshold" (when entered), school profile, commute, school
   year and source, with a link to the class record's source URL when available.
   The threshold rows hold numbers only (Polish decimal comma):
   "—" when a value is missing (never 0) and "*" when a footnote below the table
-  explains it. The year is the newest threshold year among the compared classes
-  with numbers; a class with another or unknown year shows "—*" and its full
-  threshold text in a footnote, never under that year. Source notes go to the
-  footnotes too (a note prefixed `min:`/`median:`/`max:` marks only that row).
-  Footnotes also list the threshold kind per column and the missing-threshold
-  notice with the issue #121 link; a visible legend explains the colours, so
-  nothing depends on hover. Colours (`scoreStyle`): black text below 100 points;
+  explains it. The newest identifiable threshold year among compared classes
+  with numbers provides context, but values stay in their own columns and are
+  never moved, hidden, or normalized. Older or unknown-year values keep their
+  raw numbers with an asterisk and a footnote giving the source year or stating
+  that it cannot be established; a missing number stays "—". Archive values and
+  older or unknown-year values are coloured as comparable only when their scale
+  is explicitly 200. Source notes go to the footnotes too (a note prefixed
+  `min:`/`median:`/`max:` marks only that row). Footnotes also list the threshold
+  kind per column and the missing-threshold notice with the issue #121 link; a
+  visible legend explains the colours, so nothing depends on hover. Colours
+  (`scoreStyle`): black text below 100 points;
   from 100 to 200 a soft background with dark text, green (100) - yellow (150) -
   red (200), clamped above 200 on the 200-point scale; values above 200 without
   a known 200-point scale (`points_scale: null`, e.g. extra tests) keep their raw

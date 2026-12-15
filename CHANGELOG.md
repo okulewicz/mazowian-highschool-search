@@ -7,6 +7,9 @@ All notable changes to this project are documented here, following
 
 ### Changed
 
+- Show selected admission thresholds in yearless min/med/max comparison rows;
+  mark older and unknown years with an explanatory asterisk while retaining
+  their source values.
 - Keep unknown school-source reuse terms out of the data banner while retaining
   detailed terms and source attribution in the sources panel.
 - Record the owner's clarification on source labels and the outstanding PKP PLK
