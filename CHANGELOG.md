@@ -5,6 +5,11 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+### Fixed
+
+- Prevent the release frontend from exposing an existing local school catalog
+  through the shared data volume by default.
+
 ## [1.0.0] - 2026-12-16
 
 ### Added
