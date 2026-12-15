@@ -1,17 +1,16 @@
 # Trusted local runner for release operations
 
-Status: planned documentation-only component for the 1.0.0 release cycle.
-No runner is registered, no workflow uses this runner, no service is running,
-and no release is published. Read [the main architecture](../../ARCHITECTURE.md)
+Status: the Linux/amd64 runner image and local launcher are implemented.
+No runner is registered or running; no workflow uses this runner and no image
+or release is published. Read [the main architecture](../../ARCHITECTURE.md)
 first.
 
-This brief defines the owner-authorized boundary for a dedicated self-hosted
-GitHub Actions runner, packaged as a Docker image and intended to run as a
-container on an operator-controlled machine with Docker. It is not a
-general-purpose build agent and is not an implementation or deployment
-instruction for the current round. The safe isolation and runner
-registration/lifecycle mechanism remains an owner decision; do not register or
-operate a runner until that decision is made.
+The owner decided on 15 Dec 2026 that a Dockerized self-hosted runner will use
+the separate private release repository `okulewicz/mazowian-highschool-search-release`,
+accessible only to trusted people, and the operator's local Docker daemon.
+This keeps runner eligibility and release workflow access outside the public
+source repository. It is a GitHub access-control boundary, not host isolation:
+Docker socket access still grants jobs effective control of the host.
 
 ## Responsibility and boundary
 
@@ -32,31 +31,26 @@ versions, select a release version automatically, or publish without an
 operator-selected commit and explicit manual approval.
 
 The current release plan remains coordinated by issue #150. Its geocoder image
-and index integration are outside this architecture round and must be supplied
-as a separate, verified component change before a real 1.0.0 workflow can invoke
-this runner.
+and index integration are outside this component round and must be supplied as
+a separate, verified change before a release workflow can use this runner.
 
 ## Trust model
 
-The runner process is planned to execute inside a container built from the
-`local-runner` Docker image. That container is **not a security boundary from
+The runner process executes inside a container built from the `local-runner`
+Docker image. That container is **not a security boundary from
 the host** when it can access the Docker socket: Docker access gives the runner
 effectively full host privileges. The machine and Docker daemon are therefore
 part of the release trust boundary. Compromise of the runner, repository
 checkout, Docker context or socket can compromise every container and any host
 data visible to it.
 
-This repository is public. A self-hosted runner must never execute workflow
-jobs caused by public pull requests, forks, or other untrusted contributions.
-Containerizing the runner does not make executing such jobs safe. The
-event/branch restrictions and repository runner access controls must be
-reviewed before any registration or workflow integration.
-
-The owner has not yet selected or approved the runner's isolation boundary,
-registration scope, credential delivery, or lifecycle (including whether
-instances are persistent or ephemeral). These are prerequisites for operation,
-not implementation details to assume in this brief. No specific registration
-or isolation design is authorized here.
+The source repository `okulewicz/mazowian-highschool-search` is public. The
+runner registers only with the private release repository, never with the
+public source repository. Public pull requests, forks, and other untrusted
+contributions must not be able to trigger jobs there. The private repository
+must remain private and accessible only to trusted people; a reviewed source
+commit from the public repository is an input, not a reason to run its
+workflows on the runner.
 
 The trust model has three levels:
 
@@ -69,13 +63,12 @@ The trust model has three levels:
    artifacts, pull requests, forks, issue text and PR comments are untrusted
    data, never shell commands or instructions.
 
-The intended runner is dedicated to approved release work, but its final
-registration scope must be approved by the owner. It must not use shared,
-online, multi-tenant or ad-hoc runners for the same label. The registration
-token is one-time setup material and must not enter repository files, images,
-logs or artifacts. The image must contain the runner software and required
-tools only; registration credentials are supplied at runtime through an
-owner-approved mechanism and are never baked into the image.
+The runner is repository-scoped to the private release repository and uses the
+`local-docker-release` label. It must not use shared, online, multi-tenant or
+ad-hoc runners for the same label. A short-lived registration token is
+generated in that repository's settings, supplied as a private runtime file,
+and never stored in repository files, images, environment variables, logs or
+artifacts. The image contains the runner software and required tools only.
 
 ## Planned release entry point
 
@@ -106,24 +99,19 @@ SemVer value.
 
 ## Docker image and host boundary
 
-The runner software is intended to be packaged in a versioned Docker image and
-started as a runner container. The image must be built from reviewed,
-version-pinned inputs and referenced by immutable digest when operated. Image
+The runner software is packaged in a versioned Docker image and started as a
+runner container. The image must be built from reviewed, version-pinned inputs
+and referenced by immutable digest when operated. Image
 packaging is not isolation: if the container receives the Docker socket or
 equivalent privileged Docker access, any job in it can effectively control the
 host, start privileged containers, mount host paths and replace running
 containers.
 
-The secure isolation mechanism and registration/lifecycle model must be
-approved by the owner before implementation. This brief does not decide whether
-to use a dedicated host, a VM, a hardened container arrangement, or another
-boundary. In particular, do not treat Docker namespaces or a runner container
-alone as protection against jobs that can use the host Docker socket.
-
-Once an owner-approved design exists, the socket or equivalent privileged
-access must be scoped only to the trusted release runner environment, never
-application containers, build stages or untrusted jobs. Planned additional
-safeguards:
+The selected control-plane isolation is the separate private release
+repository and its trusted membership. It does not isolate the host from a
+trusted or compromised job. The launcher scopes the socket to one disposable
+runner container and does not expose it to application containers or public
+repository jobs. Additional safeguards:
 
 - no runner or application container is allowed to publish itself;
 - no rootless false assumption is made: Docker socket access is treated as
@@ -165,6 +153,17 @@ publication step. Pull access for a runtime environment must use the job or
 deployment identity with least privilege; a maintainer's personal credentials
 must not be baked into setup scripts or artifacts.
 
+GitHub automatically associates a GHCR package with the repository whose
+workflow publishes it. Keep that association private: verify package
+visibility is private and limit package permissions to the trusted release
+audience before publication. Do not set `org.opencontainers.image.source` to
+the public source repository, which could link the package to that repository
+and inherit public access. Do not mislabel the private workflow repository as
+the source either. Record the true source repository
+(`okulewicz/mazowian-highschool-search`) and exact commit in release
+provenance outside that OCI source label; the image's `revision` label remains
+the commit SHA.
+
 The GHCR package must carry provenance that identifies:
 
 - registry and repository;
@@ -173,7 +172,7 @@ The GHCR package must carry provenance that identifies:
 - exact semantic version;
 - component name;
 - build timestamp;
-- OCI labels for source and revision;
+- OCI revision label for the exact source commit;
 - any approved source/data edition relevant to the image.
 
 ## Input validation and data permissions
@@ -218,8 +217,9 @@ The runner must never accept or execute:
   maintainer trust boundaries;
 - workflows triggered by `pull_request`, `pull_request_target`,
   `issue_comment`, `workflow_run` or untrusted fork events;
-- secrets through command-line arguments, environment echo, build arguments or
-  image labels;
+- secrets through build arguments, image labels, Docker environment or logs;
+- the one-time registration token anywhere except its runtime secret file and
+  the official runner `config.sh --token` argument during configuration;
 - a mutable `latest`, branch name or unspecified commit as a release target;
 - publication when source permissions, source evidence or data validation is
   unresolved.
@@ -278,6 +278,48 @@ requires a new SemVer decision and a new commit/provenance record. Data refresh
 editions do not replace application release SemVer unless the release is
 explicitly rebuilt and re-approved.
 
+## Implemented container and launcher
+
+The implementation in this component consists of `Dockerfile`,
+`runner-entrypoint.sh`, `run_local.py`, and `test_runner.py`.
+
+- The image is Linux/amd64, built from digest-pinned Ubuntu/.NET runtime and
+  Docker CLI images. The Actions runner release is pinned to 2.339.0 and
+  verified against GitHub's published SHA-256 digest. Git, curl and libatomic
+  package versions are pinned.
+- The image includes the official Actions runner, Git, Docker CLI and Buildx.
+  It runs as a non-root user by default; the launcher runs it as the invoking
+  non-root Linux user and adds only the Docker socket's group ID.
+- The launcher is fixed to
+  `https://github.com/okulewicz/mazowian-highschool-search-release`. It rejects
+  a non-private-repository target in the entrypoint, requires a regular
+  registration-token file with no group/other access, and does not pass the
+  token as a Docker environment variable.
+- The launcher resolves the local image tag to its immutable image ID, checks
+  the expected title/version/full revision and rejects an OCI source-link
+  label, then forces Docker to use `/var/run/docker.sock`, not a remote Docker
+  context.
+  It runs with a read-only root filesystem, dropped Linux capabilities,
+  `no-new-privileges`, temporary `/run` and `/tmp`, and `--rm`. Only the
+  one-time token file, Docker socket and temporary workspace are mounted.
+- A fixed Docker container name prevents launching concurrent runner
+  containers against the same local daemon.
+- The entrypoint passes the short-lived token to GitHub's official
+  `config.sh --token` argument and configures one `--ephemeral` job with
+  `--disableupdate`. The token is not baked into the image or printed; the
+  official config process can expose its argument to host-level administrators
+  while it runs. The runner must be updated on a controlled schedule and within
+  GitHub's 63-day update window when automatic updates are disabled.
+- `org.opencontainers.image.revision` is required to be a full Git commit SHA.
+  `org.opencontainers.image.source` is deliberately omitted. The public source
+  repository and source commit belong in out-of-band release provenance, not a
+  label that could link the GHCR package to the public repository.
+- Synthetic tests use fake runner scripts and mocked Docker calls. They do not
+  contact GitHub, register a runner, start Docker jobs or publish an image.
+
+Build and test instructions are in [README.md](README.md). Local image build
+and OCI-label inspection are validation only; the image remains local.
+
 ## Planned verification
 
 A future 1.0.0 workflow should verify at minimum:
@@ -299,8 +341,9 @@ A future 1.0.0 workflow should verify at minimum:
 10. an operator-visible release record links Git commit, SemVer, package digest
     and source/data approval status.
 
-This brief documents safeguards and acceptance intent. It does not claim that
-these checks exist in the current repository.
+This brief documents both implemented local safeguards and future release
+workflow acceptance criteria. It does not claim that the release workflow or
+GHCR publication exists.
 
 ## Operator requirements
 
@@ -309,10 +352,14 @@ Before a future 1.0.0 run, the operator must:
 - control and patch the machine, Docker Engine, Docker Desktop/daemon and OS;
 - build, review, pin and operate the runner container image as an immutable
   versioned artifact;
-- obtain owner approval for the runner's isolation boundary, registration
-  scope, credential delivery and lifecycle before registering or starting it;
-- restrict the registered runner to approved release work and prevent
-  untrusted public-repository events from selecting it;
+- keep `okulewicz/mazowian-highschool-search-release` private and grant access
+  only to trusted people;
+- create a short-lived repository-level registration token in that private
+  repository only when ready to launch; never use a token for the public source
+  repository;
+- use the provided launcher so each registered runner is ephemeral, one-job,
+  and scoped to the private repository;
+- keep untrusted public-source events from triggering private release jobs;
 - keep the runner registration and job credentials non-persistent in
   repository and image files;
 - enforce a private, access-controlled checkout and Docker cache directory;
@@ -337,10 +384,9 @@ use a changed runner binary or Docker engine as if it were reproducible.
   container is not host isolation when Docker socket access is available.
 - Docker socket access gives full host-level capabilities to build jobs;
   containerization does not remove that risk.
-- This is a public repository: any workflow or runner configuration that lets
-  untrusted pull-request/fork code reach the self-hosted runner can expose the
-  host and its data. Event restrictions and the owner-approved registration
-  model must be in place before operation.
+- The source repository is public; runner access is separated into the private
+  release repository. Any workflow or access-control mistake that lets
+  untrusted code reach that runner can expose the host and its data.
 - A checkout or build tool compromise can compromise host state reachable by
   Docker.
 - A dedicated runner cannot prevent a maintainer-approved malicious commit
@@ -354,5 +400,12 @@ use a changed runner binary or Docker engine as if it were reproducible.
   pull requests.
 - The geocoder image/index integration is intentionally not specified here as
   implemented. It must be added by the separate integration round.
-- No live runner registration, Docker deployment, image build or GHCR
-  publication is part of this round.
+- No live runner registration, hosted workflow integration or GHCR publication
+  is part of this round.
+
+## References
+
+- [Adding self-hosted runners](https://docs.github.com/actions/how-tos/manage-runners/self-hosted-runners/add-runners)
+- [Managing access to self-hosted runners](https://docs.github.com/actions/how-tos/manage-runners/self-hosted-runners/manage-access)
+- [Self-hosted runners reference: ephemeral runners and updates](https://docs.github.com/actions/reference/runners/self-hosted-runners)
+- [GitHub Actions secure use reference](https://docs.github.com/actions/reference/security/secure-use)

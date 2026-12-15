@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+readonly EXPECTED_REPOSITORY_URL="https://github.com/okulewicz/mazowian-highschool-search-release"
+readonly TOKEN_FILE="${RUNNER_TOKEN_FILE:-/run/secrets/runner-registration-token}"
+readonly RUNNER_APP_SOURCE="${RUNNER_APP_SOURCE:-/opt/actions-runner-image}"
+readonly RUNNER_RUNTIME_DIR="${RUNNER_RUNTIME_DIR:-/run/actions-runner}"
+
+fail() {
+    printf 'local-runner: %s\n' "$1" >&2
+    exit 1
+}
+
+if [[ "${RUNNER_REPOSITORY_URL:-}" != "$EXPECTED_REPOSITORY_URL" ]]; then
+    fail "target must be the private release repository"
+fi
+
+if [[ ! "${RUNNER_NAME:-}" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$ ]]; then
+    fail "RUNNER_NAME is missing or invalid"
+fi
+
+if [[ -z "${RUNNER_WORK_DIR:-}" || "$RUNNER_WORK_DIR" != /* ]]; then
+    fail "RUNNER_WORK_DIR must be an existing writable absolute path"
+fi
+
+if [[ ! -d "$RUNNER_WORK_DIR" || ! -w "$RUNNER_WORK_DIR" ]]; then
+    fail "RUNNER_WORK_DIR must be an existing writable absolute path"
+fi
+
+if [[ "$(id -u)" -eq 0 ]]; then
+    fail "runner must not run as root"
+fi
+
+if [[ -L "$TOKEN_FILE" || ! -f "$TOKEN_FILE" || ! -r "$TOKEN_FILE" ]]; then
+    fail "registration token file is missing or unreadable"
+fi
+
+token_mode="$(stat -c '%a' "$TOKEN_FILE")"
+if (( (8#$token_mode & 077) != 0 )); then
+    fail "registration token file must not grant group or other access"
+fi
+
+token="$(cat "$TOKEN_FILE")"
+if [[ -z "$token" || "$token" == *$'\n'* ]]; then
+    fail "registration token file must contain one non-empty line"
+fi
+
+mkdir -p "$HOME" "$RUNNER_RUNTIME_DIR"
+cp -R "$RUNNER_APP_SOURCE"/. "$RUNNER_RUNTIME_DIR"/
+cd "$RUNNER_RUNTIME_DIR"
+
+./config.sh \
+    --url "$EXPECTED_REPOSITORY_URL" \
+    --token "$token" \
+    --name "$RUNNER_NAME" \
+    --work "$RUNNER_WORK_DIR/_work" \
+    --labels local-docker-release \
+    --ephemeral \
+    --disableupdate \
+    --unattended
+
+unset token
+exec ./run.sh
