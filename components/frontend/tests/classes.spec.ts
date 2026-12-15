@@ -137,8 +137,25 @@ test("explains the required local WTP configuration when the active manifest lac
   await page.route("**/sources/manifest.json", (route) => route.fulfill({ json: { sources: [
     { kind: "static-gtfs", id: "wkd", service_valid_from: "2026-01-01", service_valid_to: "2026-12-12" },
   ] } }));
+  await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
+  let routingRequests = 0;
+  await page.route("**/otp/gtfs/v1", (route) => {
+    routingRequests++;
+    return route.fulfill({ status: 500 });
+  });
   await page.goto("/");
   await expect(page.locator("#arrival-date-note")).toContainText("docker-compose.wtp.yml");
+  await expect(page.locator("#schools-status")).toContainText("Szkoły: 4 z 4");
+  await page.locator("#route-panel summary").click();
+  await page.locator("#from-lat").fill("52.23");
+  await page.locator("#from-lon").fill("21.0");
+  await expect(page.locator("#travel-status")).toContainText("Nie można obliczyć dojazdu bez dostępnego dnia");
+  await page.locator("#to-lat").fill("52.24");
+  await page.locator("#to-lon").fill("20.98");
+  await page.getByRole("button", { name: "Wyznacz trasę" }).click();
+  await expect(page.locator("#status")).toContainText("Nie można ustalić daty przyjazdu");
+  expect(routingRequests).toBe(0);
 });
 
 test("filters by profile tags and subjects, compares classes side by side and sets a school as point B", async ({ page }) => {
