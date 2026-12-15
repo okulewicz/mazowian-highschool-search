@@ -298,6 +298,7 @@ test("reports malformed saved comparison data visibly without restoring it", asy
   await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
   await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
   await page.goto("/");
+  await expect(page.locator("#schools-status")).toContainText("Szkoły: 4 z 4");
   await page.evaluate(async () => {
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open("mazowian-highschool", 1);
