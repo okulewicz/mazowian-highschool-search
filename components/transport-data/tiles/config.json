@@ -6,37 +6,37 @@
     },
     "transportation": {
       "minzoom": 5,
-      "maxzoom": 14,
+      "maxzoom": 16,
       "simplify_below": 13,
       "simplify_level": 0.0003
     },
     "waterway": {
       "minzoom": 8,
-      "maxzoom": 14
+      "maxzoom": 16
     },
     "water": {
       "minzoom": 6,
-      "maxzoom": 14,
+      "maxzoom": 16,
       "simplify_below": 12,
       "simplify_level": 0.0003
     },
     "landuse": {
       "minzoom": 8,
-      "maxzoom": 14
+      "maxzoom": 16
     },
     "poi": {
       "minzoom": 11,
-      "maxzoom": 14
+      "maxzoom": 16
     },
     "building": {
       "minzoom": 13,
-      "maxzoom": 14
+      "maxzoom": 16
     }
   },
   "settings": {
     "minzoom": 5,
-    "maxzoom": 14,
-    "basezoom": 14,
+    "maxzoom": 16,
+    "basezoom": 16,
     "include_ids": false,
     "compress": "gzip",
     "name": "Mazowieckie OSM",

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && vite build",
-    "test": "node --experimental-strip-types --test src/route.test.ts src/sources.test.ts src/geocode.test.ts src/school-classes.test.ts src/profile-tags.test.ts src/compare.test.ts src/comparison-export.test.ts src/provenance.test.ts src/specialization.test.ts",
+    "test": "node --experimental-strip-types --test src/route.test.ts src/sources.test.ts src/geocode.test.ts src/school-classes.test.ts src/profile-tags.test.ts src/compare.test.ts src/comparison-export.test.ts src/provenance.test.ts src/specialization.test.ts src/map-style.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {
