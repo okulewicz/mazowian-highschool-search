@@ -9,6 +9,8 @@ All notable changes to this project are documented here, following
 
 - Repository release skills now follow SemVer, reserve `1.0.0` for the first
   stable release, and keep unreleased changes under Keep a Changelog categories.
+- Keep unknown school-source reuse terms out of the data banner while retaining
+  detailed terms and source attribution in the sources panel.
 - Record the owner's clarification on source labels and the outstanding PKP PLK
   processing notification in the architecture decisions and component briefs.
 - Keep unconfirmed school-source distribution unknown instead of applying the
