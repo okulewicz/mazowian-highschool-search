@@ -40,6 +40,10 @@ class LauncherTests(unittest.TestCase):
         with self.assertRaisesRegex(run_local.RunnerLaunchError, "directory"):
             run_local.validate_token_file(exposed_token)
 
+        with mock.patch.object(Path, "resolve", return_value=exposed_token):
+            with self.assertRaisesRegex(run_local.RunnerLaunchError, "directory"):
+                run_local.validate_token_file(self.token_file)
+
         link = self.root / "token-link"
         link.symlink_to(self.token_file)
         with self.assertRaisesRegex(run_local.RunnerLaunchError, "non-symlink"):
@@ -58,6 +62,16 @@ class LauncherTests(unittest.TestCase):
             self.assertTrue(self.token_file.exists())
         finally:
             shutil.rmtree(secret_dir)
+
+    def test_runtime_token_copy_rechecks_file_after_validation(self):
+        self.token_file.chmod(0o644)
+        with self.assertRaisesRegex(run_local.RunnerLaunchError, "group or other"):
+            run_local.create_runtime_token_copy(self.token_file)
+
+        link = self.root / "replacement-link"
+        link.symlink_to(self.token_file)
+        with self.assertRaises(OSError):
+            run_local.create_runtime_token_copy(link)
 
     def test_runner_container_mounts_only_private_token_directory(self):
         secret_dir = self.root / "secret-copy"

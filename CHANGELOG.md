@@ -25,6 +25,8 @@ All notable changes to this project are documented here, following
 
 - Prevent the release frontend from exposing an existing local school catalog
   through the shared data volume by default.
+- Validate the resolved runner-token path and recheck the opened file before
+  copying it.
 
 ## [1.0.0] - 2026-12-16
 
