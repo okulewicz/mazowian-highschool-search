@@ -6,6 +6,7 @@ import {
   NO_FILTERS, REPORT_URL, buildSchools, filterSchools, isApproximate, isMissingThreshold, parseEnvelope, safeUrl, sortSchools,
   thresholdRange, thresholdText, travelBurden, travelMinutes, travelText,
 } from "./school-classes.ts";
+import { groupMapSchools } from "./school-map.ts";
 
 const read = (path: string): unknown => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
 const schoolsFile = read("../tests/fixtures/schools.synthetic.json");
@@ -82,6 +83,28 @@ test("outside Warsaw the city stands in for the district", () => {
   assert.equal(piaseczno.district, "Piaseczno");
   assert.equal(warszawa.district, "Wola");
   assert.equal(bare.district, null);
+});
+
+test("groups mapped schools only by a complete shared address", () => {
+  const rows = [
+    { school_id: "lo", school_type: "LO", city: "Warszawa", street: "Przykładowa", number: "1", lat: 52.2, lon: 21, geocode_precision: "poi" },
+    { school_id: "tech", school_type: "technikum", city: "WARSZAWA", street: "przykladowa", number: "1", lat: null, lon: null },
+    { school_id: "trade", school_type: "branzowa I stopnia", city: "Warszawa", street: "Przykładowa", number: "1", lat: 52.21, lon: 21.01 },
+    { school_id: "unknown", city: "Warszawa", street: "Przykładowa", number: "1", lat: null, lon: null },
+    { school_id: "missing", school_type: "LO", city: "Warszawa", street: "Przykładowa", lat: 52.2, lon: 21 },
+    { school_id: "missing2", school_type: "LO", city: "Warszawa", street: "Przykładowa", lat: 52.2, lon: 21 },
+    { school_id: "elsewhere", school_type: "LO", city: "Radom", street: "Przykładowa", number: "1", lat: 51.4, lon: 21.1 },
+  ];
+  const views = buildSchools(rows, rows.map((row) => ({ school_id: row.school_id, class_id: row.school_id })));
+  const groups = groupMapSchools(views.map((view) => ({
+    id: view.id, name: view.name, detail: "", schoolType: view.schoolType, locationKey: view.locationKey,
+    latitude: view.lat, longitude: view.lon, precision: view.precision,
+  })));
+  const combined = groups.find((group) => group.items.some((item) => item.id === "tech"))!;
+  assert.deepEqual(combined.types, ["liceum", "technikum", "branzowa", "unknown"]);
+  assert.deepEqual(ids(combined.items), ["lo", "tech", "trade", "unknown"]);
+  assert.deepEqual([combined.latitude, combined.longitude], [52.2, 21]);
+  assert.equal(groups.length, 4);
 });
 
 test("archive sources are never current, even with no offer or an offer of the same year", () => {

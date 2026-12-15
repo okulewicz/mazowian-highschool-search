@@ -36,7 +36,9 @@ See the README for synthetic-model and early-boarding limitations.
 - Build output: a versioned graph associated with the exact input checksums,
   OTP image digest, and recorded invocation/configuration checksum. The graph
   is smoke-tested against the v2.10 GTFS GraphQL endpoint before atomically
-  updating the volume's `routing/active` pointer.
+  updating the volume's `routing/active` pointer. The frontend exposes the
+  active `graph-manifest.json` read-only and uses its graph checksum and matching
+  transport snapshot to invalidate browser-local school route estimates.
 - Retained OTP build caches are performance aids, not graph artifacts. Keep them
   separate from published graphs and associate them with the exact OTP version,
   build-configuration checksum, and input checksums from the manifest. The
@@ -65,8 +67,11 @@ The pinned image is
 The smoke check is not a claim that car-only, park-and-ride, or other mixed
 modes are verified. The frontend proxies routing and disables Nginx access
 logs; do not enable request-body/debug logging or expose the OTP endpoint
-publicly. Server-side query bounds beyond the proxy's 16 KB body limit and
-5 requests/s rate limit are not implemented.
+publicly. The frontend image's routing queue forwards at most ten simultaneous
+requests to OTP per frontend container, with up to 256 waiting; its per-client
+proxy limit is 10 requests/s. Server-side query bounds beyond the proxy's 16 KB
+body limit are not implemented. This does not yet replace the exposed GraphQL
+proxy with a restricted route-specific API.
 
 ## Health check
 

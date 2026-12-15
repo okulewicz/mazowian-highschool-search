@@ -170,6 +170,10 @@ try:
     _, manifest = request("http://web:8080/sources/manifest.json")
     if json.loads(manifest)["snapshot_id"] != "f" * 32:
         raise RuntimeError("Frontend did not serve the source manifest")
+    _, graph_manifest = request("http://web:8080/routing/graph-manifest.json")
+    active_graph = json.loads((root / "routing/active/graph-manifest.json").read_text())
+    if json.loads(graph_manifest)["graph_sha256"] != active_graph["graph_sha256"]:
+        raise RuntimeError("Frontend did not serve the active graph manifest")
     subprocess.run(
         ["docker", "run", "--rm", "--network", network,
          "--mount", f"type=volume,source={volume},target=/data",
@@ -178,6 +182,34 @@ try:
          os.environ.get("E2E_IMAGE", "mazowian-highschool-local-e2e:latest")],
         check=True,
     )
+    routing_dir = root / "routing"
+    active = routing_dir / "active"
+    original_target = os.readlink(active)
+    probe_dir = routing_dir / "graphs" / ("metadata-probe-" + suffix)
+    probe_link = routing_dir / (".metadata-probe-" + suffix)
+    probe_dir.mkdir(mode=0o700)
+    probe_manifest = dict(active_graph, graph_sha256="e" * 64)
+    (probe_dir / "graph-manifest.json").write_text(json.dumps(probe_manifest))
+    switched = False
+    try:
+        os.symlink(f"graphs/{probe_dir.name}", probe_link)
+        os.replace(probe_link, active)
+        switched = True
+        for attempt in range(20):
+            _, refreshed = request("http://web:8080/routing/graph-manifest.json")
+            if json.loads(refreshed)["graph_sha256"] == probe_manifest["graph_sha256"]:
+                break
+            time.sleep(0.25)
+        else:
+            raise RuntimeError("Frontend did not refresh the active graph manifest")
+    finally:
+        if switched:
+            os.symlink(original_target, probe_link)
+            os.replace(probe_link, active)
+        elif probe_link.is_symlink():
+            probe_link.unlink()
+        (probe_dir / "graph-manifest.json").unlink()
+        probe_dir.rmdir()
     otp_logs = subprocess.run(["docker", "logs", otp], capture_output=True, text=True)
     otp_text = otp_logs.stdout + otp_logs.stderr
     # The startup line "Computed ellipsoid/geoid offset at (...)" names the graph centre, not a request.

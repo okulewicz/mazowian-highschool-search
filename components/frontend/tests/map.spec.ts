@@ -2,30 +2,37 @@ import { expect, test } from "@playwright/test";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdir, readFile, readlink, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Page } from "@playwright/test";
-
-// The point A/B coordinate fields live in a collapsible panel; opening it is idempotent.
-const openRoutePanel = (page: Page) => page.locator("#route-panel").evaluate((element) => { (element as HTMLDetailsElement).open = true; });
-
 test.beforeEach(async ({ page }) => {
-  await page.route("**/sources/manifest.json", (route) => route.fulfill({ json: { sources: [
+  await page.route("**/sources/manifest.json", (route) => route.fulfill({ json: { snapshot_id: "fixture", sources: [
     { kind: "static-gtfs", id: "warsaw", service_valid_from: "2026-12-14", service_valid_to: "2027-01-11" },
     { kind: "static-gtfs", id: "fixture-wkd", attribution: "Fixture Author", service_valid_to: "2027-01-11" },
     { kind: "static-gtfs", id: "fixture-city", attribution: "Fixture Author", service_valid_to: "2027-01-11" },
   ] } }));
+  await page.route("**/routing/graph-manifest.json", (route) => route.fulfill({ json: {
+    graph_sha256: "a".repeat(64), transport_snapshot_id: "fixture",
+  } }));
+  await page.route("**/data/classes.json", async (route) => route.fulfill({ body: await readFile(new URL("./fixtures/classes.synthetic.json", import.meta.url), "utf8") }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ body: await readFile(new URL("./fixtures/schools.synthetic.json", import.meta.url), "utf8") }));
+  await page.route("**/otp/gtfs/v1", (route) => route.fulfill({ status: 503 }));
 });
 
-test("map and point-to-point routing work with the local fixtures", async ({ page }) => {
+test("map selects the origin and sources show current transport information", async ({ page }) => {
   const tiles = page.waitForResponse(
     (response) => /\/tiles\/(?:versions\/[0-9a-f]{64}\/)?map\.pmtiles$/.test(new URL(response.url()).pathname) && response.status() === 206,
   );
   await page.goto("/");
-  const fundingLink = page.getByRole("link", { name: "Wesprzyj projekt" });
+  const fundingLink = page.getByRole("link", { name: /Postaw mi kawę/ });
   await expect(fundingLink).toHaveAttribute("href", "https://buycoffee.to/okulewicz");
   await expect(fundingLink).toHaveAttribute("target", "_blank");
   await expect(fundingLink).toHaveAttribute("rel", "noopener noreferrer");
   const legend = page.locator('[aria-label="Legenda mapy"]');
-  await expect(legend).toContainText("szkoła z listy");
+  await expect(legend).toContainText("liceum");
+  await expect(legend).toContainText("technikum");
+  await expect(legend).toContainText("szkoła branżowa");
+  await expect(legend).toContainText("typ nieznany");
+  for (const type of ["liceum", "technikum", "branzowa", "unknown"]) {
+    await expect(legend.locator(`[data-school-symbol="${type}"]`)).toHaveCSS("background-image", /^url\("data:image\/png;base64,/);
+  }
   await expect(legend).toContainText("przystanek (OSM)");
   await expect(legend).not.toContainText("szkoła (OSM)");
   await expect(page.locator(".swatch.school")).toHaveCount(0);
@@ -33,26 +40,68 @@ test("map and point-to-point routing work with the local fixtures", async ({ pag
   const map = page.locator("#map canvas");
   await expect(map).toBeVisible();
   await map.click({ position: { x: 100, y: 100 } });
-  await expect(page.locator("#from-lat")).not.toHaveValue("");
-  await map.click({ position: { x: 200, y: 100 } });
-  await expect(page.locator("#to-lat")).not.toHaveValue("");
-
-  await openRoutePanel(page);
-  await page.locator("#from-lat").fill("52.23");
-  await page.locator("#from-lon").fill("21.0");
-  await page.locator("#to-lat").fill("52.23");
-  await page.locator("#to-lon").fill("21.01");
-  await page.locator("#mode").selectOption("walk");
-  await page.locator("#arrival").fill("07:55");
-  await page.getByRole("button", { name: "Wyznacz trasę" }).click();
-  await expect(page.getByRole("status")).toContainText(/Czas podróży: \d+ min/);
-  await expect(page.locator("#legs li").first()).toBeVisible();
+  await expect(page.locator("#from-query")).not.toHaveValue("");
+  await expect(page.locator("#route-panel")).toHaveCount(0);
+  await page.getByText("Źródła i atrybucje danych").click();
   await expect(page.getByText("Współrzędne są wysyłane", { exact: false })).toBeVisible();
   await expect(page.locator("#schedule-validity")).toContainText("fixture-wkd");
   await expect(page.locator("#schedule-validity")).toContainText("fixture-city");
-  await page.getByText("Źródła i atrybucje danych").click();
   await expect(page.locator("#sources")).toContainText("fixture");
   await expect(page.locator("#sources")).toContainText("Fixture Author");
+});
+
+test("school popup close button does not cover its title", async ({ page }) => {
+  const schools = JSON.parse(await readFile(new URL("./fixtures/schools.synthetic.json", import.meta.url), "utf8"));
+  const classes = JSON.parse(await readFile(new URL("./fixtures/classes.synthetic.json", import.meta.url), "utf8"));
+  schools.records = schools.records.slice(0, 1);
+  classes.records = classes.records.filter((row: { school_id: string }) => row.school_id === schools.records[0].school_id);
+  await page.route("**/data/schools.json", (route) => route.fulfill({ json: schools }));
+  await page.route("**/data/classes.json", (route) => route.fulfill({ json: classes }));
+  await page.goto("/");
+  await expect(page.locator("#schools-status")).toContainText("Szkoły: 1 z 1");
+  await page.waitForTimeout(2000);
+  await page.locator("#map canvas").click();
+  const popup = page.locator(".maplibregl-popup");
+  await expect(popup).toBeVisible();
+  const title = await popup.locator("strong").boundingBox();
+  const close = await popup.getByRole("button", { name: "Close popup" }).boundingBox();
+  expect(title).not.toBeNull();
+  expect(close).not.toBeNull();
+  expect(close!.x).toBeGreaterThanOrEqual(title!.x + title!.width);
+  await popup.getByRole("button", { name: "Close popup" }).click();
+  await expect(popup).toHaveCount(0);
+});
+
+test("schools at the same full address share a mixed icon and remain individually selectable", async ({ page }) => {
+  const schools = JSON.parse(await readFile(new URL("./fixtures/schools.synthetic.json", import.meta.url), "utf8"));
+  const classes = JSON.parse(await readFile(new URL("./fixtures/classes.synthetic.json", import.meta.url), "utf8"));
+  for (const [index, school] of schools.records.entries()) {
+    Object.assign(school, { city: "Warszawa", street: "Testowa", number: "1",
+      lat: index === 1 ? null : 52.24, lon: index === 1 ? null : 20.98 });
+  }
+  const ids = new Set(schools.records.map((school: { school_id: string }) => school.school_id));
+  classes.records = classes.records.filter((row: { school_id: string }) => ids.has(row.school_id));
+  await page.route("**/data/schools.json", (route) => route.fulfill({ json: schools }));
+  await page.route("**/data/classes.json", (route) => route.fulfill({ json: classes }));
+  await page.goto("/");
+  await expect(page.locator("#schools-status")).toContainText("Szkoły: 3 z 3");
+  const legend = page.locator('[aria-label="Legenda mapy"]');
+  await expect(legend.locator(".school-symbol")).toHaveCount(4);
+  await page.waitForTimeout(2000);
+  await page.locator("#map canvas").click();
+  const popup = page.locator(".maplibregl-popup");
+  await expect(popup).toContainText("Wspólny adres");
+  await expect(popup.getByRole("button", { name: "Pokaż w tabeli" })).toHaveCount(3);
+  await popup.getByRole("button", { name: "Pokaż w tabeli" }).nth(1).click();
+  await expect(page.locator('#schools-list [data-id="wola-liceum-testowe-1"] summary')).toBeFocused();
+  schools.records = schools.records.filter((school: { school_type: string }) => school.school_type !== "LO");
+  classes.records = classes.records.filter((row: { school_id: string }) => row.school_id !== "wola-liceum-testowe-1");
+  await page.reload();
+  await expect(page.locator("#schools-status")).toContainText("Szkoły: 2 z 2");
+  await expect(legend.locator(".school-symbol")).toHaveCount(4);
+  await page.waitForTimeout(2000);
+  await page.locator("#map canvas").click();
+  await expect(popup.getByRole("button", { name: "Pokaż w tabeli" })).toHaveCount(2);
 });
 
 test("uses a versioned archive and renders labels without remote glyphs", async ({ page }) => {
@@ -88,6 +137,9 @@ test("uses a versioned archive and renders labels without remote glyphs", async 
 });
 
 test("renders stop labels without OSM school labels from the synthetic tiles", async ({ page }) => {
+  for (const artifact of ["schools", "classes"]) {
+    await page.route(`**/data/${artifact}.json`, (route) => route.fulfill({ json: { schema_version: 1, records: [] } }));
+  }
   await page.addInitScript(() => {
     const original = OffscreenCanvasRenderingContext2D.prototype.fillText;
     OffscreenCanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
@@ -121,7 +173,7 @@ test("reuses cached ranges and fetches the new archive when the version changes"
   const root = process.env.TILE_TEST_ROOT;
   test.skip(!root, "Requires the isolated synthetic tile volume");
   // Playwright routing disables the browser HTTP cache.
-  await page.unroute("**/sources/manifest.json");
+  await page.unrouteAll({ behavior: "wait" });
   const current = join(root!, "current");
   const originalTarget = await readlink(current);
   const original = JSON.parse(await readFile(join(current, "manifest.json"), "utf8"));
@@ -175,85 +227,6 @@ test("reuses cached ranges and fetches the new archive when the version changes"
   }
 });
 
-test("reports no connection returned by routing", async ({ page }) => {
-  await page.route("**/otp/gtfs/v1", (route) => route.fulfill({
-    json: { data: { planConnection: { edges: [] } } },
-  }));
-  await page.goto("/");
-  await openRoutePanel(page);
-  await page.locator("#from-lat").fill("52.23");
-  await page.locator("#from-lon").fill("21");
-  await page.locator("#to-lat").fill("52.23");
-  await page.locator("#to-lon").fill("21.01");
-  await page.getByRole("button", { name: "Wyznacz trasę" }).click();
-  await expect(page.getByRole("status")).toContainText("Nie znaleziono trasy");
-});
-
-test("labels a walking-only fallback when transit is unavailable", async ({ page }) => {
-  await page.route("**/otp/gtfs/v1", (route) => route.fulfill({ json: {
-    data: { planConnection: { edges: [{ node: {
-      start: "2026-12-14T07:55:00Z", end: "2026-12-14T08:05:00Z",
-      legs: [{ mode: "WALK", from: { name: "A" }, to: { name: "B" }, route: null, legGeometry: null }],
-    } }] } },
-  } }));
-  await page.goto("/");
-  await openRoutePanel(page);
-  await page.locator("#from-lat").fill("52.23");
-  await page.locator("#from-lon").fill("21");
-  await page.locator("#to-lat").fill("52.23");
-  await page.locator("#to-lon").fill("21.01");
-  await page.getByRole("button", { name: "Wyznacz trasę" }).click();
-  await expect(page.getByRole("status")).toContainText("pokazuję trasę pieszą");
-});
-
-test("ranks returned transit routes by arrival time and generalized cost", async ({ page }) => {
-  await page.route("**/otp/gtfs/v1", (route) => route.fulfill({ json: {
-    data: { planConnection: { edges: [
-      { node: { start: "2026-12-15T06:20:00Z", end: "2026-12-15T06:40:00Z", generalizedCost: 1000,
-        legs: [{ mode: "BUS", from: { name: "A" }, to: { name: "B" }, route: { shortName: "later" } }] } },
-      { node: { start: "2026-12-15T06:00:00Z", end: "2026-12-15T06:10:00Z", generalizedCost: 1500,
-        legs: [{ mode: "BUS", from: { name: "A" }, to: { name: "B" }, route: { shortName: "earlier" } }] } },
-    ] } },
-  } }));
-  await page.goto("/");
-  await openRoutePanel(page);
-  await page.locator("#from-lat").fill("52.23");
-  await page.locator("#from-lon").fill("21");
-  await page.locator("#to-lat").fill("52.23");
-  await page.locator("#to-lon").fill("21.01");
-  await page.locator("#mode").selectOption("transit");
-  await expect(page.locator("#arrival")).toHaveValue("07:50");
-  await page.getByRole("button", { name: "Wyznacz trasę" }).click();
-  await expect(page.locator("#legs")).toContainText("later");
-});
-
-test("finds separate rail and city bus services in the fixture graph", async ({ page }) => {
-  await page.goto("/");
-  await openRoutePanel(page);
-  await page.locator("#from-lat").fill("52.23");
-  await page.locator("#from-lon").fill("21");
-  await page.locator("#to-lat").fill("52.23");
-  await page.locator("#to-lon").fill("21.01");
-  await page.locator("#mode").selectOption("transit");
-  for (const [arrival, route] of [["08:05", "RAIL"], ["09:05", "BUS"]]) {
-    await page.locator("#arrival").fill(arrival);
-    await page.getByRole("button", { name: "Wyznacz trasę" }).click();
-    await expect(page.locator("#legs")).toContainText(route);
-  }
-});
-
-test("reports an unavailable routing service", async ({ page }) => {
-  await page.route("**/otp/gtfs/v1", (route) => route.fulfill({ status: 503 }));
-  await page.goto("/");
-  await openRoutePanel(page);
-  await page.locator("#from-lat").fill("52.23");
-  await page.locator("#from-lon").fill("21");
-  await page.locator("#to-lat").fill("52.23");
-  await page.locator("#to-lon").fill("21.01");
-  await page.getByRole("button", { name: "Wyznacz trasę" }).click();
-  await expect(page.getByRole("status")).toContainText("niedostępny");
-});
-
 const photon = (features: unknown[]) => ({ type: "FeatureCollection", features });
 const place = (name: string, lon: number, lat: number) => ({
   type: "Feature", geometry: { type: "Point", coordinates: [lon, lat] }, properties: { name, city: "Warszawa" },
@@ -269,7 +242,7 @@ test("address search sets point A from a chosen mocked result", async ({ page })
     ]) });
   });
   await page.goto("/");
-  await expect(page.getByText("wysyłany do lokalnego geokodera")).toBeVisible();
+  await expect(page.locator("#sources-panel")).not.toHaveAttribute("open", "");
   await page.locator("#from-query").fill("Prosta 1");
   await expect(page.locator("#from-results button")).toHaveCount(2);
   expect(queries).toEqual(["Prosta 1"]);
@@ -277,12 +250,13 @@ test("address search sets point A from a chosen mocked result", async ({ page })
   expect(await page.evaluate(() => (window as unknown as { pwned?: number }).pwned)).toBeUndefined();
   await expect(page.locator("#from-results img")).toHaveCount(0);
   await page.locator("#from-results button").nth(1).click();
-  await expect(page.locator("#from-lat")).toHaveValue("52.300000");
-  await expect(page.locator("#from-lon")).toHaveValue("21.100000");
-  await expect(page.locator("#from-status")).toContainText("Drugi wynik");
-  await openRoutePanel(page);
-  await page.locator("#from-lat").fill("52.23");
-  await expect(page.locator("#from-lat")).toHaveValue("52.23");
+  await expect(page.locator("#from-query")).toHaveValue("Drugi wynik, Warszawa");
+  await expect(page.locator("#from-status")).toBeEmpty();
+  await page.reload();
+  await expect(page.locator("#from-query")).toHaveValue("Drugi wynik, Warszawa");
+  await page.locator("#clear-origin").click();
+  await page.reload();
+  await expect(page.locator("#from-query")).toHaveValue("");
 });
 
 test("address search reports empty, error and unavailable results", async ({ page }) => {
@@ -299,26 +273,4 @@ test("address search reports empty, error and unavailable results", async ({ pag
   await query.fill("brak usługi");
   await expect(page.locator("#from-status")).toContainText("niedostępne");
   await expect(page.locator("#from-results button")).toHaveCount(0);
-});
-
-test("point B accepts a named place and keeps point A", async ({ page }) => {
-  const queries: string[] = [];
-  await page.route("**/geocode/**", (route) => {
-    queries.push(new URL(route.request().url()).searchParams.get("q") ?? "");
-    return route.fulfill({ json: photon([place("I Liceum", 20.9, 52.1)]) });
-  });
-  await page.goto("/");
-  await openRoutePanel(page);
-  await page.locator("#from-lat").fill("52.2");
-  await page.locator("#from-lon").fill("21.0");
-  await page.locator("#to-query").fill("I Liceum");
-  await expect(page.locator("#to-results button")).toHaveCount(1);
-  expect(queries).toEqual(["I Liceum"]);
-  await expect(page.locator("#to-status")).toContainText("punkt B");
-  await page.locator("#to-results button").click();
-  await expect(page.locator("#to-lat")).toHaveValue("52.100000");
-  await expect(page.locator("#to-lon")).toHaveValue("20.900000");
-  await expect(page.locator("#from-lat")).toHaveValue("52.2");
-  await expect(page.locator("#to-status")).toContainText("I Liceum");
-  await expect(page.getByRole("status")).toContainText("Wyznacz trasę");
 });

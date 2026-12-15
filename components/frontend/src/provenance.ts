@@ -3,8 +3,8 @@
 import { NO_THRESHOLD_TEXT, safeUrl } from "./school-classes.ts";
 
 export const PROTOTYPE_NOTICE =
-  "Projekt pokazujący możliwości (prototyp). Dane mogą być niekompletne lub nieaktualne. To nie jest oficjalny serwis naboru " +
-  "- informacje sprawdzaj w szkole lub u organu prowadzącego.";
+  "Projekt tworzony dla zabawy — prototyp, nie oficjalny serwis naboru. " +
+  "Dane mogą być niekompletne lub nieaktualne; źródła w stopce.";
 export const NO_DATA = "brak danych";
 export const OSM_ATTRIBUTION = "© OpenStreetMap contributors (ODbL)";
 
@@ -52,8 +52,7 @@ export function dataLabel(manifest: unknown): string | null {
   if (!file) return null;
   if (file.demo === true) return "Dane demonstracyjne (syntetyczne): szkoły i progi są nieprawdziwe.";
   if (file.distribution !== "local-only") return null;
-  const labels = schoolSources(manifest).flatMap((source) => source.label ?? []);
-  return labels.length ? `Dane lokalne z ${labels.join(" i ")}, tylko do użytku lokalnego.` : "Dane lokalne, tylko do użytku lokalnego.";
+  return "Dane lokalne, tylko do użytku lokalnego.";
 }
 
 export const termsText = (status: string | null): string =>

@@ -18,13 +18,13 @@ const warsaw = {
 test("the prototype notice says what the project is and is not", () => {
   assert.match(PROTOTYPE_NOTICE, /prototyp/);
   assert.match(PROTOTYPE_NOTICE, /niekompletne lub nieaktualne/);
-  assert.match(PROTOTYPE_NOTICE, /nie jest oficjalny serwis naboru/);
-  assert.match(PROTOTYPE_NOTICE, /szkole lub u organu prowadzącego/);
+  assert.match(PROTOTYPE_NOTICE, /nie oficjalny serwis naboru/);
+  assert.match(PROTOTYPE_NOTICE, /źródła w stopce/);
 });
 
 test("data label: demo, local Warsaw data, or nothing", () => {
   assert.equal(dataLabel({ demo: true, distribution: "local-only" }), "Dane demonstracyjne (syntetyczne): szkoły i progi są nieprawdziwe.");
-  assert.equal(dataLabel(warsaw), "Dane lokalne z planu naboru m.st. Warszawy 2026/27, tylko do użytku lokalnego.");
+  assert.equal(dataLabel(warsaw), "Dane lokalne, tylko do użytku lokalnego.");
   assert.equal(dataLabel({ distribution: "local-only" }), "Dane lokalne, tylko do użytku lokalnego.");
   assert.equal(dataLabel({ schema_version: 1 }), null);
   assert.equal(dataLabel(null), null);
