@@ -50,15 +50,39 @@ function node_function()
 	end
 end
 
+-- First zoom at which each highway class is written; keeps footways and service roads out of small-scale tiles.
+local highway_minzoom = {
+	motorway = 5, motorway_link = 8, trunk = 5, trunk_link = 8,
+	primary = 7, primary_link = 9, secondary = 9, secondary_link = 10,
+	tertiary = 10, tertiary_link = 11,
+	unclassified = 11, residential = 11, living_street = 12,
+	service = 13, track = 13, pedestrian = 13,
+	footway = 14, path = 14, steps = 14, cycleway = 14, bridleway = 14,
+}
+
+local function write_if_set(key, value)
+	if value ~= "" and value ~= "no" then
+		Attribute(key, value)
+	end
+end
+
 function way_function()
 	local highway = Find("highway")
-	if highway ~= "" then
+	local minzoom = highway_minzoom[highway]
+	if minzoom ~= nil then
 		Layer("transportation", false)
+		MinZoom(minzoom)
 		Attribute("class", highway)
 		local name = Find("name")
 		if name ~= "" then
 			Attribute("name", name)
 		end
+		write_if_set("service", Find("service"))
+		write_if_set("oneway", Find("oneway"))
+		write_if_set("bridge", Find("bridge"))
+		write_if_set("tunnel", Find("tunnel"))
+		write_if_set("layer", Find("layer"))
+		write_if_set("lanes", Find("lanes"))
 	end
 
 	local waterway = Find("waterway")
