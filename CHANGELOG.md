@@ -7,6 +7,8 @@ All notable changes to this project are documented here, following
 
 ### Changed
 
+- GitHub Actions skips draft PR jobs and runs checks when PRs become ready;
+  push-triggered checks run on `master` rather than every feature branch.
 - School commute estimates now display public transport and bicycle routes on
   separate lines, calculating both automatically for every located school with
   progress feedback. They use arrival time 07:50 on the oldest Tuesday in the
@@ -21,6 +23,9 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- A shared issue-driven development skill for Claude Code, Copilot and
+  OpenCode, covering a `grill-with-docs` interview, draft PRs, CI, Lite review,
+  merge, issue closure and local deployment with isolated UX/UI previews.
 - Official historical thresholds for the Piaseczno county schools: the
   2024/25 main-round qualified candidates and the 2025/26 admitted minima from
   Technikum Nr 1. The local school catalog preserves the year, threshold kind

@@ -377,7 +377,9 @@ Build the test images with
 These commands use isolated synthetic data and exercise Playwright, OTP and
 tiles, and the OTP street-graph reuse experiment without downloading regional data. Unit tests are configured in
 [CI](.github/workflows/ci.yml), which caches npm dependencies and also uses
-the synthetic fixture.
+the synthetic fixture. CI jobs skip draft PRs, run when a PR is marked ready
+and on subsequent updates, and run on pushes to `master`; feature-branch
+pushes without a ready PR are not checked automatically.
 
 For isolated image tags, set `FRONTEND_IMAGE`, `E2E_IMAGE` and `UPDATE_IMAGE`
 when invoking the Linux runner, or pass `-FrontendImage`, `-E2eImage` and

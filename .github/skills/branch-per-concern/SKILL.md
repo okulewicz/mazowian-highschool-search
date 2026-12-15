@@ -18,8 +18,10 @@ A branch is a unit of isolated work with one topic and one PR.
 Before every commit, check `git diff --stat`: every changed file must trace to
 the branch topic. Move strays to their own branch.
 
-Name branches by topic, e.g. `copilot/<short-topic>`. One PR per branch; follow
-the repository PR template if one exists.
+Name branches by issue and topic, e.g. `fix/123-short-topic` or
+`feat/123-short-topic`; use another type when appropriate. Respect a
+platform-managed branch name when it cannot be changed. One PR per branch;
+follow the repository PR template if one exists.
 
 When asked to clean up, confirm a branch's PR is merged and its current tip
 matches the PR's last commit. Check open PR bases and heads, active worktrees,

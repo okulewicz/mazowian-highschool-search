@@ -3,9 +3,12 @@ name: Copilot Setup Steps
 on:
   workflow_dispatch:
   push:
+    branches:
+      - master
     paths:
       - .github/workflows/copilot-setup-steps.yml
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - .github/workflows/copilot-setup-steps.yml
 
@@ -14,6 +17,7 @@ permissions:
 
 jobs:
   copilot-setup-steps:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
