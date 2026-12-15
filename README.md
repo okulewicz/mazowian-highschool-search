@@ -71,8 +71,10 @@ is limited to 8 GB; the Photon index build peaks at about 6 GB).
    | `docker-compose.yml` + `docker-compose.wtp.yml` | WKD and WTP Warsaw |
    | `docker-compose.yml` + `docker-compose.trains.yml` | the default feeds, WTP Warsaw and Polish Trains |
 
-   WKD and the default feeds contain no Warsaw bus, tram or metro, so most
-   commutes to Warsaw schools need the WTP overlay. WTP and Polish Trains are
+   The route date is derived from WTP, so all route calculations (including
+   cycling) require a configuration containing that feed, such as the WTP or
+   Polish Trains overlay. Without WTP, the frontend reports that no date is
+   available and sends no routing requests. WTP and Polish Trains are
    approved for local use only and have their own attribution and terms; read
    [Local Docker deployment](#local-docker-deployment) before using them.
 

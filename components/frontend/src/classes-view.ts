@@ -108,6 +108,7 @@ function travelCell(school: SchoolView, travel?: Commute): HTMLElement {
   const cell = document.createElement("span");
   for (const [label, mode] of [["Komunikacja", "transit"], ["Rower", "bike"]] as const) {
     const line = document.createElement("span");
+    line.className = "commute-line";
     const result = travel?.[mode];
     line.append(text("span", `${label}: `, "muted"), text("strong", travelText(school, result)));
     if (result && "minutes" in result) {

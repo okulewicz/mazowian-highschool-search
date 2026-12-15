@@ -59,6 +59,9 @@ test("lists classes, labels thresholds and filters; travel time comes from the r
   await expect(page.locator("#travel-progress")).toHaveJSProperty("value", 4);
   await expect(list.locator(".col-travel").first()).toContainText("Komunikacja: 40 min");
   await expect(list.locator(".col-travel").first()).toContainText("Rower: 18 min");
+  const commuteLines = list.locator(".col-travel").first().locator(".commute-line");
+  await expect(commuteLines).toHaveCount(2);
+  await expect(commuteLines.first()).toHaveCSS("display", "block");
   await expect(list).not.toContainText(/szacunek OTP|Dojazd:/);
   expect(routingBodies).toBe(4);
   expect(queries.every((body) => JSON.parse(body).query.includes('latestArrival: "2026-12-15T06:50:00.000Z"'))).toBe(true);
@@ -128,6 +131,14 @@ test("says so when the classes artifact is not published", async ({ page }) => {
   await page.route("**/data/classes.json", (route) => route.fulfill({ status: 404, body: "" }));
   await page.goto("/");
   await expect(page.locator("#schools-status")).toContainText("Brak opublikowanych danych o klasach");
+});
+
+test("explains the required local WTP configuration when the active manifest lacks WTP", async ({ page }) => {
+  await page.route("**/sources/manifest.json", (route) => route.fulfill({ json: { sources: [
+    { kind: "static-gtfs", id: "wkd", service_valid_from: "2026-01-01", service_valid_to: "2026-12-12" },
+  ] } }));
+  await page.goto("/");
+  await expect(page.locator("#arrival-date-note")).toContainText("docker-compose.wtp.yml");
 });
 
 test("filters by profile tags and subjects, compares classes side by side and sets a school as point B", async ({ page }) => {

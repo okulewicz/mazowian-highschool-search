@@ -66,6 +66,7 @@ label.compact { margin: 0; min-width: 11rem; }
 .school-row h3::before { content: "▸ "; color: var(--muted); }
 .school-row[open] h3::before { content: "▾ "; }
 .col-name, .col-profile, .col-points, .col-travel { display: flex; flex-direction: column; gap: .2rem; font-size: .88rem; }
+.commute-line { display: block; }
 .col-count { font-size: .88rem; color: var(--muted); }
 .spec { font-size: .84rem; }
 .spec.focused { color: #7a2e00; font-weight: 600; }

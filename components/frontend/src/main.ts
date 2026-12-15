@@ -45,7 +45,7 @@ async function showSources() {
     travelDate = oldestTuesdayForWtp(sources);
     arrivalDateNote.textContent = travelDate
       ? `Wyliczanie wg daty: ${travelDate} (najstarszy wtorek w rozkładzie WTP).`
-      : "Nie można ustalić daty: brak prawidłowego zakresu rozkładu WTP.";
+      : "Nie można ustalić daty: manifest nie zawiera prawidłowego zakresu WTP. Użyj lokalnej konfiguracji z WTP (np. docker-compose.wtp.yml).";
     output.textContent = sources.map((fields) =>
       ["id", "attribution", "source_url", "retrieved_at", "source_last_modified", "license", "terms_url", "approval_note", "service_valid_from", "service_valid_to", "feed_attributions"]
         .flatMap((key) => typeof fields[key] === "string" ? [`${key}: ${fields[key]}`] : [])
@@ -54,7 +54,7 @@ async function showSources() {
     validity.textContent = scheduleSummary(sources, travelDate ?? "");
   } catch (error) {
     travelDate = null;
-    arrivalDateNote.textContent = "Nie można ustalić daty: informacje o rozkładach WTP są niedostępne.";
+    arrivalDateNote.textContent = "Nie można ustalić daty: manifest rozkładów WTP jest niedostępny. Sprawdź lokalne dane i konfigurację z WTP (np. docker-compose.wtp.yml).";
     output.textContent = `Nie można wczytać informacji o źródłach: ${error instanceof Error ? error.message : "błąd"}`;
     validity.textContent = "Nie można sprawdzić ważności rozkładów.";
   }
