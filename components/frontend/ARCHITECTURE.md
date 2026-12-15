@@ -121,7 +121,10 @@ browsing, a short readable comparison once chosen.
   notice and a separate voluntary author-support banner with a BuyCoffee link
   above the header; support must not be presented as a transaction. The footer
   links to sources and retains OSM attribution. The
-  data notice distinguishes synthetic data from local-only data; detailed
+  data notice distinguishes synthetic data, unconfirmed terms and explicit
+  local-only restrictions; the exact obsolete owner-decision notice is treated
+  as unknown without changing the existing manifest. Source processing is shown
+  when supplied; detailed
   source names and provenance remain in the sources panel. The header has the app title, "Skąd
   dojeżdżasz?" (point A search) and arrival time; the
   arrival date is the oldest Tuesday within the current WTP feed's service

@@ -10,6 +10,11 @@ including trips using the approved Warsaw, WKD, and Polish Trains schedules.
 Expose OTP only to the frontend within Docker; the frontend is the LAN entry
 point. School destinations are a later milestone.
 
+The current graph contains Polish Trains; PKP PLK's required processing
+notification has not been sent. Do not deploy this graph publicly before the
+applicable conditions are met (issue #30); no notification may be sent without
+the owner's explicit authorization.
+
 ## Responsibility and boundary
 
 Run OpenTripPlanner **v2.10** using the downloader's GTFS and OSM snapshots.

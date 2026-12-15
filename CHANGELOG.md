@@ -7,6 +7,11 @@ All notable changes to this project are documented here, following
 
 ### Changed
 
+- Record the owner's clarification on source labels and the outstanding PKP PLK
+  processing notification in the architecture decisions and component briefs.
+- Keep unconfirmed school-source distribution unknown instead of applying the
+  superseded owner-only restriction; display source processing and preserve
+  explicit restrictions. Public reuse remains subject to source verification.
 - Prototype UI: combine the prototype and data notices, highlight community
   support above the header, and compact the filter column.
 - Describe the support appeal as help for the author rather than the project.

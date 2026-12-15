@@ -36,13 +36,27 @@ test("school sources keep the published fields and skip malformed entries", () =
   assert.deepEqual(rows[0], {
     id: "warsaw-plan-2026-2027", title: "Plan naboru", publisher: "m.st. Warszawa", label: "planu naboru m.st. Warszawy 2026/27",
     kind: "official_public", url: "https://edukacja.um.warszawa.pl/plan-naboru", retrievedAt: "2026-12-14T10:00:00Z",
-    edition: "2026/2027", pointsKind: null, terms: "unconfirmed", distribution: "local-only",
+    edition: "2026/2027", pointsKind: null, terms: "unconfirmed", distribution: "local-only", processing: null,
   });
   assert.equal(rows[1].id, "bad");
   assert.equal(rows[1].title, null);
   assert.equal(rows[1].url, null);
   assert.deepEqual(schoolSources(null), []);
   assert.deepEqual(schoolSources({ source_details: "x" }), []);
+});
+
+test("unknown and legacy owner-only restrictions do not assert source restrictions", () => {
+  const notice = "Local/LAN use only (owner decision of 14 Dec 2026). The reuse terms of the source files (Warsaw, powiat piaseczynski) are not confirmed, so do not redistribute or deploy this data publicly.";
+  const legacy = { ...warsaw, notice, source_details: [warsaw.source_details[0]] };
+  assert.equal(dataLabel(legacy), "Warunki ponownego użycia danych szkolnych są niepotwierdzone.");
+  assert.equal(schoolSources(legacy)[0].distribution, null);
+  const mixed = { ...legacy, source_details: [
+    warsaw.source_details[0], { id: "another-source", distribution: "local-only" },
+  ] };
+  assert.equal(schoolSources(mixed)[1].distribution, "local-only");
+  assert.equal(dataLabel(mixed), "Dane lokalne, tylko do użytku lokalnego.");
+  assert.equal(dataLabel({ distribution: null }), "Warunki ponownego użycia danych szkolnych są niepotwierdzone.");
+  assert.equal(schoolSources(warsaw)[0].distribution, "local-only");
 });
 
 test("only http(s) source links survive", () => {
