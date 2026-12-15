@@ -189,6 +189,18 @@ browsing, a short readable comparison once chosen.
   even when the school has no published offer. They can be selected in the
   comparison without affecting current-offer filters or threshold sorting.
   Schools that have only archival records remain visible when no class filter is active.
+- The "Moje punkty" filter falls back to the newest historical threshold at
+  school level only when the current offer has no numeric minimum. It does not
+  assign that threshold to a current class; the archive stays separately
+  labelled with its full year, threshold kind and source link. Keep multiple
+  thresholds from the newest cycle separate. Compare records with a known kind
+  and a scale of 200 or null; a null scale is an approximate raw comparison,
+  never a conversion. Warn beside the filter results that it can wrongly exclude
+  schools, even when the affected school is hidden. Known non-200 scales and
+  unknown kinds remain incomparable. If the newest archive cannot be compared, keep the school visible and
+  explain why. This includes schools with no current offer, without presenting
+  their archive as one. In a historical comparison, show the full admission
+  cycle; raw archive values with an unknown scale are not coloured as comparable.
 - Directions (issue #45, classification v2; a proposal awaiting the owner, see
   the open-questions table). `config/profile-tags.json` (version 2, bundled by
   Vite, reviewed like data) holds:
