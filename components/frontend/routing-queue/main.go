@@ -68,9 +68,8 @@ func handler(g *gate, upstream http.Handler) http.Handler {
 	return mux
 }
 
-func main() {
-	target := &url.URL{Scheme: "http", Host: "otp:8080"}
-	proxy := &httputil.ReverseProxy{
+func newProxy(target *url.URL) *httputil.ReverseProxy {
+	return &httputil.ReverseProxy{
 		Rewrite: func(request *httputil.ProxyRequest) {
 			request.SetURL(target)
 			request.Out.Host = target.Host
@@ -78,7 +77,7 @@ func main() {
 		Transport: &http.Transport{
 			Proxy:                 nil,
 			DialContext:           (&net.Dialer{Timeout: 3 * time.Second}).DialContext,
-			ResponseHeaderTimeout: 60 * time.Second,
+			ResponseHeaderTimeout: 1800 * time.Second,
 			IdleConnTimeout:       90 * time.Second,
 		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, _ error) {
@@ -86,6 +85,11 @@ func main() {
 			http.Error(w, "Routing unavailable", http.StatusBadGateway)
 		},
 	}
+}
+
+func main() {
+	target := &url.URL{Scheme: "http", Host: "otp:8080"}
+	proxy := newProxy(target)
 	server := &http.Server{
 		Addr:              "127.0.0.1:8081",
 		Handler:           handler(newGate(10, 256), proxy),

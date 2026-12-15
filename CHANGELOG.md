@@ -31,6 +31,7 @@ All notable changes to this project are documented here, following
 - Keep the map popup's close control from covering school names.
 - Queue routing bursts and retry rate-limited requests instead of treating
   normal parallel routing as a server error.
+- Allow the routing queue to wait as long as Nginx for slow OTP responses.
 - Limit concurrent OTP requests through an in-container queue shared by clients.
 - Copilot Lite review workflow reuses existing reviews for the current PR head
   and avoids duplicate requests while a review is pending.

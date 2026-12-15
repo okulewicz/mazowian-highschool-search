@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -53,6 +54,29 @@ func TestRequestsWaitForAvailableSlots(t *testing.T) {
 	workers.Wait()
 	if peak.Load() != 10 {
 		t.Fatalf("peak concurrency = %d, want 10", peak.Load())
+	}
+}
+
+func TestProxyWaitsMoreThanOneMinuteForResponse(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-time.After(61 * time.Second):
+			w.WriteHeader(http.StatusNoContent)
+		case <-r.Context().Done():
+		}
+	}))
+	defer upstream.Close()
+	target, err := url.Parse(upstream.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder := httptest.NewRecorder()
+	ctx, cancel := context.WithTimeout(context.Background(), 70*time.Second)
+	defer cancel()
+	request := httptest.NewRequest(http.MethodPost, "/otp/gtfs/v1", nil).WithContext(ctx)
+	newProxy(target).ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusNoContent {
+		t.Fatalf("slow upstream returned status %d, want %d", recorder.Code, http.StatusNoContent)
 	}
 }
 
