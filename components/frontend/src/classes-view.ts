@@ -4,7 +4,9 @@ import { loadComparedSelection, saveComparedSelection } from "./comparison-stora
 import { missingThresholdNotice } from "./missing-threshold";
 import { recordSourceText } from "./provenance";
 import { parseTagConfig, type TagConfig } from "./profile-tags";
-import { itineraryStats, parseResponse, routeQuery, validPoint, type Mode, type Point } from "./route";
+import {
+  cacheRouteGeometry, itineraryStats, parseResponse, routeGeometryKey, routeQuery, validPoint, type Mode, type Point,
+} from "./route";
 import {
   NO_FILTERS, buildSchools, filterSchools, isApproximate, isMissingThreshold, locationNote, parseEnvelope, sortSchools, thresholdRange,
   thresholdText, travelBurden, travelMinutes, travelText,
@@ -387,8 +389,6 @@ export async function setupClassesView(context: Context) {
   let lastComparisonTable: CompareTable | null = null;
   let saveQueue: Promise<void> = Promise.resolve();
   let travelRunning = false;
-  const routeKey = (schoolId: string, mode: Mode) => `${mode}:${schoolId}`;
-
   const entries = () => compared.flatMap((key) => {
     const [schoolId, classId] = JSON.parse(key) as [string, string];
     const school = byId.get(schoolId);
@@ -472,8 +472,9 @@ export async function setupClassesView(context: Context) {
     for (const id of ["compare-open", "compare-travel", "tray-clear"]) el<HTMLButtonElement>(id).disabled = current.length === 0;
     context.map.setCompared(comparedSchools().flatMap((school, index) => school.lat !== null && school.lon !== null
       ? [{ label: String(index + 1), title: school.name, color: comparisonColor(index), latitude: school.lat, longitude: school.lon }] : []));
-    context.map.setRoutes(comparedSchools().flatMap((school, index) => routes.has(routeKey(school.id, commuteMode()))
-      ? [{ color: comparisonColor(index), coordinates: routes.get(routeKey(school.id, commuteMode()))! }] : []));
+    const mode = commuteMode();
+    context.map.setRoutes(comparedSchools().flatMap((school, index) => routes.has(routeGeometryKey(school.id, mode))
+      ? [{ color: comparisonColor(index), coordinates: routes.get(routeGeometryKey(school.id, mode))! }] : []));
   }
 
   function renderCompare(myPoints: number | null) {
@@ -647,7 +648,7 @@ export async function setupClassesView(context: Context) {
   });
 
   // One routing request; keeps the geometry so compared schools can be drawn on the map.
-  async function routeTo(school: SchoolView, origin: Point, arrival: string, mode: Mode, draw: boolean, signal: AbortSignal): Promise<Travel> {
+  async function routeTo(school: SchoolView, origin: Point, arrival: string, mode: Mode, signal: AbortSignal): Promise<Travel> {
     try {
       const query = routeQuery(origin, { latitude: school.lat!, longitude: school.lon! }, arrival, mode);
       const response = await fetch("/otp/gtfs/v1", {
@@ -658,7 +659,7 @@ export async function setupClassesView(context: Context) {
       signal.throwIfAborted();
       const minutes = itinerary ? travelMinutes(itinerary.start, itinerary.end) : null;
       if (!itinerary || minutes === null) return { status: "noroute" };
-      if (draw) routes.set(routeKey(school.id, mode), itinerary.legs.flatMap((leg) => leg.geometry));
+      cacheRouteGeometry(routes, school.id, mode, itinerary.legs);
       return {
         minutes, ...(mode !== "bike" ? itineraryStats(itinerary) : {}),
         onFootOnly: mode === "transit" && !itinerary.legs.some((leg) => leg.transit),
@@ -697,7 +698,7 @@ export async function setupClassesView(context: Context) {
         if (controller.signal.aborted) return false;
         line.textContent = `Obliczam dojazd ${mode === "transit" ? "komunikacją" : "rowerem"}: ${index + 1} z ${requests.length} tras…`;
         try {
-          const result = await routeTo(school, origin, arrival, mode, mode === commuteMode(), controller.signal);
+          const result = await routeTo(school, origin, arrival, mode, controller.signal);
           if (controller.signal.aborted) return false;
           travel[mode].set(school.id, result);
         } catch {

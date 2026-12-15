@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { arrivalTimestamp, decodePolyline, itineraryStats, parseResponse, routeQuery, TRANSFER_COST, validPoint } from "./route.ts";
+import { arrivalTimestamp, cacheRouteGeometry, decodePolyline, itineraryStats, parseResponse, routeGeometryKey, routeQuery, TRANSFER_COST, validPoint } from "./route.ts";
 
 test("validates coordinates, arrival times, and Warsaw timezone conversion", () => {
   assert.equal(validPoint({ latitude: 52.2, longitude: 21 }), true);
@@ -38,6 +38,16 @@ test("decodes route geometry and handles empty or invalid responses", () => {
       legGeometry: { points: "_p~iF~ps|U_ulLnnqC_mqNvxq`@" } }],
   } }] } } };
   assert.equal(parseResponse(response)?.legs[0].geometry.length, 3);
+});
+
+test("caches comparison route geometry separately for each mode", () => {
+  const routes = new Map<string, [number, number][]>();
+  const transit: [number, number][] = [[21, 52.23], [20.98, 52.24]];
+  const bike: [number, number][] = [[21, 52.23], [21.02, 52.22], [20.98, 52.24]];
+  cacheRouteGeometry(routes, "school", "transit", [{ geometry: transit }]);
+  cacheRouteGeometry(routes, "school", "bike", [{ geometry: bike }]);
+  assert.deepEqual(routes.get(routeGeometryKey("school", "transit")), transit);
+  assert.deepEqual(routes.get(routeGeometryKey("school", "bike")), bike);
 });
 
 test("prefers a transit itinerary over a direct walk when transit is requested", () => {

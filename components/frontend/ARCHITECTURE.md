@@ -234,10 +234,11 @@ browsing, a short readable comparison once chosen.
   "Pokaż na mapie i policz dojazd" estimates transit and cycling separately
   from point A for each distinct compared school, one request at a time
   (250 ms gap), using the existing local routing service. It also calculates
-  the walking route if walking is selected, and only draws routes for the
-  selected mode in the tray colours before fitting the map. Estimates use
-  compact times with optional details, including walking-only fallback and
-  approximate school locations, without exposing routing engine jargon.
+  the walking route if walking is selected, retains geometry for both requested
+  modes, and draws the selected mode in the tray colours before fitting the map.
+  Estimates use compact times with optional details, including a walking-only
+  fallback and approximate school locations, without exposing routing engine
+  jargon.
 - Map: a catalog layer of the filtered schools with coordinates (popup with
   "Pokaż w tabeli", which opens and scrolls to the school row), numbered markers
   of compared schools and the compared routes.

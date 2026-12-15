@@ -14,6 +14,19 @@ export type Itinerary = { start: string; end: string; legs: Leg[] };
 export const TRANSFER_COST = 120;
 export const TRANSFER_SLACK = "PT5M";
 
+export function routeGeometryKey(schoolId: string, mode: Mode): string {
+  return `${mode}:${schoolId}`;
+}
+
+export function cacheRouteGeometry(
+  routes: Map<string, [number, number][]>,
+  schoolId: string,
+  mode: Mode,
+  legs: Pick<Leg, "geometry">[],
+): void {
+  routes.set(routeGeometryKey(schoolId, mode), legs.flatMap((leg) => leg.geometry));
+}
+
 export function validPoint(point: Point): boolean {
   return Number.isFinite(point.latitude) && Math.abs(point.latitude) <= 90 &&
     Number.isFinite(point.longitude) && Math.abs(point.longitude) <= 180;

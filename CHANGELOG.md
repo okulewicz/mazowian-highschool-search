@@ -14,6 +14,11 @@ All notable changes to this project are documented here, following
   user-selected. When WTP is not loaded, the UI explains which local
   configuration is needed instead of guessing a date.
 
+### Fixed
+
+- Comparison map routes now retain transit and bicycle geometry, so changing the
+  selected routing mode redraws the matching route.
+
 ### Added
 
 - Frontend comparison: selected classes persist in browser IndexedDB across
