@@ -20,6 +20,10 @@ test("map and point-to-point routing work with the local fixtures", async ({ pag
     (response) => /\/tiles\/(?:versions\/[0-9a-f]{64}\/)?map\.pmtiles$/.test(new URL(response.url()).pathname) && response.status() === 206,
   );
   await page.goto("/");
+  const fundingLink = page.getByRole("link", { name: "Wesprzyj projekt" });
+  await expect(fundingLink).toHaveAttribute("href", "https://buycoffee.to/okulewicz");
+  await expect(fundingLink).toHaveAttribute("target", "_blank");
+  await expect(fundingLink).toHaveAttribute("rel", "noopener noreferrer");
   const legend = page.locator('[aria-label="Legenda mapy"]');
   await expect(legend).toContainText("szkoła z listy");
   await expect(legend).toContainText("przystanek (OSM)");
