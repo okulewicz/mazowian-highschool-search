@@ -55,13 +55,14 @@ unless requested.
    ready for review so its required checks can run on the current head.
 6. **CI and review loop.** Wait for the required CI checks on the current head;
    investigate and fix failures, then rerun or wait for fresh results. Once CI
-   is green, request Copilot code review at **Lite** effort using
-   `pr-review-followup`. Read its findings and threads; fix substantive issues
-   or explain with evidence why they do not apply. After changes, repeat CI and
-   request another Lite review as needed until the current head is checked and
-   no substantive review findings remain. If Lite review, CI or required
-   permissions are unavailable, report the blocker; do not silently substitute
-   another review level, skip checks or claim success.
+   is green, use `pr-review-followup` to check for an existing Copilot review
+   on the exact current head before requesting **Lite** review. Reuse its
+   findings and threads; do not duplicate a pending or existing request. Fix
+   substantive issues or explain with evidence why they do not apply. After an
+   actual head change, repeat CI and the review check until the current head is
+   checked and no substantive review findings remain. If Lite review, CI or
+   required permissions are unavailable, report the blocker; do not silently
+   substitute another review level, skip checks or claim success.
 7. **Merge and close.** Merge into `master` only after the current head has
    passed required checks, review concerns are resolved, and branch
    protections and required approvals are satisfied. For stacked work, merge

@@ -18,6 +18,8 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- Copilot Lite review workflow reuses existing reviews for the current PR head
+  and avoids duplicate requests while a review is pending.
 - Comparison map routes now retain transit and bicycle geometry, so changing the
   selected routing mode redraws the matching route.
 
