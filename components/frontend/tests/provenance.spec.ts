@@ -28,7 +28,7 @@ test("the prototype banner is always visible and the sources panel lists origin,
   await open(page, false);
   await expect(page.locator("#prototype-banner")).toContainText("prototyp, nie oficjalny serwis naboru");
   await expect(page.locator("#prototype-banner")).toContainText("źródła w stopce");
-  await expect(page.locator("#data-label")).toHaveText("Warunki ponownego użycia danych szkolnych są niepotwierdzone.");
+  await expect(page.locator("#data-label")).toBeHidden();
   await expect(page.getByRole("complementary", { name: "Wesprzyj autora" })).toContainText("Pomóż autorowi!");
   const supportLink = page.getByRole("link", { name: /Postaw mi kawę/ });
   await expect(supportLink).toHaveAttribute("href", "https://buycoffee.to/okulewicz");
