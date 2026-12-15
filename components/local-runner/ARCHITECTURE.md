@@ -6,9 +6,12 @@ and no release is published. Read [the main architecture](../../ARCHITECTURE.md)
 first.
 
 This brief defines the owner-authorized boundary for a dedicated self-hosted
-GitHub Actions runner on an operator-controlled machine with Docker. It is not
-a general-purpose build agent and is not an implementation or deployment
-instruction for the current round.
+GitHub Actions runner, packaged as a Docker image and intended to run as a
+container on an operator-controlled machine with Docker. It is not a
+general-purpose build agent and is not an implementation or deployment
+instruction for the current round. The safe isolation and runner
+registration/lifecycle mechanism remains an owner decision; do not register or
+operate a runner until that decision is made.
 
 ## Responsibility and boundary
 
@@ -35,10 +38,25 @@ this runner.
 
 ## Trust model
 
-The runner is a **high-trust host process** with all Docker privileges delegated
-to it by the Docker daemon. The machine is considered part of the release trust
-boundary: compromise of the runner, repository checkout, Docker context or
-Docker socket can compromise every container and any host data visible to it.
+The runner process is planned to execute inside a container built from the
+`local-runner` Docker image. That container is **not a security boundary from
+the host** when it can access the Docker socket: Docker access gives the runner
+effectively full host privileges. The machine and Docker daemon are therefore
+part of the release trust boundary. Compromise of the runner, repository
+checkout, Docker context or socket can compromise every container and any host
+data visible to it.
+
+This repository is public. A self-hosted runner must never execute workflow
+jobs caused by public pull requests, forks, or other untrusted contributions.
+Containerizing the runner does not make executing such jobs safe. The
+event/branch restrictions and repository runner access controls must be
+reviewed before any registration or workflow integration.
+
+The owner has not yet selected or approved the runner's isolation boundary,
+registration scope, credential delivery, or lifecycle (including whether
+instances are persistent or ephemeral). These are prerequisites for operation,
+not implementation details to assume in this brief. No specific registration
+or isolation design is authorized here.
 
 The trust model has three levels:
 
@@ -51,10 +69,13 @@ The trust model has three levels:
    artifacts, pull requests, forks, issue text and PR comments are untrusted
    data, never shell commands or instructions.
 
-The runner must be dedicated to this repository or to a strictly equivalent
-release trust group. It must not use shared, online, multi-tenant or
-ad-hoc runners for the same label. The registration token is one-time setup
-material and must not enter repository files, images, logs or artifacts.
+The intended runner is dedicated to approved release work, but its final
+registration scope must be approved by the owner. It must not use shared,
+online, multi-tenant or ad-hoc runners for the same label. The registration
+token is one-time setup material and must not enter repository files, images,
+logs or artifacts. The image must contain the runner software and required
+tools only; registration credentials are supplied at runtime through an
+owner-approved mechanism and are never baked into the image.
 
 ## Planned release entry point
 
@@ -83,19 +104,28 @@ fragments, URLs or commands as free-form parameters. Future workflow parameters
 must be enumerated, validated and limited to commit SHA and a repository-owned
 SemVer value.
 
-## Docker and host boundary
+## Docker image and host boundary
 
-The runner runs Docker builds as an operator-selected local service and has
-access to the Docker daemon through the Docker socket or equivalent privileged
-runtime configuration. This grants effectively full host privileges to any
-process that can command Docker: it can start privileged containers, mount host
-paths and replace running containers. The socket must therefore be mounted
-only into the trusted release job environment, not into application containers,
-build stages or untrusted jobs.
+The runner software is intended to be packaged in a versioned Docker image and
+started as a runner container. The image must be built from reviewed,
+version-pinned inputs and referenced by immutable digest when operated. Image
+packaging is not isolation: if the container receives the Docker socket or
+equivalent privileged Docker access, any job in it can effectively control the
+host, start privileged containers, mount host paths and replace running
+containers.
 
-Additional planned safeguards:
+The secure isolation mechanism and registration/lifecycle model must be
+approved by the owner before implementation. This brief does not decide whether
+to use a dedicated host, a VM, a hardened container arrangement, or another
+boundary. In particular, do not treat Docker namespaces or a runner container
+alone as protection against jobs that can use the host Docker socket.
 
-- no runner container or application container is allowed to publish itself;
+Once an owner-approved design exists, the socket or equivalent privileged
+access must be scoped only to the trusted release runner environment, never
+application containers, build stages or untrusted jobs. Planned additional
+safeguards:
+
+- no runner or application container is allowed to publish itself;
 - no rootless false assumption is made: Docker socket access is treated as
   host-level trust;
 - host data paths are allowlisted and bind-mounted read-only unless a build
@@ -277,8 +307,12 @@ these checks exist in the current repository.
 Before a future 1.0.0 run, the operator must:
 
 - control and patch the machine, Docker Engine, Docker Desktop/daemon and OS;
-- dedicate one self-hosted runner with a stable private label to approved
-  release work;
+- build, review, pin and operate the runner container image as an immutable
+  versioned artifact;
+- obtain owner approval for the runner's isolation boundary, registration
+  scope, credential delivery and lifecycle before registering or starting it;
+- restrict the registered runner to approved release work and prevent
+  untrusted public-repository events from selecting it;
 - keep the runner registration and job credentials non-persistent in
   repository and image files;
 - enforce a private, access-controlled checkout and Docker cache directory;
@@ -299,9 +333,14 @@ use a changed runner binary or Docker engine as if it were reproducible.
 
 ## Limitations
 
-- This architecture assumes a trusted operator and a trusted machine. Hosted
-  runner isolation is not available for Docker socket operations.
-- Docker socket access gives full host-level capabilities to build jobs.
+- This architecture assumes a trusted operator and a trusted machine. A runner
+  container is not host isolation when Docker socket access is available.
+- Docker socket access gives full host-level capabilities to build jobs;
+  containerization does not remove that risk.
+- This is a public repository: any workflow or runner configuration that lets
+  untrusted pull-request/fork code reach the self-hosted runner can expose the
+  host and its data. Event restrictions and the owner-approved registration
+  model must be in place before operation.
 - A checkout or build tool compromise can compromise host state reachable by
   Docker.
 - A dedicated runner cannot prevent a maintainer-approved malicious commit
