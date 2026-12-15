@@ -275,6 +275,9 @@ test("compares more than six classes with internal scrolling and exports an XLSX
   await expect(page.locator("#comparison-storage-status")).toContainText("zapisano lokalnie");
   await page.locator("#compare-open").click();
   await expect(page.locator("#compare-status")).toContainText("Porównanie: 7 pozycji");
+  const comparisonColors = await page.locator("#compare-head th[scope=col]").evaluateAll((headers) =>
+    headers.map((header) => getComputedStyle(header).borderTopColor));
+  expect(new Set(comparisonColors).size).toBe(7);
   await expect(page.locator("#compare-scroll-right")).toBeEnabled();
 
   await page.locator("#compare-scroll-right").click();

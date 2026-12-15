@@ -34,7 +34,19 @@ const REQUEST_GAP_MS = 250;
 const SCALE = 200;
 // Some classes add extra tests above 200 points; the bar clamps them to its end.
 const pct = (value: number) => (Math.min(Math.max(value, 0), SCALE) / SCALE) * 100;
-const COLORS = ["#c2410c", "#1d4ed8", "#15803d", "#a21caf", "#b45309", "#0e7490"];
+function comparisonColor(index: number): string {
+  const hue = ((index * 137.508) % 360) / 60;
+  const chroma = 0.4;
+  const x = chroma * (1 - Math.abs((hue % 2) - 1));
+  const match = 0.05;
+  const channels = hue < 1 ? [chroma, x, 0]
+    : hue < 2 ? [x, chroma, 0]
+      : hue < 3 ? [0, chroma, x]
+        : hue < 4 ? [0, x, chroma]
+          : hue < 5 ? [x, 0, chroma]
+            : [chroma, 0, x];
+  return `#${channels.map((channel) => Math.round((channel + match) * 255).toString(16).padStart(2, "0")).join("")}`;
+}
 
 const el = <T extends HTMLElement>(id: string) => {
   const element = document.getElementById(id);
@@ -278,7 +290,7 @@ function compareView(
     const cell = document.createElement("th");
     cell.setAttribute("scope", "col");
     cell.append(text("span", String(index + 1), "num"), " ", header);
-    cell.style.borderTop = `4px solid ${COLORS[index % COLORS.length]}`;
+    cell.style.borderTop = `4px solid ${comparisonColor(index)}`;
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "secondary small-button";
@@ -415,7 +427,6 @@ export async function setupClassesView(context: Context) {
 
   // Distinct compared schools in tray order: map markers and route colours follow this numbering.
   const comparedSchools = () => [...new Map(entries().map(({ school }) => [school.id, school])).values()];
-  const colorOf = (index: number) => COLORS[index % COLORS.length];
   const updateCompareScrollButtons = () => {
     const maxScroll = compareScroll.scrollWidth - compareScroll.clientWidth;
     compareScrollLeft.disabled = maxScroll <= 1 || compareScroll.scrollLeft <= 1;
@@ -432,7 +443,7 @@ export async function setupClassesView(context: Context) {
       const li = document.createElement("li");
       const number = order.indexOf(school.id);
       const badge = text("span", String(number + 1), "num");
-      badge.style.background = colorOf(number);
+      badge.style.background = comparisonColor(number);
       li.append(badge, text("span", `${school.name} - ${item.code ?? item.label}`, "tray-name"));
       if (item.tags.length) li.append(chips(item.tags.slice(0, 2), config));
       const time = selectedTravel().get(school.id);
@@ -451,9 +462,9 @@ export async function setupClassesView(context: Context) {
     }));
     for (const id of ["compare-open", "compare-travel", "tray-clear"]) el<HTMLButtonElement>(id).disabled = current.length === 0;
     context.map.setCompared(comparedSchools().flatMap((school, index) => school.lat !== null && school.lon !== null
-      ? [{ label: String(index + 1), title: school.name, color: colorOf(index), latitude: school.lat, longitude: school.lon }] : []));
+      ? [{ label: String(index + 1), title: school.name, color: comparisonColor(index), latitude: school.lat, longitude: school.lon }] : []));
     context.map.setRoutes(comparedSchools().flatMap((school, index) => routes.has(school.id)
-      ? [{ color: colorOf(index), coordinates: routes.get(school.id)! }] : []));
+      ? [{ color: comparisonColor(index), coordinates: routes.get(school.id)! }] : []));
   }
 
   function renderCompare(myPoints: number | null) {

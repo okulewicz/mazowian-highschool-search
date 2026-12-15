@@ -9,9 +9,9 @@ All notable changes to this project are documented here, following
 
 - Frontend comparison: selected classes persist in browser IndexedDB across
   reloads and remain removable/clearable; selection has no fixed six-class cap,
-  the tray and comparison table scroll internally, the table has explicit
-  left/right controls, and the current comparison exports to `.xlsx` with
-  notes, warnings and source URLs.
+  numbered colors no longer repeat after six entries, the tray and comparison
+  table scroll internally, the table has explicit left/right controls, and the
+  current comparison exports to `.xlsx` with notes, warnings and source URLs.
 - Versioned frontend image: Compose tags it
   `${COMPOSE_PROJECT_NAME}-frontend:${FRONTEND_VERSION:-latest}` and the image
   carries `org.opencontainers.image.revision` from `FRONTEND_REVISION` (default
