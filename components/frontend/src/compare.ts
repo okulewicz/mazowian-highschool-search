@@ -39,7 +39,9 @@ function comparisonLanguages(item: ClassView): string {
 // Margin of the user's points over last round's minimum; context, not a prediction.
 export function pointsMargin(myPoints: number | null | undefined, item: ClassView, historical = false): string | null {
   if (myPoints == null) return null;
-  if (item.threshold.min === null || (historical && item.threshold.scale !== 200)) return "brak progu do porównania";
+  if (item.threshold.min === null || (historical && (item.threshold.scale !== 200 || item.threshold.kind === null))) {
+    return "brak progu do porównania";
+  }
   const margin = Math.round((myPoints - item.threshold.min) * 10) / 10;
   const text = String(Math.abs(margin)).replace(".", ",");
   return margin >= 0 ? `${text} pkt powyżej zeszłorocznego minimum` : `${text} pkt poniżej zeszłorocznego minimum`;

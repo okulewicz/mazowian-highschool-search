@@ -194,6 +194,19 @@ test("all historical sources use the full cycle and do not compare or colour unk
   assert.match(table.warnings.join(" "), /Skala archiwalnych progów nie jest potwierdzona/);
 });
 
+test("historical point margins require a known threshold kind", () => {
+  const [school] = buildSchools([{ school_id: "unknown-kind-school", name: "LO" }], [{
+    school_id: "unknown-kind-school", class_id: "current", school_year: "2026/2027", id_status: "confirmed",
+    class_code: "A", min_points: null,
+  }, {
+    school_id: "unknown-kind-school", class_id: "unknown-kind-archive", school_year: "2025/2026", id_status: "confirmed",
+    min_points: 120, points_year: 2025, points_kind: null, points_scale: 200,
+    source: "other-official-archive", source_kind: "official_public",
+  }]);
+  const table = compareTable([{ school, item: school.historicalClasses[0] }], { myPoints: 150 });
+  assert.deepEqual(row(table, "Twoje punkty a próg"), ["brak progu do porównania"]);
+});
+
 test("colours: black below 100, soft green at 100, yellow at 150, red from 200 (clamped)", () => {
   assert.deepEqual(scoreStyle(99.9), { color: "#000000", background: null });
   assert.deepEqual(scoreStyle(100), { color: "hsl(130 65% 22%)", background: "hsl(130 75% 87%)" });
