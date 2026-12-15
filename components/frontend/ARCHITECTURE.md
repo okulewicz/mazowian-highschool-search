@@ -67,6 +67,20 @@ No project backend, accounts, or server-side project storage.
   Keep the validation file outside Git and place it directly in that directory;
   no other mounted files have a URL. The public HTTP endpoint must route this
   request to the frontend.
+- The frontend image includes an empty `/etc/nginx/tls.conf` by default, so
+  existing HTTP deployments are unchanged. Mount `nginx-tls.conf` at that path
+  to enable HTTPS on port 8443, and mount the certificate chain and private key
+  as `/run/secrets/tls_certificate` and `/run/secrets/tls_private_key`.
+  Neither secret belongs in an image, Git, or an Actions log. Publish only the
+  HTTPS port for TLS deployments; Nginx still listens on 8080 internally.
+  `docker-compose.release.yml` connects the GHCR images, runtime secrets and
+  the existing read-only data volume without exposing the HTTP port.
+  It masks the volume's school catalog with an empty read-only tmpfs by default.
+  The Node, Go, Playwright and Nginx build stages use digest-pinned base images.
+  The image labels the public code repository with
+  `org.mazowian.source_repository` and the commit with
+  `org.opencontainers.image.revision`. It omits `org.opencontainers.image.source`
+  to avoid automatically inheriting access from the public repository.
 - Address search (issue #24, implemented): the client queries the self-hosted
   `geocoder` through the same-origin `/geocode/` proxy only (nginx rewrites it
   to `http://geocoder:2322/api`, GET only, rate limited, 10 s timeout, access
@@ -121,11 +135,11 @@ browsing, a short readable comparison once chosen.
   notice and a separate voluntary author-support banner with a BuyCoffee link
   above the header; support must not be presented as a transaction. The footer
   links to sources and retains OSM attribution. The
-  data notice distinguishes synthetic data, unconfirmed terms and explicit
-  local-only restrictions; the exact obsolete owner-decision notice is treated
-  as unknown without changing the existing manifest. Source processing is shown
-  when supplied; detailed
-  source names and provenance remain in the sources panel. The header has the app title, "Skąd
+  data notice distinguishes synthetic data and explicit local-only restrictions.
+  Unknown source terms do not get a banner label; detailed terms, source names
+  and provenance remain in the sources panel. The exact obsolete owner-decision
+  notice is treated as unknown without changing the existing manifest. Source
+  processing is shown when supplied. The header has the app title, "Skąd
   dojeżdżasz?" (point A search) and arrival time; the
   arrival date is the oldest Tuesday within the current WTP feed's service
   bounds and is shown beside the time. Three columns that scroll
@@ -187,7 +201,11 @@ browsing, a short readable comparison once chosen.
   "Progi archiwalne" on the school row, with the intake year, threshold kind
   and original source. Records from `piaseczno-thresholds-*` stay in the archive
   even when the school has no published offer. They can be selected in the
-  comparison without affecting current-offer filters or threshold sorting.
+  comparison without affecting current-offer thresholds. Highest/lowest
+  threshold sorting falls back to the newest archive when the current offer has
+  no numeric minimum, using only the same comparable minima as the "Moje punkty"
+  filter; the collapsed school row shows that exact range and year, marking
+  unknown-scale values as approximate.
   Schools that have only archival records remain visible when no class filter is active.
 - The "Moje punkty" filter falls back to the newest historical threshold at
   school level only when the current offer has no numeric minimum. It does not
@@ -199,8 +217,11 @@ browsing, a short readable comparison once chosen.
   schools, even when the affected school is hidden. Known non-200 scales and
   unknown kinds remain incomparable. If the newest archive cannot be compared, keep the school visible and
   explain why. This includes schools with no current offer, without presenting
-  their archive as one. In a historical comparison, show the full admission
-  cycle; raw archive values with an unknown scale are not coloured as comparable.
+  their archive as one. Comparison rows use yearless "Próg min/med/max" labels
+  and show every selected threshold value. Older or unknown years are marked
+  with an asterisk and explained with the source year below the table; their
+  values remain raw and are not coloured as comparable when the scale is
+  unknown.
 - Directions (issue #45, classification v2; a proposal awaiting the owner, see
   the open-questions table). `config/profile-tags.json` (version 2, bundled by
   Vite, reviewed like data) holds:
@@ -251,18 +272,22 @@ browsing, a short readable comparison once chosen.
   table scrolls horizontally with visible left/right controls.
   "Porównaj obok siebie" opens the "Porównanie" tab: `src/compare.ts` builds rows school,
   district, class, direction, extended subjects/profession, class type,
-  language, bilingual, seats, three threshold rows "Próg <rok> min/med/max",
+  language, bilingual, seats, three yearless threshold rows "Próg min/med/max",
   "your points vs threshold" (when entered), school profile, commute, school
   year and source, with a link to the class record's source URL when available.
   The threshold rows hold numbers only (Polish decimal comma):
   "—" when a value is missing (never 0) and "*" when a footnote below the table
-  explains it. The year is the newest threshold year among the compared classes
-  with numbers; a class with another or unknown year shows "—*" and its full
-  threshold text in a footnote, never under that year. Source notes go to the
-  footnotes too (a note prefixed `min:`/`median:`/`max:` marks only that row).
-  Footnotes also list the threshold kind per column and the missing-threshold
-  notice with the issue #121 link; a visible legend explains the colours, so
-  nothing depends on hover. Colours (`scoreStyle`): black text below 100 points;
+  explains it. The newest identifiable threshold year among compared classes
+  with numbers provides context, but values stay in their own columns and are
+  never moved, hidden, or normalized. Older or unknown-year values keep their
+  raw numbers with an asterisk and a footnote giving the source year or stating
+  that it cannot be established; a missing number stays "—". Archive values and
+  older or unknown-year values are coloured as comparable only when their scale
+  is explicitly 200. Source notes go to the footnotes too (a note prefixed
+  `min:`/`median:`/`max:` marks only that row). Footnotes also list the threshold
+  kind per column and the missing-threshold notice with the issue #121 link; a
+  visible legend explains the colours, so nothing depends on hover. Colours
+  (`scoreStyle`): black text below 100 points;
   from 100 to 200 a soft background with dark text, green (100) - yellow (150) -
   red (200), clamped above 200 on the 200-point scale; values above 200 without
   a known 200-point scale (`points_scale: null`, e.g. extra tests) keep their raw

@@ -31,6 +31,14 @@ Package each implemented component as a container or document its designated
 process. Do not add pretend Dockerfiles or successful no-op service commands
 before there is an implementation to run.
 
+## Release infrastructure
+
+The owner selected a Dockerized self-hosted GitHub Actions runner beside the
+local Docker installation for automated image releases. `local-runner` is
+trusted release infrastructure, not a school-data or user-facing service. Its
+implementation, boundary and security requirements are in
+[its brief](components/local-runner/ARCHITECTURE.md).
+
 ## Intended data flow
 
 ```text
@@ -197,6 +205,10 @@ Technical details within the agreed boundaries remain Copilot's responsibility.
 | Where should the interface disclose that address searches and route coordinates are sent to the application's services? | Answered 15 Dec 2026: keep this disclosure in the expandable sources section, rather than adding it beside the origin field. |
 | Is browser-local storage sufficient, or must the app also work offline? What project-size limits are expected? | Partly answered: the owner requires the selected comparison, point A and successful school routes to survive reload in browser-local storage. Offline operation and size limits for future full projects remain open. |
 | Where will public catalogs, routing, refresh jobs, and graph builds be hosted, and with what resource budget? | First deploy locally using Docker Compose, with the frontend reachable from the local subnet. Future cloud hosting, public catalogs, and resource budget remain open. |
+| What access should the GHCR release images have? | Answered 15 Dec 2026: private images; include school data only when each source's redistribution rights have been verified and retain attribution. Secrets remain outside images. |
+| How should GHCR releases access the local Docker data? | Answered 15 Dec 2026: use a self-hosted GitHub Actions runner beside the local Docker installation and document its architecture. |
+| How should the Dockerized release runner be isolated from untrusted workflows in this public repository? | Answered 15 Dec 2026: register it only with a separate private release repository restricted to trusted people; the runner uses the existing local Docker installation. |
+| How should private release jobs be approved when GitHub Free cannot enforce required environment reviewers for the private repository? | Answered 15 Dec 2026: the operator checks and manually initiates each release without a paid plan. GitHub does not enforce a separate environment approval; only trusted people may access the private release repository and host. |
 
 ## Suggested implementation order
 

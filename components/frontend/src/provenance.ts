@@ -61,11 +61,8 @@ export function dataLabel(manifest: unknown): string | null {
   if (!file) return null;
   if (file.demo === true) return "Dane demonstracyjne (syntetyczne): szkoły i progi są nieprawdziwe.";
   const legacySources = schoolSources(manifest);
-  if ((legacyOwnerRestriction(manifest) && legacySources.length > 0
-      && legacySources.every((source) => legacySourceIds.has(source.id) && source.distribution === null))
-      || ("distribution" in file && file.distribution === null)) {
-    return "Warunki ponownego użycia danych szkolnych są niepotwierdzone.";
-  }
+  if (legacyOwnerRestriction(manifest) && legacySources.length > 0
+      && legacySources.every((source) => legacySourceIds.has(source.id) && source.distribution === null)) return null;
   if (file.distribution !== "local-only") return null;
   return "Dane lokalne, tylko do użytku lokalnego.";
 }

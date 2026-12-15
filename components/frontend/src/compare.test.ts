@@ -30,9 +30,9 @@ test("side-by-side rows: thresholds with kind, profile, languages, bilingual, se
   const table = compareTable([{ ...first, travel: { transit: { minutes: 40 }, bike: { minutes: 20 } } }, second]);
   assert.equal(table.headers.length, 2);
   assert.deepEqual(row(table, "Szkoła"), ["Liceum Testowe nr 1", "Liceum Testowe nr 1"]);
-  assert.deepEqual(row(table, "Próg 2026 min"), ["150,5", "—"]);
-  assert.deepEqual(row(table, "Próg 2026 med"), ["171,25", "—"]);
-  assert.deepEqual(row(table, "Próg 2026 max"), ["190", "—"]);
+  assert.deepEqual(row(table, "Próg min"), ["150,5", "—"]);
+  assert.deepEqual(row(table, "Próg med"), ["171,25", "—"]);
+  assert.deepEqual(row(table, "Próg max"), ["190", "—"]);
   assert.equal(table.rows.some((item) => item.label === "Próg"), false);
   assert.equal(table.missingThreshold, true);
   assert.deepEqual(table.notes, ["Rodzaj progu: zakwalifikowanych (kolumna 1)."]);
@@ -126,9 +126,9 @@ const thresholdCells = (table: ReturnType<typeof compareTable>) =>
 test("threshold rows: min, med and max numbers only, missing max is a dash, never 0", () => {
   const onlyMin = entry("unknown-school-9", "c-orphan-2026");
   assert.deepEqual(thresholdCells(compareTable([entry("wola-liceum-testowe-1", "c-1a-2026"), onlyMin])), [
-    ["Próg 2026 min", ["150,5", "140"], [150.5, 140]],
-    ["Próg 2026 med", ["171,25", "—"], [171.25, null]],
-    ["Próg 2026 max", ["190", "—"], [190, null]],
+    ["Próg min", ["150,5", "140"], [150.5, 140]],
+    ["Próg med", ["171,25", "—"], [171.25, null]],
+    ["Próg max", ["190", "—"], [190, null]],
   ]);
 });
 
@@ -145,19 +145,43 @@ test("an asterisk marks source notes, per statistic when the note names it, with
 test("values above the 200-point scale keep their raw numbers and note but are not coloured as comparable", () => {
   const table = compareTable([withThreshold({ min: 590, median: 670, max: 830, scale: null, note: "powyżej 200 pkt: skala nieznana" })]);
   assert.deepEqual(thresholdCells(table), [
-    ["Próg 2026 min", ["590*"], [null]], ["Próg 2026 med", ["670*"], [null]], ["Próg 2026 max", ["830*"], [null]],
+    ["Próg min", ["590*"], [null]], ["Próg med", ["670*"], [null]], ["Próg max", ["830*"], [null]],
   ]);
   assert.match(table.notes.join(" "), /powyżej 200 pkt: skala nieznana/);
-  assert.deepEqual(thresholdCells(compareTable([withThreshold({ max: 205 })]))[2], ["Próg 2026 max", ["205"], [205]]);
+  assert.deepEqual(thresholdCells(compareTable([withThreshold({ max: 205 })]))[2], ["Próg max", ["205"], [205]]);
 });
 
-test("another year's or an unknown year's threshold is not shown under the newest year", () => {
+test("older and unknown-year thresholds stay visible and are marked in the yearless rows", () => {
   const old = withThreshold({ year: "2025", min: 120, median: 150, max: 180 });
-  const table = compareTable([entry("wola-liceum-testowe-1", "c-1a-2026"), old, withThreshold({ year: null })]);
-  assert.deepEqual(thresholdCells(table).map(([, cells]) => cells), [["150,5", "—*", "—*"], ["171,25", "—*", "—*"], ["190", "—*", "—*"]]);
-  assert.match(table.notes[1], /^\* Kolumna 2 .*próg z roku 2025, więc nie wpisano go w wiersze 2026\. Próg zakwalifikowanych 2025: min 120/);
-  assert.match(table.notes[2], /^\* Kolumna 3 .*rok progu nieznany, więc nie wpisano go w wiersze 2026\./);
-  assert.equal(compareTable([withThreshold({ year: "2025" })]).rows.some((item) => item.label === "Próg 2025 min"), true);
+  const unknownYear = withThreshold({ year: null, min: 130, median: null, max: 160 });
+  const table = compareTable([entry("wola-liceum-testowe-1", "c-1a-2026"), old, unknownYear]);
+  assert.deepEqual(thresholdCells(table), [
+    ["Próg min", ["150,5", "120*", "130*"], [150.5, 120, 130]],
+    ["Próg med", ["171,25", "150*", "—"], [171.25, 150, null]],
+    ["Próg max", ["190", "180*", "160*"], [190, 180, 160]],
+  ]);
+  assert.match(table.notes[1], /^\* Kolumna 2 .*próg z roku 2025 jest starszy od najnowszego dostępnego w porównaniu; wartości pokazano/);
+  assert.match(table.notes[2], /^\* Kolumna 3 .*rok progu jest nieznany; pokazano wartości/);
+  assert.equal(compareTable([withThreshold({ year: "2025" })]).rows.some((item) => item.label === "Próg min"), true);
+});
+
+test("year formats for the same intake cycle are not marked as older", () => {
+  const shortCycle = withThreshold({ year: "2025/26", min: 125, median: null, max: null });
+  const singleYear = withThreshold({ year: "2025", min: 130, median: null, max: null });
+  const olderCycle = withThreshold({ year: "2024/2025", min: 110, median: null, max: null });
+  const table = compareTable([shortCycle, singleYear, olderCycle]);
+  assert.deepEqual(thresholdCells(table)[0], ["Próg min", ["125", "130", "110*"], [125, 130, 110]]);
+  assert.match(table.warnings.join(" "), /różnych lat/);
+  assert.match(table.notes.join(" "), /2024\/2025 jest starszy/);
+});
+
+test("older non-archive values with an unknown scale stay raw and uncoloured", () => {
+  const newest = withThreshold({ year: "2026", min: 150, scale: 200 });
+  const older = withThreshold({ year: "2025", min: 120, scale: null });
+  const table = compareTable([newest, older]);
+  assert.deepEqual(thresholdCells(table)[0], ["Próg min", ["150", "120*"], [150, null]]);
+  assert.match(table.notes.join(" "), /Kolumna 2 .*skala nieznana lub nieporównywalna.*bez przeliczenia ani koloru porównawczego/);
+  assert.match(table.warnings.join(" "), /Skala starszych lub nieznanych progów.*nie są kolorowane/);
 });
 
 test("Piaseczno archive comparisons show the full cycle and leave unknown-scale values uncoloured", () => {
@@ -168,11 +192,35 @@ test("Piaseczno archive comparisons show the full cycle and leave unknown-scale 
   }]);
   const table = compareTable([{ school, item: school.historicalClasses[0] }]);
   assert.deepEqual(thresholdCells(table), [
-    ["Próg 2024/2025 min", ["120"], [null]],
-    ["Próg 2024/2025 med", ["—"], [null]],
-    ["Próg 2024/2025 max", ["—"], [null]],
+    ["Próg min", ["120"], [null]],
+    ["Próg med", ["—"], [null]],
+    ["Próg max", ["—"], [null]],
   ]);
   assert.match(table.warnings.join(" "), /surowe wartości nie są przeliczane ani kolorowane/);
+});
+
+test("a selected Piaseczno archive stays separate and visible beside a newer Warsaw class", () => {
+  const warsaw = entry("wola-liceum-testowe-1", "c-1a-2026");
+  const [piaseczno] = buildSchools([{ school_id: "piaseczno-archive", name: "LO Piaseczno", city: "Piaseczno" }], [{
+    school_id: "piaseczno-archive", class_id: "current", school_year: "2026/2027", id_status: "confirmed",
+    class_code: "A", min_points: null,
+  }, {
+    school_id: "piaseczno-archive", class_id: "archive", school_year: "2024/2025", id_status: "confirmed",
+    min_points: 120, points_year: 2024, points_kind: "zakwalifikowani", points_scale: null,
+    source: "piaseczno-thresholds-county", source_kind: "official_public",
+  }]);
+  const selectedArchive = piaseczno.historicalClasses[0];
+  const table = compareTable([warsaw, { school: piaseczno, item: selectedArchive }]);
+  assert.deepEqual(thresholdCells(table), [
+    ["Próg min", ["150,5", "120*"], [150.5, null]],
+    ["Próg med", ["171,25", "—"], [171.25, null]],
+    ["Próg max", ["190", "—"], [190, null]],
+  ]);
+  assert.equal(piaseczno.classes[0].threshold.min, null);
+  assert.equal(selectedArchive.schoolYear, "2024/2025");
+  assert.match(table.notes.join(" "), /2024\/2025 jest starszy/);
+  assert.match(table.warnings.join(" "), /różnych lat/);
+  assert.match(table.warnings.join(" "), /skala archiwalnych progów/i);
 });
 
 test("all historical sources use the full cycle and do not compare or colour unknown-scale values", () => {
@@ -186,9 +234,9 @@ test("all historical sources use the full cycle and do not compare or colour unk
   }]);
   const table = compareTable([{ school, item: school.historicalClasses[0] }], { myPoints: 150 });
   assert.deepEqual(thresholdCells(table), [
-    ["Próg 2025/2026 min", ["120"], [null]],
-    ["Próg 2025/2026 med", ["—"], [null]],
-    ["Próg 2025/2026 max", ["—"], [null]],
+    ["Próg min", ["120"], [null]],
+    ["Próg med", ["—"], [null]],
+    ["Próg max", ["—"], [null]],
   ]);
   assert.deepEqual(row(table, "Twoje punkty a próg"), ["brak progu do porównania"]);
   assert.match(table.warnings.join(" "), /Skala archiwalnych progów nie jest potwierdzona/);

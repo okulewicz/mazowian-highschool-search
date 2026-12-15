@@ -1,0 +1,13 @@
+This image contains an OpenStreetMap-derived Photon search index.
+
+Attribution: © OpenStreetMap contributors, under ODbL 1.0; Geofabrik GmbH
+processing. The index source URL, edition, retrieval time, source checksum,
+and index checksum are recorded in /opt/photon/index/manifest.json.
+
+The index is made available under the Open Database License (ODbL) 1.0:
+https://opendatacommons.org/licenses/odbl/1-0/
+OpenStreetMap attribution information:
+https://www.openstreetmap.org/copyright
+
+Photon is distributed under Apache License 2.0:
+https://www.apache.org/licenses/LICENSE-2.0
