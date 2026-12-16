@@ -5,6 +5,14 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-16
+
+### Fixed
+
+- The column collapse buttons sit in dedicated side rails instead of overlapping the
+  results title, and collapsing the right column no longer widens the page or
+  produces double scrollbars (#171).
+
 ## [1.2.0] - 2026-12-16
 
 ### Added
