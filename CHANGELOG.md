@@ -17,6 +17,11 @@ All notable changes to this project are documented here, following
 
 - Record that release locks require a pull request and manual merge in the
   private release repository.
+- Record the decision to prepare an isolated transport candidate without Polish
+  Trains, and document the verified WTP terms and the remaining freshness and
+  processing-disclosure gaps; add the ZTM terms link and processing statement
+  to WTP-enabled source configurations for a future refresh; keep the active
+  graph unchanged.
 
 ### Fixed
 

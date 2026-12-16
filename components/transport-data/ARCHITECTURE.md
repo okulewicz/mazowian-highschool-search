@@ -2,21 +2,30 @@
 
 Status: local refresh, tile generation and scheduling implemented; regional
 operation and rollback remain unverified. OSM-derived tiles and data may be
-redistributed with ODbL attribution and share-alike; WTP terms and the
-conditions for Polish Trains require separate review (regional feeds: see below).
+redistributed with ODbL attribution and share-alike. WTP's public-results
+permission and conditions were reviewed on 15 Dec 2026; compliance by this
+prototype remains unverified (issue #29). Polish Trains has separate
+conditions and its PLK processing notification remains unsent (issue #30).
 Read [the main architecture](../../ARCHITECTURE.md) first.
 
 The owner approved local use of WTP Warsaw, WKD, and Polish Trains GTFS from
-mkuran.pl, and requested weekly map-data updates. That earlier decision does not
-itself establish redistribution rights or impose a `local-only` label on other
-sources. Self-hosted map tiles are
-generated from the Geofabrik snapshot for the frontend.
-The `docker-compose.wkd.yml` configuration uses only OSM and CC0
-WKD data; the default configuration also includes the regional feeds below. The separate `docker-compose.wtp.yml` adds WTP for local use at the
-owner's direction; the detailed ZTM terms were unavailable (HTTP 403). The
-separate `docker-compose.trains.yml` also adds Polish Trains at the owner's
-request. Provider terms include additional requirements beyond attribution;
-the prototype does not establish compliance or notify PKP PLK of processing.
+mkuran.pl, requested weekly map-data updates, and chose to exclude Polish
+Trains from a separate public-use candidate. This does not establish
+redistribution permission for other feeds or impose a `local-only` label on
+them. Self-hosted map tiles are generated from the Geofabrik snapshot for the
+frontend. The `docker-compose.wkd.yml` configuration uses only OSM and CC0
+WKD data; the default configuration also includes the regional feeds below.
+The separate `docker-compose.wtp.yml` adds WTP; `docker-compose.trains.yml`
+adds Polish Trains. The existing active graph and shared data volume are not
+replaced when preparing a no-Polish-Trains candidate.
+
+The local candidate was built from the existing transport snapshot with only
+`polish-trains` excluded, retaining `geofabrik-mazowieckie`, `wkd`, and
+`warsaw`. Its graph manifest matches those source IDs and checksums; OTP 2.10
+loaded it successfully and the graph health check verified its graph checksum.
+The candidate is in an isolated Docker volume and is not served by a frontend
+or scheduler. The cached WKD feed is expired, so retaining it does not provide
+current WKD service.
 
 ## Responsibility and boundary
 
@@ -173,6 +182,32 @@ Trains identifies PKP PLK and Koleje Mazowieckie as separate rights sources;
 the original index and GTFS compilation credit Mikołaj Kuranowski. Their
 terms include further requirements beyond listing attribution and must be
 reviewed before use or redistribution.
+
+WTP reuse conditions (reviewed 15 Dec 2026): the user manually reviewed the
+ZTM data-download terms page, whose §6 permits processing and public results
+in external applications subject to the conditions in §5; §5 assigns
+responsibility for processed information and requires current data. The ZTM
+BIP additionally requires the source, information creation and acquisition
+times, and processing to be disclosed. The mkuran.pl index requires exposing
+every entry in `attributions.txt` and identifies ODbL for bus shapes. Its
+current disclaimer says listed feeds should be current but are provided as-is
+without warranty.
+
+The active Warsaw snapshot was retrieved 13 Dec 2026, has `feed_version`
+`2026-12-13 00:15:24`, and its service calendar ends 12 Jan 2027. The full
+`attributions.txt` is preserved in the snapshot manifest's `feed_attributions`
+and rendered by the frontend; the checked entries name ZTM, Mikołaj
+Kuranowski, and OpenStreetMap contributors, including ODbL for bus shapes.
+However, `feed_version` is not copied into the manifest or shown as a creation
+time, no source modification time was recorded, and the WTP attribution does
+not explicitly describe this application's processing. The feed appears
+recent, but currentness is not established by its service dates alone. The
+cached WKD feed's service calendar ended 12 Dec 2026 and is expired. Do not
+claim that the public-use conditions are met; issue #29 remains open.
+The WTP-enabled source configurations now include the ZTM terms URL and an
+explicit processing/results statement in their attribution for a future
+refresh. The existing shared snapshot was not refreshed or modified, so its
+manifest and the isolated candidate still have the earlier metadata.
 
 Feed status (checked 13 Dec 2026): `mkuran.pl/gtfs/wkd.zip` was last modified
 12 Dec 2026 and its calendar ends on 12 Dec 2026, so WKD trips cannot be
