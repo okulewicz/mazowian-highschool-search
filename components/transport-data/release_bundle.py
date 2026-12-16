@@ -245,8 +245,10 @@ def validate_documents(paths, *, source_root=None, review=None):
         if not isinstance(declared_sources, list) or not set(declared_sources).issubset(school_sources):
             fail(f"unreviewed school source: {name}")
         for record in document["records"]:
-            if (not isinstance(record, dict) or not isinstance(record.get("source"), str)
-                    or record["source"] not in school_sources or record["source"] not in declared_sources):
+            # Records backed by several sources join their IDs with "; ".
+            parts = ([part.strip() for part in record["source"].split(";")]
+                     if isinstance(record, dict) and isinstance(record.get("source"), str) else [])
+            if not parts or any(part not in school_sources or part not in declared_sources for part in parts):
                 fail(f"unreviewed school record: {name}")
         documents[name] = document
     school_keys = {record["school_id"] for record in documents["schools.json"]["records"]}
