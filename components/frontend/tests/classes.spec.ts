@@ -710,6 +710,9 @@ test("column toggles sit in their own rails and collapsing does not widen the pa
   const left = await page.locator("#toggle-filters").boundingBox();
   const results = await page.locator("#schools").boundingBox();
   expect(left!.x + left!.width).toBeLessThanOrEqual(results!.x);
+  const right = await page.locator("#toggle-side").boundingBox();
+  const side = await page.locator(".side").boundingBox();
+  expect(right!.x).toBeGreaterThanOrEqual(side!.x + side!.width);
   expect(await noOverflow()).toBe(true);
   await page.getByRole("button", { name: "Ukryj mapę i porównanie" }).click();
   expect(await noOverflow()).toBe(true);
