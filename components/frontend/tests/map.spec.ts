@@ -90,10 +90,20 @@ test("schools at the same full address share a mixed icon and remain individuall
   await page.waitForTimeout(2000);
   await page.locator("#map canvas").click();
   const popup = page.locator(".maplibregl-popup");
+  await expect(popup).toContainText("Liceum Testowe nr 1");
+  await expect(popup).not.toContainText("Wspólny adres");
+  await expect(popup.locator("p")).toHaveCount(0);
+  const showClasses = popup.getByRole("button", { name: "Pokaż klasy" });
+  await expect(showClasses).toHaveCount(schools.records.length);
+  for (const school of schools.records) {
+    const entry = popup.locator(".map-popup-school").filter({ hasText: school.name });
+    await entry.getByRole("button", { name: "Pokaż klasy" }).click();
+    await expect(page.locator(`#schools-list [data-id="${school.school_id}"] summary`)).toBeFocused();
+  }
+  await page.getByRole("button", { name: "Powiększ mapę" }).click();
   await expect(popup).toContainText("Wspólny adres");
+  await expect(popup).toContainText("progi");
   await expect(popup.getByRole("button", { name: "Pokaż w tabeli" })).toHaveCount(3);
-  await popup.getByRole("button", { name: "Pokaż w tabeli" }).nth(1).click();
-  await expect(page.locator('#schools-list [data-id="wola-liceum-testowe-1"] summary')).toBeFocused();
   schools.records = schools.records.filter((school: { school_type: string }) => school.school_type !== "LO");
   classes.records = classes.records.filter((row: { school_id: string }) => row.school_id !== "wola-liceum-testowe-1");
   await page.reload();
@@ -101,7 +111,10 @@ test("schools at the same full address share a mixed icon and remain individuall
   await expect(legend.locator(".school-symbol")).toHaveCount(4);
   await page.waitForTimeout(2000);
   await page.locator("#map canvas").click();
-  await expect(popup.getByRole("button", { name: "Pokaż w tabeli" })).toHaveCount(2);
+  await expect(popup.getByRole("button", { name: "Pokaż klasy" })).toHaveCount(2);
+  await page.locator("#f-name").fill("Branżowa Szkoła I Stopnia Testowa nr 3");
+  await expect(page.locator("#schools-status")).toContainText("Szkoły: 1 z 2");
+  await expect(popup).toHaveCount(0);
 });
 
 test("uses a versioned archive and renders labels without remote glyphs", async ({ page }) => {

@@ -342,18 +342,30 @@ for (let mask = 1; mask < 1 << MAP_SCHOOL_TYPES.length; mask++) {
 }
 type PopupSchool = Pick<MapSchool, "id" | "name" | "detail">;
 let schoolPopup: maplibregl.Popup | null = null;
+let activeSchoolPopup: {
+  schools: PopupSchool[];
+  coordinates: [number, number];
+  followsCatalog: boolean;
+} | null = null;
 // One popup at a time, shared by map clicks and "focus on school" actions.
-function openSchoolPopup(schools: PopupSchool[], coordinates: [number, number]) {
+function openSchoolPopup(schools: PopupSchool[], coordinates: [number, number], followsCatalog = true) {
+  activeSchoolPopup = { schools, coordinates, followsCatalog };
+  const compact = !document.body.classList.contains("map-expanded");
   const box = document.createElement("div");
-  if (schools.length > 1) box.append(Object.assign(document.createElement("p"), {
+  if (!compact && schools.length > 1) box.append(Object.assign(document.createElement("p"), {
     textContent: "Wspólny adres; przynależność do zespołu nie jest potwierdzona.",
   }));
   for (const school of schools) {
-    box.append(Object.assign(document.createElement("strong"), { textContent: school.name }));
-    if (school.detail) box.append(Object.assign(document.createElement("p"), { textContent: school.detail }));
-    const show = Object.assign(document.createElement("button"), { type: "button", textContent: "Pokaż w tabeli", className: "secondary" });
+    const entry = compact ? document.createElement("div") : box;
+    if (compact) entry.className = "map-popup-school";
+    entry.append(Object.assign(document.createElement("strong"), { textContent: school.name }));
+    if (!compact && school.detail) entry.append(Object.assign(document.createElement("p"), { textContent: school.detail }));
+    const show = Object.assign(document.createElement("button"), {
+      type: "button", textContent: compact ? "Pokaż klasy" : "Pokaż w tabeli", className: "secondary",
+    });
     show.addEventListener("click", () => catalogClick?.(school.id));
-    box.append(show);
+    entry.append(show);
+    if (compact) box.append(entry);
   }
   schoolPopup?.remove();
   schoolPopup = new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(coordinates).setDOMContent(box).addTo(map);
@@ -390,6 +402,14 @@ const schoolMap = {
   setCatalog(points: MapSchool[]) {
     const groups = groupMapSchools(points);
     catalogGroups = groups;
+    if (activeSchoolPopup?.followsCatalog) {
+      const visibleIds = new Set(points.map(({ id }) => id));
+      if (activeSchoolPopup.schools.some(({ id }) => !visibleIds.has(id))) {
+        schoolPopup?.remove();
+        schoolPopup = null;
+        activeSchoolPopup = null;
+      }
+    }
     whenStyle(() => (map.getSource("catalog") as maplibregl.GeoJSONSource | undefined)?.setData({
       type: "FeatureCollection",
       features: groups.map(({ items, types, latitude, longitude }) => ({
@@ -424,7 +444,7 @@ const schoolMap = {
     map.resize();
     map.flyTo({ center: [longitude, latitude], zoom: SCHOOL_FOCUS_ZOOM });
     const group = catalogGroups.find(({ items }) => items.some((school) => school.id === id));
-    openSchoolPopup(group ? group.items : [{ id, name, detail: "" }], [longitude, latitude]);
+    openSchoolPopup(group ? group.items : [{ id, name, detail: "" }], [longitude, latitude], Boolean(group));
   },
   fit(points: Point[]) {
     const valid = points.filter(validPoint);
@@ -438,10 +458,12 @@ const schoolMap = {
 // The map is secondary on a desktop; it can be enlarged to fill the window.
 const mapToggle = byId<HTMLButtonElement>("map-toggle");
 mapToggle.addEventListener("click", () => {
+  const popupToRefresh = schoolPopup?.isOpen() ? activeSchoolPopup : null;
   const expanded = document.body.classList.toggle("map-expanded");
   mapToggle.textContent = expanded ? "Zmniejsz mapę" : "Powiększ mapę";
   mapToggle.setAttribute("aria-pressed", String(expanded));
   map.resize();
+  if (popupToRefresh) openSchoolPopup(popupToRefresh.schools, popupToRefresh.coordinates, popupToRefresh.followsCatalog);
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && document.body.classList.contains("map-expanded")) mapToggle.click();

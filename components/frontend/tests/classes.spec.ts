@@ -55,6 +55,44 @@ test("collapsed filters fit common desktop viewports without wrapping their labe
   }
 });
 
+test("comparison tray list uses surrounding vertical scrolling at every viewport size", async ({ page }) => {
+  const classes = JSON.parse(await fixture("classes"));
+  const template = classes.records.find((row: { class_id: string }) => row.class_id === "c-1a-2026");
+  classes.records.push(...Array.from({ length: 6 }, (_, index) => ({
+    ...template,
+    class_id: `tray-overflow-${index}`,
+    class_label_raw: `Profil dodatkowy ${index + 1}`,
+    class_code: `T${index + 1}`,
+  })));
+  await page.route("**/data/classes.json", (route) => route.fulfill({ json: classes }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+
+  await expect(page.locator("#schools-status")).toContainText("Szkoły:");
+  const options = page.getByLabel(/^Porównaj:/);
+  const optionCount = await options.count();
+  expect(optionCount).toBeGreaterThan(8);
+  for (let index = 0; index < optionCount; index++) await options.nth(index).check();
+
+  const list = page.locator("#tray-list");
+  await expect(list.locator("li")).toHaveCount(optionCount);
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 }]) {
+    await page.setViewportSize(viewport);
+    const metrics = await list.evaluate((element) => ({
+      height: element.getBoundingClientRect().height,
+      scrollHeight: element.scrollHeight,
+      clientHeight: element.clientHeight,
+      maxHeight: getComputedStyle(element).maxHeight,
+      overflowY: getComputedStyle(element).overflowY,
+    }));
+    expect(metrics.height).toBeGreaterThan(256);
+    expect(metrics.scrollHeight).toBe(metrics.clientHeight);
+    expect(metrics.maxHeight).toBe("none");
+    expect(metrics.overflowY).toBe("visible");
+  }
+});
+
 test("map fits the active list or comparison together with the origin", async ({ page }) => {
   await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
   await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
