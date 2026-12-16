@@ -38,7 +38,7 @@ label.compact { margin: 0; min-width: 11rem; }
 #from-results button, #to-results button { margin-top: .2rem; text-align: left; background: #e3eaed; color: #172033; }
 
 /* Desktop: filters | school table | map and comparison tray. Each column scrolls on its own. */
-.layout { --col-left: 290px; --col-right: 390px; flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: 1.6rem var(--col-left) minmax(0, 1fr) var(--col-right) 1.6rem; }
+.layout { --col-left: 290px; --col-right: 390px; background: white; flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: 1.6rem var(--col-left) minmax(0, 1fr) var(--col-right) 1.6rem; }
 .layout > .filters { grid-column: 2; grid-row: 1; }
 .layout > .results { grid-column: 3; grid-row: 1; }
 .layout > .side { grid-column: 4; grid-row: 1; }
