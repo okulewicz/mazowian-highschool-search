@@ -15,11 +15,13 @@ export type TagConfig = {
   subjects: Record<string, { name: string }>; aliases: Record<string, string>; directions: Direction[];
   // Exact profession name (folded) -> directions; keywords of the directions are the fallback.
   professions: Record<string, string[]>;
+  // Folded label keyword -> direction; a supplement to the subject rules (issue #166).
+  labelKeywords: Record<string, string>;
   languages: Record<string, string>; markers: Record<string, string>;
 };
 export const EMPTY_TAG_CONFIG: TagConfig = {
   tags: [OTHER_DIRECTION], labels: { [OTHER_DIRECTION]: OTHER_DIRECTION }, hints: {}, subjects: {}, aliases: {}, directions: [],
-  professions: {}, languages: {}, markers: {},
+  professions: {}, labelKeywords: {}, languages: {}, markers: {},
 };
 
 export const subjectCode = (text: string): string => fold(text).replace(/[^a-z0-9]/g, "");
@@ -63,13 +65,18 @@ export function parseTagConfig(value: unknown): TagConfig {
   for (const [name, value] of Object.entries((file.professions_map ?? {}) as Record<string, unknown>)) {
     professions[fold(name)] = list(value, `zawód ${name}`).map((id) => ids.includes(id) ? id : fail(`zawód ${name}`));
   }
+  const labelKeywords: Record<string, string> = {};
+  for (const [keyword, target] of Object.entries((file.label_keywords ?? {}) as Record<string, unknown>)) {
+    const id = typeof target === "string" && ids.includes(target) && fold(keyword) ? target : fail(`słowo kluczowe ${keyword}`);
+    labelKeywords[fold(keyword)] = id;
+  }
   const texts = (value: unknown, where: string) => Object.fromEntries(Object.entries((value ?? {}) as Record<string, unknown>)
     .map(([key, text]) => [key, typeof text === "string" ? text : fail(where)]));
   return {
     tags: [...ids, OTHER_DIRECTION],
     labels: Object.fromEntries([...directions.map((d) => [d.id, d.label]), [OTHER_DIRECTION, "inny / ogólny"]]),
     hints: Object.fromEntries(directions.map((d) => [d.id, d.hint])),
-    subjects, aliases, directions, professions,
+    subjects, aliases, directions, professions, labelKeywords,
     languages: Object.fromEntries(Object.entries(texts(file.languages, "języki")).map(([key, name]) => [fold(key), name])),
     markers: texts(file.language_markers, "oznaczenia języków"),
   };
@@ -121,7 +128,7 @@ function ruleMatches(rule: Rule, codes: string[]): boolean {
 // Directions of one class, in configured order. Unknown inputs (no subjects, type or
 // profession) give no direction; known inputs that match nothing give OTHER_DIRECTION.
 export function classTags(
-  config: TagConfig, subjects: string[] | null, classType: string | null, profession: string | null = null,
+  config: TagConfig, subjects: string[] | null, classType: string | null, profession: string | null = null, label: string | null = null,
 ): string[] {
   const codes = canonicalSubjects(config, subjects);
   const job = profession ? fold(profession) : "";
@@ -133,6 +140,8 @@ export function classTags(
   for (const d of config.directions) {
     if (type && d.classTypes.includes(type)) found.add(d.id);
   }
+  const text = label ? fold(label) : "";
+  for (const [keyword, id] of Object.entries(config.labelKeywords)) if (text.includes(keyword)) found.add(id);
   if (profession) for (const id of professionTags(config, profession)) found.add(id);
   const ordered = config.tags.filter((id) => found.has(id));
   if (!ordered.length && ((codes !== null && codes.length > 0) || job)) return [OTHER_DIRECTION];

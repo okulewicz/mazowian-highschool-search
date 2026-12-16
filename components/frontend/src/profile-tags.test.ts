@@ -26,7 +26,11 @@ test("rejects a malformed configuration", () => {
 });
 
 test("directions come from subject combinations; broad ones only when nothing specific matches", () => {
-  assert.deepEqual(classTags(config, ["mat", "fiz", "ang"], null), ["politechniczny"]);
+  assert.deepEqual(classTags(config, ["mat", "fiz", "ang"], null), ["politechniczny", "matematyczny"]);
+  assert.deepEqual(classTags(config, ["mat", "fiz"], null, null, "1AB - (O) - mat, fiz (ang - hisz, niem)"), ["politechniczny", "matematyczny"]);
+  assert.deepEqual(classTags(config, ["ang", "pol"], null, null, "B1 - artystyczna - ogólnodostępny"), ["artystyczny"]);
+  assert.deepEqual(classTags(config, ["mat", "inf", "ang"], null, null, "Klasa MATEX"), ["informatyczny", "matematyczny"]);
+  assert.deepEqual(classTags(config, ["ang", "pol"], null, null, "A - Mundurowa"), ["mundurowy"]);
   assert.deepEqual(classTags(config, ["mat", "inf", "ang"], null), ["informatyczny"]);
   assert.deepEqual(classTags(config, ["biol", "chem", "ang"], null), ["medyczny"]);
   assert.deepEqual(classTags(config, ["biologia", "geografia", "język angielski"], null), ["przyrodniczy"]);
@@ -36,7 +40,7 @@ test("directions come from subject combinations; broad ones only when nothing sp
   assert.deepEqual(classTags(config, ["pol", "his", "wos"], null), ["humanistyczny", "spoleczny"]);
   assert.deepEqual(classTags(config, ["pol", "ang", "hisz"], null), ["jezykowy"]);
   assert.deepEqual(classTags(config, ["hszt", "pol", "ang"], null), ["humanistyczny", "artystyczny"]);
-  assert.deepEqual(classTags(config, ["mat", "fiz", "ang"], "sportowy"), ["politechniczny", "sportowy"]);
+  assert.deepEqual(classTags(config, ["mat", "fiz", "ang"], "sportowy"), ["politechniczny", "matematyczny", "sportowy"]);
   assert.deepEqual(classTags(config, ["mat", "geo"], "dwujezyczny"), ["ekonomiczny", "jezykowy"]);
 });
 

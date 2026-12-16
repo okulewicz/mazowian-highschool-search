@@ -5,6 +5,15 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-16
+
+### Fixed
+
+- Classes with only mathematics, or mathematics and physics, extended now also
+  get the "matematyczny" direction; the class label keywords "artystyczn",
+  "matex", "mundurow" and "sportow" add their directions (e.g. Plater
+  "B1 - artystyczna" is no longer only "inny / ogólny") (#166).
+
 ## [1.0.1] - 2026-12-16
 
 ### Changed

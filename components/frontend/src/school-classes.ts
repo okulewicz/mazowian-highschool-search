@@ -137,7 +137,7 @@ function classView(record: Record<string, unknown>, type: SchoolType | null, ind
     profile, languages, bilingual, bilingualLanguage,
     profession: vocational ? str(record.profession) ?? str(record.profession_raw) : null,
     subjects: known, subjectCodes: codes, subjectNames: names,
-    tags: classTags(config, known, str(record.class_type), vocational ? str(record.profession) ?? str(record.profession_raw) : null),
+    tags: classTags(config, known, str(record.class_type), vocational ? str(record.profession) ?? str(record.profession_raw) : null, str(record.class_label_raw)),
     groups: positive(record.groups_count), seats: positive(record.seats), threshold: threshold(record),
     sourceUrl: safeUrl(record.source_url), retrievedAt: str(record.retrieved_at),
     source: str(record.source), sourceKind: str(record.source_kind),
