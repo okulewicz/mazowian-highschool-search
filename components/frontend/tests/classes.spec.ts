@@ -678,3 +678,24 @@ test("reports IndexedDB read and write failures visibly", async ({ page }) => {
   await page.getByLabel("Porównaj: 1A - (O) - mat, geo, ang (ang - niem)", { exact: true }).check();
   await expect(page.locator("#comparison-storage-status")).toContainText("Nie udało się zapisać porównania");
 });
+
+test("the filters and the map columns collapse independently and the choice is remembered", async ({ page }) => {
+  await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
+  await page.route("**/data/manifest.json", (route) => route.fulfill({ json: { version: "v1", demo: true, source_details: [] } }));
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/");
+  await expect(page.locator(".filters")).toBeVisible();
+  await expect(page.locator(".side")).toBeVisible();
+  await page.getByRole("button", { name: "Ukryj filtry" }).click();
+  await expect(page.locator(".filters")).toBeHidden();
+  await expect(page.locator(".side")).toBeVisible();
+  await page.getByRole("button", { name: "Ukryj mapę i porównanie" }).click();
+  await expect(page.locator(".side")).toBeHidden();
+  await page.reload();
+  await expect(page.locator(".filters")).toBeHidden();
+  await expect(page.locator(".side")).toBeHidden();
+  await page.getByRole("button", { name: "Pokaż filtry" }).click();
+  await expect(page.locator(".filters")).toBeVisible();
+  await expect(page.locator(".side")).toBeHidden();
+});

@@ -28,7 +28,9 @@
       <small id="arrival-date-note" class="muted" aria-live="polite">Ustalam datę na podstawie rozkładów WTP…</small>
     </header>
     <main class="layout">
-      <aside class="filters panel" aria-labelledby="filters-title">
+      <button type="button" id="toggle-filters" class="col-toggle col-toggle-left" aria-controls="filters-panel" aria-expanded="true" aria-label="Ukryj filtry">‹</button>
+      <button type="button" id="toggle-side" class="col-toggle col-toggle-right" aria-controls="side-panel" aria-expanded="true" aria-label="Ukryj mapę i porównanie">›</button>
+      <aside id="filters-panel" class="filters panel" aria-labelledby="filters-title">
         <h2 id="filters-title">Filtry</h2>
         <form id="schools-filters" autocomplete="off">
           <label>Nazwa lub ulica szkoły <input id="f-name" type="search" maxlength="100"></label>
@@ -130,7 +132,7 @@
         </section>
         <div id="schools-list" role="tabpanel" aria-labelledby="tab-list"></div>
       </section>
-      <aside class="side panel" aria-label="Mapa i porównanie">
+      <aside id="side-panel" class="side panel" aria-label="Mapa i porównanie">
         <h2 id="map-title" class="sr-only">Mapa dojazdu</h2>
         <div id="map-wrap">
           <button type="button" id="map-toggle" class="secondary map-toggle" aria-pressed="false">Powiększ mapę</button>

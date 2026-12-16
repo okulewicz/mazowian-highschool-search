@@ -38,7 +38,14 @@ label.compact { margin: 0; min-width: 11rem; }
 #from-results button, #to-results button { margin-top: .2rem; text-align: left; background: #e3eaed; color: #172033; }
 
 /* Desktop: filters | school table | map and comparison tray. Each column scrolls on its own. */
-.layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 290px minmax(0, 1fr) 390px; }
+.layout { --col-left: 290px; --col-right: 390px; position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: var(--col-left) minmax(0, 1fr) var(--col-right); }
+.layout.filters-collapsed { --col-left: 0px; }
+.layout.side-collapsed { --col-right: 0px; }
+.layout.filters-collapsed .filters, .layout.side-collapsed .side { visibility: hidden; padding: 0; overflow: hidden; border: 0; }
+.col-toggle { position: absolute; top: .5rem; z-index: 5; width: 1.6rem; height: 2rem; padding: 0; line-height: 1; background: white; color: #172033; border: 1px solid var(--line); }
+.col-toggle-left { left: var(--col-left); transform: translateX(-100%); }
+.col-toggle-right { right: var(--col-right); transform: translateX(100%); }
+.filters-collapsed .col-toggle-left, .side-collapsed .col-toggle-right { transform: none; }
 .panel { padding: .9rem 1rem; overflow: auto; background: white; min-height: 0; }
 .filters { border-right: 1px solid var(--line); }
 .filters h2 { margin-bottom: .35rem; }
@@ -161,11 +168,15 @@ body.map-expanded .map-toggle { left: 1rem; top: 1rem; }
 
 /* Narrow screens: one column; the map comes first and the table rows stack. */
 @media (max-width: 1100px) {
-  .layout { grid-template-columns: 260px minmax(0, 1fr) minmax(220px, 30%); }
+  .layout { --col-left: 260px; --col-right: max(220px, 30%); }
+  .layout.side-collapsed { --col-right: 0px; }
+  .layout.filters-collapsed { --col-left: 0px; }
 }
 @media (max-width: 760px) {
   body { height: auto; }
   .layout { display: flex; flex-direction: column; }
+  .col-toggle { display: none; }
+  .layout.filters-collapsed .filters, .layout.side-collapsed .side { visibility: visible; padding: .9rem 1rem; overflow: visible; }
   .panel { overflow: visible; }
   .side { order: -1; border-left: 0; border-top: 1px solid var(--line); }
   #map { height: 50vh; }
