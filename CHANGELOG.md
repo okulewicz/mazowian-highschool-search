@@ -5,6 +5,8 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-16
+
 ### Added
 
 - Persistent local release-runner mode that reuses protected runner registration
@@ -17,41 +19,6 @@ All notable changes to this project are documented here, following
   It is not yet integrated with release Compose or image publishing.
 - Verified repeat restores and an opt-in geocoder image manifest check for
   future digest-pinned release deployments.
-
-### Changed
-
-- The private release runner remains online and automatically accepts an
-  eligible manually dispatched workflow; it no longer waits for local queue
-  inspection or a separate per-run approval. GitHub Free cannot enforce a
-  separate environment reviewer gate, so repository and host access remain
-  restricted to trusted people.
-- Record that release locks require a pull request and manual merge in the
-  private release repository.
-- Record the decision to prepare an isolated transport candidate without Polish
-  Trains, and document the verified WTP terms and the remaining freshness and
-  processing-disclosure gaps; add the ZTM terms link and processing statement
-  to WTP-enabled source configurations for a future refresh; keep the active
-  graph unchanged.
-
-### Fixed
-
-- Require reviewed source IDs on every released school and class record, plus
-  source-specific license and attribution metadata.
-- Reject release data with missing transport or geocoder provenance,
-  licensing or attribution metadata.
-- Keep private review records out of release bundles and retain only a
-  restricted, expiry-bound publisher attestation.
-- Prevent the release frontend from exposing an existing local school catalog
-  through the shared data volume by default.
-- Validate the resolved runner-token path and recheck the opened file before
-  copying it.
-- Reject carriage returns in registration tokens and require the complete
-  persistent runner credential set before reusing a registration.
-
-## [1.0.0] - 2026-12-16
-
-### Added
-
 - A Dockerized, ephemeral local release runner restricted to the private
   release repository, with a launcher that removes its temporary token copy.
 - An optional frontend HTTPS configuration that reads the certificate chain
@@ -276,8 +243,18 @@ All notable changes to this project are documented here, following
 
 ### Changed
 
-- Require manual operator review before starting a release runner; GitHub Free
-  does not enforce a separate approval for the private release repository.
+- The private release runner remains online and automatically accepts an
+  eligible manually dispatched workflow; it no longer waits for local queue
+  inspection or a separate per-run approval. GitHub Free cannot enforce a
+  separate environment reviewer gate, so repository and host access remain
+  restricted to trusted people.
+- Record that release locks require a pull request and manual merge in the
+  private release repository.
+- Record the decision to prepare an isolated transport candidate without Polish
+  Trains, and document the verified WTP terms and the remaining freshness and
+  processing-disclosure gaps; add the ZTM terms link and processing statement
+  to WTP-enabled source configurations for a future refresh; keep the active
+  graph unchanged.
 - Repository release skills now follow SemVer, reserve `1.0.0` for the first
   stable release, and keep unreleased changes under Keep a Changelog categories.
 - Show selected admission thresholds in yearless min/med/max comparison rows;
@@ -353,6 +330,18 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- Require reviewed source IDs on every released school and class record, plus
+  source-specific license and attribution metadata.
+- Reject release data with missing transport or geocoder provenance,
+  licensing or attribution metadata.
+- Keep private review records out of release bundles and retain only a
+  restricted, expiry-bound publisher attestation.
+- Prevent the release frontend from exposing an existing local school catalog
+  through the shared data volume by default.
+- Validate the resolved runner-token path and recheck the opened file before
+  copying it.
+- Reject carriage returns in registration tokens and require the complete
+  persistent runner credential set before reusing a registration.
 - Reject geocoder transport roots outside the data volume and build bundled
   images from the validated immutable local base image ID.
 - Pin frontend and browser-test base images by digest for repeatable builds.
