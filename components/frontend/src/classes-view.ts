@@ -836,7 +836,7 @@ export async function setupClassesView(context: Context) {
       return cached && "minutes" in cached ? [] : [{ school, mode }];
     }));
     const finished = await computeFor(requests, trayStatus, () =>
-      `${targets.length ? `Obliczono dojazdy dla ${targets.length} szkół; czasy są w tabeli porównania.` : "Brak tras."}` +
+      `${targets.length ? "Obliczono dojazdy; czasy są w tabeli porównania." : "Brak tras."}` +
       (missing ? ` ${missing} szkół bez lokalizacji pominięto.` : ""));
     if (finished) {
       render();
