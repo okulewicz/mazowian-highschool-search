@@ -152,7 +152,7 @@ browsing, a short readable comparison once chosen.
   independently: filters (left), schools (middle, tabs "Lista szkół" and
   "Porównanie"), and the side column (right) with the auxiliary map, the
   comparison tray and sources. The left and right columns collapse
-  independently via edge buttons (`src/columns.ts`; `.filters-collapsed` /
+  independently via buttons in two fixed rails beside the columns (`src/columns.ts`; `.filters-collapsed` /
   `.side-collapsed` on `.layout`); the choice is stored only in this browser's
   localStorage (`mazowian-columns`), both expanded by default, and the buttons
   are hidden in the stacked layout below 760 px (issue #163). School names in the
