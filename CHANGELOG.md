@@ -10,6 +10,14 @@ All notable changes to this project are documented here, following
 - The local runner installs its pinned Python 3.12.3 packages from the Ubuntu
   archive mirror, avoiding security-mirror 404s in CI.
 
+## [1.2.1] - 2026-12-16
+
+### Fixed
+
+- The column collapse buttons sit in dedicated side rails instead of overlapping the
+  results title, and collapsing the right column no longer widens the page or
+  produces double scrollbars (#171).
+
 ## [1.2.0] - 2026-12-16
 
 ### Added
