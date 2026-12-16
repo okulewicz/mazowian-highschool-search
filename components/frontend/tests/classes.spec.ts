@@ -699,3 +699,19 @@ test("the filters and the map columns collapse independently and the choice is r
   await expect(page.locator(".filters")).toBeVisible();
   await expect(page.locator(".side")).toBeHidden();
 });
+
+test("clicking a school name zooms the map to it, opens its popup and reopens a collapsed side column", async ({ page }) => {
+  await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/");
+  await page.getByLabel(/^Porównaj: 1A - \(O\) - mat/).check();
+  await page.getByRole("button", { name: "Ukryj mapę i porównanie" }).click();
+  await expect(page.locator(".side")).toBeHidden();
+  await page.locator("#tab-compare").click();
+  await page.locator("#compare-head").getByRole("button", { name: /^Pokaż na mapie: Liceum Testowe nr 1$/ }).click();
+  await expect(page.locator(".side")).toBeVisible();
+  await expect(page.locator(".maplibregl-popup")).toContainText("Liceum Testowe nr 1");
+  await page.locator("#tray-list").getByRole("button", { name: /^Pokaż na mapie: / }).first().click();
+  await expect(page.locator(".maplibregl-popup")).toHaveCount(1);
+});

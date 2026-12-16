@@ -5,7 +5,7 @@ import { oldestTuesdayForWtp, scheduleSummary } from "./sources";
 import { MIN_QUERY_LENGTH, normalizeQuery, searchAddress, type Candidate } from "./geocode";
 import { mapStyle } from "./map-style";
 import { setupClassesView } from "./classes-view";
-import { setupColumns } from "./columns";
+import { setColumnCollapsed, setupColumns } from "./columns";
 import { groupMapSchools, MAP_SCHOOL_TYPES, type MapSchool } from "./school-map";
 import { loadSchoolManifest, renderProvenance } from "./provenance-view";
 import "./style.css";
@@ -378,6 +378,8 @@ whenStyle(() => {
 });
 
 let comparedMarkers: maplibregl.Marker[] = [];
+let focusPopup: maplibregl.Popup | null = null;
+const SCHOOL_FOCUS_ZOOM = 15;
 const schoolMap = {
   setCatalog(points: MapSchool[]) {
     const groups = groupMapSchools(points);
@@ -409,6 +411,15 @@ const schoolMap = {
         type: "Feature", properties: { color, mode }, geometry: { type: "LineString", coordinates },
       })),
     }));
+  },
+  focus({ name, latitude, longitude }: { name: string; latitude: number; longitude: number }) {
+    setColumnCollapsed("side", false);
+    map.resize();
+    map.flyTo({ center: [longitude, latitude], zoom: SCHOOL_FOCUS_ZOOM });
+    const box = document.createElement("strong");
+    box.textContent = name;
+    focusPopup?.remove();
+    focusPopup = new maplibregl.Popup({ maxWidth: "280px" }).setLngLat([longitude, latitude]).setDOMContent(box).addTo(map);
   },
   fit(points: Point[]) {
     const valid = points.filter(validPoint);

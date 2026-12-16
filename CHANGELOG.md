@@ -5,6 +5,14 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-16
+
+### Added
+
+- Clicking a school name in the comparison header or in the tray zooms the map to
+  that school and opens its popup, expanding the right column first when it is
+  collapsed (#165).
+
 ## [1.1.0] - 2026-12-16
 
 ### Added

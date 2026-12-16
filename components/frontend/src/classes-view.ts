@@ -22,6 +22,7 @@ type MapApi = {
   setCompared: (points: { label: string; title: string; color: string; latitude: number; longitude: number }[]) => void;
   setRoutes: (lines: { color: string; mode: "transit" | "bike"; coordinates: [number, number][] }[]) => void;
   fit: (points: Point[]) => void;
+  focus: (school: { name: string; latitude: number; longitude: number }) => void;
 };
 type Context = {
   origin: () => Point; arrival: () => string | null; graphRevision: () => string | null;
@@ -323,8 +324,19 @@ function checkboxes(id: string, options: { value: string; label: string; title?:
   }));
 }
 
+// The school name zooms the map to the school; without coordinates it stays plain text.
+function schoolButton(school: SchoolView, onFocus: (school: SchoolView) => void): HTMLElement {
+  if (school.lat === null || school.lon === null) return text("span", school.name);
+  const button = text("button", school.name, "link-button");
+  button.setAttribute("type", "button");
+  button.setAttribute("aria-label", `Pokaż na mapie: ${school.name}`);
+  button.addEventListener("click", () => onFocus(school));
+  return button;
+}
+
 function compareView(
   entries: Parameters<typeof compareTable>[0], options: Parameters<typeof compareTable>[1], onRemove: (index: number) => void,
+  onFocus: (school: SchoolView) => void,
 ) {
   const table = compareTable(entries, options);
   const head = document.createElement("tr");
@@ -332,7 +344,9 @@ function compareView(
   for (const [index, header] of table.headers.entries()) {
     const cell = document.createElement("th");
     cell.setAttribute("scope", "col");
-    cell.append(text("span", String(index + 1), "num"), " ", header);
+    cell.append(text("span", String(index + 1), "num"), " ");
+    const { school, item } = entries[index];
+    cell.append(schoolButton(school, onFocus), `: ${item.label}`);
     cell.style.borderTop = `4px solid ${comparisonColor(index)}`;
     const remove = document.createElement("button");
     remove.type = "button";
@@ -479,6 +493,10 @@ export async function setupClassesView(context: Context) {
     compareScrollRight.disabled = maxScroll <= 1 || compareScroll.scrollLeft >= maxScroll - 1;
   };
 
+  function focusSchool(school: SchoolView) {
+    if (school.lat !== null && school.lon !== null) context.map.focus({ name: school.name, latitude: school.lat, longitude: school.lon });
+  }
+
   function renderTray() {
     const current = entries();
     el<HTMLElement>("tray-count").textContent = `(${current.length})`;
@@ -490,7 +508,9 @@ export async function setupClassesView(context: Context) {
       const number = order.indexOf(school.id);
       const badge = text("span", String(number + 1), "num");
       badge.style.background = comparisonColor(number);
-      li.append(badge, text("span", `${school.name} - ${item.code ?? item.label}`, "tray-name"));
+      const name = text("span", "", "tray-name");
+      name.append(schoolButton(school, focusSchool), ` - ${item.code ?? item.label}`);
+      li.append(badge, name);
       if (item.tags.length) li.append(chips(item.tags.slice(0, 2), config));
       for (const [label, mode] of [["Komunikacja", "transit"], ["Rower", "bike"]] as const) {
         const time = travel[mode].get(school.id);
@@ -534,7 +554,7 @@ export async function setupClassesView(context: Context) {
     const profiles = new Map([...specializations].flatMap(([id, spec]) => (spec ? [[id, spec.text] as [string, string]] : [])));
     const tableView = compareView(current, { labels: config.labels, profiles, myPoints }, (index) => {
       removeCompared(index);
-    });
+    }, focusSchool);
     lastComparisonTable = tableView.table;
     compareExport.disabled = false;
     if (!trayStatus.textContent) {
