@@ -13,7 +13,8 @@ FROM mcr.microsoft.com/dotnet/runtime-deps:8.0-noble@sha256:24f3e6fcca8dd5dd145e
 ARG SOURCE_REVISION
 LABEL org.opencontainers.image.title="Mazowian local release runner" \
       org.opencontainers.image.version="2.339.0" \
-      org.opencontainers.image.revision="${SOURCE_REVISION}"
+      org.opencontainers.image.revision="${SOURCE_REVISION}" \
+      org.mazowian.runner.persistent-contract="1"
 
 ENV DEBIAN_FRONTEND=noninteractive \
     DOCKER_HOST=unix:///var/run/docker.sock \

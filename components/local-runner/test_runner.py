@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import uuid
 from unittest import mock
 
 
@@ -228,6 +229,80 @@ class LauncherTests(unittest.TestCase):
         output = image_id + "|" + json.dumps(labels)
         with self.assertRaisesRegex(run_local.RunnerLaunchError, "provenance"):
             run_local.validate_image_inspect(output)
+
+    def test_persistent_contract_image_supports_a_fresh_volume_as_runner_user(self):
+        docker = shutil.which("docker")
+        if not docker:
+            self.skipTest("Docker CLI is unavailable")
+
+        daemon = subprocess.run(
+            [docker, "info", "--format", "{{.OSType}}"],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if daemon.returncode != 0 or daemon.stdout.strip() != "linux":
+            self.skipTest("Local Linux Docker daemon is unavailable")
+
+        image = subprocess.run(
+            [
+                docker,
+                "image",
+                "inspect",
+                "--format={{json .Config.Labels}}",
+                run_local.RUNNER_IMAGE,
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if image.returncode != 0:
+            self.skipTest("Build the runner image before testing its volume contract")
+        labels = json.loads(image.stdout)
+        self.assertEqual(labels.get("org.mazowian.runner.persistent-contract"), "1")
+
+        volume = f"mazowian-runner-state-test-{uuid.uuid4().hex}"
+        created = subprocess.run(
+            [docker, "volume", "create", volume],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(created.returncode, 0, created.stderr)
+        try:
+            result = subprocess.run(
+                [
+                    docker,
+                    "run",
+                    "--rm",
+                    "--network",
+                    "none",
+                    "--user",
+                    "10001:10001",
+                    "--mount",
+                    f"type=volume,source={volume},target=/runner-state",
+                    "--entrypoint",
+                    "/bin/bash",
+                    run_local.RUNNER_IMAGE,
+                    "-euc",
+                    'test "$(stat -c %u:%g /runner-state)" = "10001:10001" '
+                    '&& test "$(stat -c %a /runner-state)" = "700" '
+                    '&& test -w /runner-state '
+                    '&& touch /runner-state/.volume-write-test',
+                ],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+        finally:
+            removed = subprocess.run(
+                [docker, "volume", "rm", volume],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(removed.returncode, 0, removed.stderr)
 
     def test_docker_cli_ignores_remote_context_environment(self):
         fake_result = subprocess.CompletedProcess([], 0, stdout="", stderr="")
@@ -554,6 +629,7 @@ class EntrypointTests(unittest.TestCase):
             dockerfile,
         )
         self.assertNotIn("RUNNER_TOKEN=", dockerfile)
+        self.assertIn('org.mazowian.runner.persistent-contract="1"', dockerfile)
         self.assertIn(
             "COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-compose",
             dockerfile,

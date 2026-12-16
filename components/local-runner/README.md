@@ -101,6 +101,10 @@ copied from the digest-pinned Docker CLI image for the release workflow's
 3.12.3 is installed from the pinned Ubuntu package and checked during build for
 the release workflow's test and GHCR validation commands.
 The OCI `org.opencontainers.image.revision` label records the source commit.
+The image also carries `org.mazowian.runner.persistent-contract=1` so the
+private release installer can verify the persistent-state contract. CI verifies
+that a fresh Docker volume mounted at `/runner-state` is writable by UID/GID
+10001.
 The image does not set `org.opencontainers.image.source`: the code commit is from the
 public source repository, while GitHub associates GHCR packages with the
 private repository whose workflow publishes them. Do not publish until GHCR
@@ -270,8 +274,10 @@ available.
 ## Synthetic tests
 
 The tests use a synthetic token, fake runner scripts and mocked Docker calls.
-They do not contact GitHub, register a runner, start Docker jobs or publish
-images:
+CI also builds the local runner image and uses a fresh, disposable volume to
+verify `/runner-state` writes as UID/GID 10001 in a network-isolated container.
+No test contacts GitHub, registers a runner, starts a workflow job or publishes
+an image:
 
 ```sh
 python3 -m unittest discover -s components/local-runner -p 'test_*.py' -v

@@ -10,6 +10,8 @@ All notable changes to this project are documented here, following
 - Persistent local release-runner mode that reuses protected runner registration
   state across container restarts and requires no registration token after
   initial setup.
+- A persistent-runner image contract label and fresh-volume write test for UID
+  10001.
 
 ### Changed
 

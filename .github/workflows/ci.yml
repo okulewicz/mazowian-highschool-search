@@ -68,6 +68,16 @@ jobs:
           node-version: 22.15.0
           cache: npm
           cache-dependency-path: components/frontend/package-lock.json
+      - name: Build local runner image for persistent-volume test
+        env:
+          SOURCE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          docker build \
+            --platform linux/amd64 \
+            --build-arg "SOURCE_REVISION=$SOURCE_REVISION" \
+            --tag mazowian-local-runner:2.339.0 \
+            --file components/local-runner/Dockerfile \
+            components/local-runner
       - name: Unit tests and frontend build
         run: |
           python3 -m unittest discover -s components/transport-data -p 'test_*.py'

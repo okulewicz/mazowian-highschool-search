@@ -304,6 +304,10 @@ The implementation in this component consists of `Dockerfile`,
   Docker CLI images. The Actions runner release is pinned to 2.339.0 and
   verified against GitHub's published SHA-256 digest. Git, curl, libatomic and
   Python 3 package versions are pinned.
+- The runner image carries `org.mazowian.runner.persistent-contract=1` to
+  identify this entrypoint's persistent-state contract. `/runner-state` is
+  created in the image as UID/GID 10001 with mode 0700; CI verifies a newly
+  created Docker volume is writable by that UID.
 - The image includes the official Actions runner, Git, Docker CLI, Buildx and
   Compose v5.1.4 copied from the digest-pinned CLI image and Python 3.12.3; the
   Dockerfile checks both runtime versions during build. It runs as a non-root
