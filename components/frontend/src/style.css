@@ -48,6 +48,7 @@ label.compact { margin: 0; min-width: 11rem; }
 .col-toggle { grid-row: 1; align-self: start; width: 1.6rem; height: 2rem; margin: .5rem 0 0; padding: 0; line-height: 1; background: white; color: #172033; border: 1px solid var(--line); }
 .col-toggle-left { grid-column: 1; }
 .col-toggle-right { grid-column: 5; }
+.panel { padding: .9rem 1rem; overflow: auto; background: white; min-height: 0; }
 .filters { border-right: 1px solid var(--line); }
 .filters h2 { margin-bottom: .35rem; }
 .filters label { margin: .3rem 0; font-size: .85rem; }
