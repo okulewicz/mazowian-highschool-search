@@ -93,9 +93,13 @@ test("schools at the same full address share a mixed icon and remain individuall
   await expect(popup).toContainText("Liceum Testowe nr 1");
   await expect(popup).not.toContainText("Wspólny adres");
   await expect(popup.locator("p")).toHaveCount(0);
-  await expect(popup.getByRole("button", { name: "Pokaż klasy" })).toHaveCount(3);
-  await popup.getByRole("button", { name: "Pokaż klasy" }).nth(1).click();
-  await expect(page.locator('#schools-list [data-id="wola-liceum-testowe-1"] summary')).toBeFocused();
+  const showClasses = popup.getByRole("button", { name: "Pokaż klasy" });
+  await expect(showClasses).toHaveCount(schools.records.length);
+  for (const school of schools.records) {
+    const entry = popup.locator(".map-popup-school").filter({ hasText: school.name });
+    await entry.getByRole("button", { name: "Pokaż klasy" }).click();
+    await expect(page.locator(`#schools-list [data-id="${school.school_id}"] summary`)).toBeFocused();
+  }
   await page.getByRole("button", { name: "Powiększ mapę" }).click();
   await expect(popup).toContainText("Wspólny adres");
   await expect(popup).toContainText("progi");

@@ -330,16 +330,19 @@ browsing, a short readable comparison once chosen.
   computed, failed routes, schools without a location); the times themselves
   appear only in the comparison table rows (issue #164).
 - Map: a catalog layer of the filtered schools with coordinates, using a cap,
-  gear or hammer for school type and a question mark for unknown type (popup with
-  "Pokaż w tabeli", which opens and scrolls to the school row), numbered markers
-  of compared schools and the compared routes. Its bounds fit point A and
+  gear or hammer for school type and a question mark for unknown type, numbered
+  markers of compared schools and the compared routes. Compact-map popups show
+  school names and a "Pokaż klasy" action; expanded-map popups also show school
+  details and use "Pokaż w tabeli". Either action opens and scrolls to that
+  school's row. Its bounds fit point A and
   either the filtered school list or the compared schools, according to the
   active middle tab. Bounds are updated when those points change, not on
   unrelated rerenders.
   Schools with the same complete city, street and number share one marker,
-  split by the visible school types; the popup retains a link to each school
-  and says that the shared address does not establish formal complex membership.
-  A school with no coordinates may appear at another school's location only
+  split by the visible school types. Expanded-map popups list each school and
+  say that the shared address does not establish formal complex membership;
+  compact-map popups show only the names and class-list actions. A school with
+  no coordinates may appear at another school's location only
   when its complete address matches. Incomplete addresses are not grouped.
   Comparison columns, tray entries and numbered markers follow the selected
   school sort order; multiple classes from the same school keep selection order.
