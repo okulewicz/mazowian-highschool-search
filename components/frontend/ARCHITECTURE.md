@@ -335,7 +335,8 @@ browsing, a short readable comparison once chosen.
   markers of compared schools and the compared routes. Compact-map popups show
   school names and a "Pokaż klasy" action; expanded-map popups also show school
   details and use "Pokaż w tabeli". Either action opens and scrolls to that
-  school's row. Its bounds fit point A and
+  school's row. An open catalog popup closes if filters remove any of its
+  schools. Its bounds fit point A and
   either the filtered school list or the compared schools, according to the
   active middle tab. Bounds are updated when those points change, not on
   unrelated rerenders.

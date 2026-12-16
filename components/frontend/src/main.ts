@@ -342,10 +342,14 @@ for (let mask = 1; mask < 1 << MAP_SCHOOL_TYPES.length; mask++) {
 }
 type PopupSchool = Pick<MapSchool, "id" | "name" | "detail">;
 let schoolPopup: maplibregl.Popup | null = null;
-let activeSchoolPopup: { schools: PopupSchool[]; coordinates: [number, number] } | null = null;
+let activeSchoolPopup: {
+  schools: PopupSchool[];
+  coordinates: [number, number];
+  followsCatalog: boolean;
+} | null = null;
 // One popup at a time, shared by map clicks and "focus on school" actions.
-function openSchoolPopup(schools: PopupSchool[], coordinates: [number, number]) {
-  activeSchoolPopup = { schools, coordinates };
+function openSchoolPopup(schools: PopupSchool[], coordinates: [number, number], followsCatalog = true) {
+  activeSchoolPopup = { schools, coordinates, followsCatalog };
   const compact = !document.body.classList.contains("map-expanded");
   const box = document.createElement("div");
   if (!compact && schools.length > 1) box.append(Object.assign(document.createElement("p"), {
@@ -398,6 +402,14 @@ const schoolMap = {
   setCatalog(points: MapSchool[]) {
     const groups = groupMapSchools(points);
     catalogGroups = groups;
+    if (activeSchoolPopup?.followsCatalog) {
+      const visibleIds = new Set(points.map(({ id }) => id));
+      if (activeSchoolPopup.schools.some(({ id }) => !visibleIds.has(id))) {
+        schoolPopup?.remove();
+        schoolPopup = null;
+        activeSchoolPopup = null;
+      }
+    }
     whenStyle(() => (map.getSource("catalog") as maplibregl.GeoJSONSource | undefined)?.setData({
       type: "FeatureCollection",
       features: groups.map(({ items, types, latitude, longitude }) => ({
@@ -432,7 +444,7 @@ const schoolMap = {
     map.resize();
     map.flyTo({ center: [longitude, latitude], zoom: SCHOOL_FOCUS_ZOOM });
     const group = catalogGroups.find(({ items }) => items.some((school) => school.id === id));
-    openSchoolPopup(group ? group.items : [{ id, name, detail: "" }], [longitude, latitude]);
+    openSchoolPopup(group ? group.items : [{ id, name, detail: "" }], [longitude, latitude], Boolean(group));
   },
   fit(points: Point[]) {
     const valid = points.filter(validPoint);
@@ -451,7 +463,7 @@ mapToggle.addEventListener("click", () => {
   mapToggle.textContent = expanded ? "Zmniejsz mapę" : "Powiększ mapę";
   mapToggle.setAttribute("aria-pressed", String(expanded));
   map.resize();
-  if (popupToRefresh) openSchoolPopup(popupToRefresh.schools, popupToRefresh.coordinates);
+  if (popupToRefresh) openSchoolPopup(popupToRefresh.schools, popupToRefresh.coordinates, popupToRefresh.followsCatalog);
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && document.body.classList.contains("map-expanded")) mapToggle.click();

@@ -112,6 +112,9 @@ test("schools at the same full address share a mixed icon and remain individuall
   await page.waitForTimeout(2000);
   await page.locator("#map canvas").click();
   await expect(popup.getByRole("button", { name: "Pokaż klasy" })).toHaveCount(2);
+  await page.locator("#f-name").fill("Branżowa Szkoła I Stopnia Testowa nr 3");
+  await expect(page.locator("#schools-status")).toContainText("Szkoły: 1 z 2");
+  await expect(popup).toHaveCount(0);
 });
 
 test("uses a versioned archive and renders labels without remote glyphs", async ({ page }) => {
