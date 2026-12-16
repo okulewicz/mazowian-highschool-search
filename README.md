@@ -1,5 +1,7 @@
 # Mazovian high school search
 
+Live demo: [srednia-szansa.edu.pl](https://srednia-szansa.edu.pl/)
+
 A local tool for choosing a secondary school in Warsaw and powiat
 piaseczyński: filter classes by direction, class type and admission points,
 compare any number of classes side by side and estimate the public-transport
