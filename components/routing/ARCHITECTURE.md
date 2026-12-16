@@ -5,15 +5,24 @@ implemented. Walking and a WKD trip have been exercised on a local
 Mazowieckie/WKD graph; other regional modes remain unverified.
 Read [the main architecture](../../ARCHITECTURE.md) first.
 
-The first local deployment must support the frontend's point-to-point map,
-including trips using the approved Warsaw, WKD, and Polish Trains schedules.
+The existing local deployment supports the frontend's point-to-point map with
+the Warsaw, WKD, and Polish Trains schedules. A separate candidate was built
+from the existing snapshot by excluding only `polish-trains`, retaining OSM,
+WKD, and Warsaw/WTP. Its input IDs and graph checksum were verified, and OTP
+2.10 passed its GraphQL readiness check. Keep that graph and its data in
+isolated resources; do not replace the active local graph or attach the
+candidate to the frontend, scheduler, or public network. WTP's public-results
+permission is conditional, and the current data do not establish that its
+freshness and disclosure requirements are met (issue #29).
+
 Expose OTP only to the frontend within Docker; the frontend is the LAN entry
 point. School destinations are a later milestone.
 
-The current graph contains Polish Trains; PKP PLK's required processing
-notification has not been sent. Do not deploy this graph publicly before the
-applicable conditions are met (issue #30); no notification may be sent without
-the owner's explicit authorization.
+The current active graph still contains Polish Trains; PKP PLK's required
+processing notification has not been sent. Do not deploy that graph publicly
+before the applicable conditions are met (issue #30); no notification may be
+sent without the owner's explicit authorization. Excluding Polish Trains from
+a separate graph does not itself establish permission for the remaining feeds.
 
 ## Responsibility and boundary
 

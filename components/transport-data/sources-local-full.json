@@ -46,7 +46,8 @@
       "id": "warsaw",
       "url": "https://mkuran.pl/gtfs/warsaw.zip",
       "license": "ZTM Warszawa Data Usage Terms; bus shapes under ODbL-1.0",
-      "attribution": "ZTM Warszawa; Mikołaj Kuranowski; OpenStreetMap contributors",
+      "terms_url": "https://www.ztm.waw.pl/pliki-do-pobrania/dane-rozkladow/",
+      "attribution": "ZTM Warszawa; Mikołaj Kuranowski; OpenStreetMap contributors. Przetworzone przez tę aplikację do wyznaczania tras; wyniki nie są oficjalnym rozkładem WTP.",
       "attribution_file": "attributions.txt",
       "required_attributions": [
         "Zarząd Transportu Miejskiego w Warszawie",

@@ -19,6 +19,12 @@ All notable changes to this project are documented here, following
   separate environment reviewer gate, so repository and host access remain
   restricted to trusted people.
 
+- Record the decision to prepare an isolated transport candidate without Polish
+  Trains, and document the verified WTP terms and the remaining freshness and
+  processing-disclosure gaps; add the ZTM terms link and processing statement
+  to WTP-enabled source configurations for a future refresh; keep the active
+  graph unchanged.
+
 ### Fixed
 
 - Prevent the release frontend from exposing an existing local school catalog
