@@ -5,6 +5,8 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-16
+
 ### Fixed
 
 - The comparison tray no longer has its own vertical scrollbar, and compact map
