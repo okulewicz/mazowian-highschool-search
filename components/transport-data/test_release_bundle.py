@@ -251,7 +251,7 @@ class BundleTest(unittest.TestCase):
             path = self.root / "school-data" / "current" / filename
             original = json.loads(path.read_text())
             manifest = json.loads(self.school_manifest.read_text())
-            for value in ("missing", None, "", "unreviewed", "not-declared"):
+            for value in ("missing", None, "", "unreviewed", "not-declared", "school; unreviewed", "school;"):
                 document = json.loads(json.dumps(original))
                 if value == "missing":
                     document["records"][0].pop("source", None)
@@ -270,6 +270,18 @@ class BundleTest(unittest.TestCase):
             write(path, original)
             manifest["files"][filename]["sha256"] = bundle.sha256(path)
             write(self.school_manifest, manifest)
+
+    def test_school_record_may_join_several_reviewed_sources(self):
+        path = self.root / "school-data" / "current" / "schools.json"
+        document = json.loads(path.read_text())
+        document["records"][0]["source"] = "school; school"
+        write(path, document)
+        manifest = json.loads(self.school_manifest.read_text())
+        manifest["files"]["schools.json"]["sha256"] = bundle.sha256(path)
+        write(self.school_manifest, manifest)
+        self.review["school_manifest_sha256"] = bundle.sha256(self.school_manifest)
+        self.save_review()
+        bundle.pack(self.root, self.policy, self.output)
 
     def test_restore_rejects_missing_school_attribution_or_record_source(self):
         bundle.pack(self.root, self.policy, self.output)
