@@ -7,6 +7,9 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- The comparison tray no longer has its own vertical scrollbar, and compact map
+  popups show only school names and a class-list action while expanded-map
+  popups retain their details (#175).
 - The local runner installs its pinned Python 3.12.3 packages from the Ubuntu
   archive mirror, avoiding security-mirror 404s in CI.
 

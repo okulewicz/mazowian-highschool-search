@@ -342,18 +342,26 @@ for (let mask = 1; mask < 1 << MAP_SCHOOL_TYPES.length; mask++) {
 }
 type PopupSchool = Pick<MapSchool, "id" | "name" | "detail">;
 let schoolPopup: maplibregl.Popup | null = null;
+let activeSchoolPopup: { schools: PopupSchool[]; coordinates: [number, number] } | null = null;
 // One popup at a time, shared by map clicks and "focus on school" actions.
 function openSchoolPopup(schools: PopupSchool[], coordinates: [number, number]) {
+  activeSchoolPopup = { schools, coordinates };
+  const compact = !document.body.classList.contains("map-expanded");
   const box = document.createElement("div");
-  if (schools.length > 1) box.append(Object.assign(document.createElement("p"), {
+  if (!compact && schools.length > 1) box.append(Object.assign(document.createElement("p"), {
     textContent: "Wspólny adres; przynależność do zespołu nie jest potwierdzona.",
   }));
   for (const school of schools) {
-    box.append(Object.assign(document.createElement("strong"), { textContent: school.name }));
-    if (school.detail) box.append(Object.assign(document.createElement("p"), { textContent: school.detail }));
-    const show = Object.assign(document.createElement("button"), { type: "button", textContent: "Pokaż w tabeli", className: "secondary" });
+    const entry = compact ? document.createElement("div") : box;
+    if (compact) entry.className = "map-popup-school";
+    entry.append(Object.assign(document.createElement("strong"), { textContent: school.name }));
+    if (!compact && school.detail) entry.append(Object.assign(document.createElement("p"), { textContent: school.detail }));
+    const show = Object.assign(document.createElement("button"), {
+      type: "button", textContent: compact ? "Pokaż klasy" : "Pokaż w tabeli", className: "secondary",
+    });
     show.addEventListener("click", () => catalogClick?.(school.id));
-    box.append(show);
+    entry.append(show);
+    if (compact) box.append(entry);
   }
   schoolPopup?.remove();
   schoolPopup = new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(coordinates).setDOMContent(box).addTo(map);
@@ -438,10 +446,12 @@ const schoolMap = {
 // The map is secondary on a desktop; it can be enlarged to fill the window.
 const mapToggle = byId<HTMLButtonElement>("map-toggle");
 mapToggle.addEventListener("click", () => {
+  const popupToRefresh = schoolPopup?.isOpen() ? activeSchoolPopup : null;
   const expanded = document.body.classList.toggle("map-expanded");
   mapToggle.textContent = expanded ? "Zmniejsz mapę" : "Powiększ mapę";
   mapToggle.setAttribute("aria-pressed", String(expanded));
   map.resize();
+  if (popupToRefresh) openSchoolPopup(popupToRefresh.schools, popupToRefresh.coordinates);
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && document.body.classList.contains("map-expanded")) mapToggle.click();

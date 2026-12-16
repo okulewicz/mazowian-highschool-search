@@ -158,7 +158,11 @@ browsing, a short readable comparison once chosen.
   are hidden in the stacked layout below 760 px (issue #163). School names in the
   comparison header and tray are buttons (schoolButton) that call map.focus:
   expand the right column, fly to the school at zoom 15 and open a name popup
-  (issue #165); schools without coordinates stay plain text. Schedule validity and privacy disclosures are
+  (issue #165); schools without coordinates stay plain text. In the compact map,
+  school popups show only names and a "Pokaż klasy" action; the expanded map
+  retains school details. The comparison tray list grows to its full height at
+  all viewport sizes, leaving vertical scrolling to its containing page or
+  panel. Schedule validity and privacy disclosures are
   inside the sources panel; the owner confirmed that the address and coordinate
   transmission disclosure remains there rather than beside the origin field.
   "Powiększ mapę" expands the map to a full
