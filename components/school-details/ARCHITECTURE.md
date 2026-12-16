@@ -37,6 +37,11 @@ records. It must not create a separate school identity scheme or scrape rankings
 
 ## Published classes (owner decisions, issue #41)
 
+- The experimental [release bundle](../transport-data/ARCHITECTURE.md#release-bundle-prototype)
+  accepts a school catalog only after schema and source-rights checks. Each
+  source needs confirmed terms, a license and attribution, and every record
+  needs a source declared by its document and covered by the review. This local
+  publisher does not yet produce manifests with approved source terms.
 - `classes.json` is a static JSON file in the shared envelope (rows in
   `records`, no database), one record per class per
   school year, so earlier rounds and threshold trends are kept.

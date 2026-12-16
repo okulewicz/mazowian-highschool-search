@@ -245,6 +245,52 @@ class BuildIndexTest(unittest.TestCase):
 
 
 class ServeScriptTest(unittest.TestCase):
+    def test_release_manifest_match_checks_index_and_refreshes_existing_work(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            index, work = root / "index", root / "work"
+            data = index / "photon_data"
+            data.mkdir(parents=True)
+            work.mkdir()
+            (data / "file").write_text("verified source")
+            manifest = json.dumps({"version": "v1", "index_sha256": bi.tree_digest(data)[0]}, indent=2)
+            (index / "manifest.json").write_text(manifest)
+            expected = root / "release-manifest.json"
+            expected.write_text(manifest)
+            (work / "photon_data").mkdir()
+            (work / "photon_data" / "file").write_text("stale working copy")
+            (work / ".version").write_text("v1\n")
+            java = root / "java"
+            java.write_text("#!/bin/sh\nexit 0\n")
+            java.chmod(0o755)
+            env = {**os.environ, "GEOCODER_INDEX_DIR": str(index), "GEOCODER_WORK_DIR": str(work),
+                   "GEOCODER_EXPECTED_MANIFEST": str(expected), "PATH": f"{root}:{os.environ['PATH']}"}
+            result = subprocess.run(["sh", str(HERE / "serve.sh")], capture_output=True, text=True, env=env)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((work / "photon_data" / "file").read_text(), "verified source")
+            (data / "file").write_text("tampered image index")
+            result = subprocess.run(["sh", str(HERE / "serve.sh")], capture_output=True, text=True, env=env)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("index checksum mismatch", result.stderr)
+
+    def test_release_manifest_mismatch_or_missing_fails_before_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            index, work = root / "index", root / "work"
+            (index / "photon_data").mkdir(parents=True)
+            work.mkdir()
+            (index / "manifest.json").write_text('{"version":"image"}')
+            expected = root / "release-manifest.json"
+            env = {**os.environ, "GEOCODER_INDEX_DIR": str(index), "GEOCODER_WORK_DIR": str(work),
+                   "GEOCODER_EXPECTED_MANIFEST": str(expected)}
+            for content in (None, '{"version":"other"}'):
+                if content is not None:
+                    expected.write_text(content)
+                result = subprocess.run(["sh", str(HERE / "serve.sh")], capture_output=True, text=True, env=env)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("does not match", result.stderr)
+                self.assertFalse((work / "photon_data").exists())
+
     def test_copied_and_existing_work_trees_are_writable(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -10,6 +10,12 @@ if [ ! -s "$manifest" ] || [ ! -d "$index/photon_data" ]; then
     echo "geocoder: no published index at $index; run the index build job first" >&2
     exit 1
 fi
+if [ -n "${GEOCODER_EXPECTED_MANIFEST:-}" ]; then
+    if [ ! -r "$GEOCODER_EXPECTED_MANIFEST" ] || ! cmp -s "$manifest" "$GEOCODER_EXPECTED_MANIFEST"; then
+        echo "geocoder: image manifest does not match the release data bundle" >&2
+        exit 1
+    fi
+fi
 field() { sed -n "s/^ *\"$1\": *\"\\([^\"]*\\)\".*/\\1/p" "$manifest" | head -n 1; }
 version="$(field version)"
 expected="$(field index_sha256)"
@@ -22,7 +28,7 @@ if [ "$actual" != "$expected" ]; then
     echo "geocoder: index checksum mismatch (expected $expected, got $actual)" >&2
     exit 1
 fi
-if [ "$(cat "$work/.version" 2>/dev/null || true)" != "$version" ]; then
+if [ -n "${GEOCODER_EXPECTED_MANIFEST:-}" ] || [ "$(cat "$work/.version" 2>/dev/null || true)" != "$version" ]; then
     rm -rf "$work/photon_data" "$work/.version"
     cp -a "$index/photon_data" "$work/photon_data"
     echo "$version" > "$work/.version"
