@@ -5,6 +5,7 @@ import { oldestTuesdayForWtp, scheduleSummary } from "./sources";
 import { MIN_QUERY_LENGTH, normalizeQuery, searchAddress, type Candidate } from "./geocode";
 import { mapStyle } from "./map-style";
 import { setupClassesView } from "./classes-view";
+import { setupColumns } from "./columns";
 import { groupMapSchools, MAP_SCHOOL_TYPES, type MapSchool } from "./school-map";
 import { loadSchoolManifest, renderProvenance } from "./provenance-view";
 import "./style.css";
@@ -429,6 +430,9 @@ mapToggle.addEventListener("click", () => {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && document.body.classList.contains("map-expanded")) mapToggle.click();
 });
+
+const layout = document.querySelector<HTMLElement>("main.layout");
+if (layout) setupColumns(layout);
 
 void setupClassesView({
   origin: () => origin,

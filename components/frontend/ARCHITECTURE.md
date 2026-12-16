@@ -151,7 +151,11 @@ browsing, a short readable comparison once chosen.
   bounds and is shown beside the time. Three columns that scroll
   independently: filters (left), schools (middle, tabs "Lista szkół" and
   "Porównanie"), and the side column (right) with the auxiliary map, the
-  comparison tray and sources. Schedule validity and privacy disclosures are
+  comparison tray and sources. The left and right columns collapse
+  independently via edge buttons (`src/columns.ts`; `.filters-collapsed` /
+  `.side-collapsed` on `.layout`); the choice is stored only in this browser's
+  localStorage (`mazowian-columns`), both expanded by default, and the buttons
+  are hidden in the stacked layout below 760 px (issue #163). Schedule validity and privacy disclosures are
   inside the sources panel; the owner confirmed that the address and coordinate
   transmission disclosure remains there rather than beside the origin field.
   "Powiększ mapę" expands the map to a full

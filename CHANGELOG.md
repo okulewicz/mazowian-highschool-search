@@ -5,6 +5,14 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-16
+
+### Added
+
+- The filters column and the map with the comparison tray can each be collapsed
+  with an edge button to give the school list more room; the choice is
+  remembered in this browser (#163).
+
 ## [1.0.2] - 2026-12-16
 
 ### Fixed
