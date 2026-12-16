@@ -311,7 +311,9 @@ browsing, a short readable comparison once chosen.
   solid lines show transit and dashed lines show bicycle routes.
   Estimates use compact times with optional details, including a walking-only
   fallback and approximate school locations, without exposing routing engine
-  jargon.
+  jargon. The status line under the map stays one short sentence (schools
+  computed, failed routes, schools without a location); the times themselves
+  appear only in the comparison table rows (issue #164).
 - Map: a catalog layer of the filtered schools with coordinates, using a cap,
   gear or hammer for school type and a question mark for unknown type (popup with
   "Pokaż w tabeli", which opens and scrolls to the school row), numbered markers

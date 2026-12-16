@@ -835,11 +835,9 @@ export async function setupClassesView(context: Context) {
       const cached = travel[mode].get(school.id);
       return cached && "minutes" in cached ? [] : [{ school, mode }];
     }));
-    const finished = await computeFor(requests, trayStatus, () => {
-      const times = targets.map((school) =>
-        `${school.name}: komunikacja ${travelText(school, travel.transit.get(school.id))}, rower ${travelText(school, travel.bike.get(school.id))}`);
-      return `${times.join("; ") || "Brak tras"}.${missing ? ` ${missing} szkół bez lokalizacji pominięto.` : ""}`;
-    });
+    const finished = await computeFor(requests, trayStatus, () =>
+      `${targets.length ? "Obliczono dojazdy; czasy są w tabeli porównania." : "Brak tras."}` +
+      (missing ? ` ${missing} szkół bez lokalizacji pominięto.` : ""));
     if (finished) {
       render();
     }

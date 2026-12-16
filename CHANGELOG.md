@@ -5,6 +5,14 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-16
+
+### Changed
+
+- "Pokaż na mapie i policz dojazd" no longer prints every school's transit and
+  bicycle times under the map; the status stays one short line and the times
+  remain in the comparison table (#164).
+
 ## [1.0.0] - 2026-12-16
 
 ### Added

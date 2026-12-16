@@ -233,8 +233,8 @@ test("comparison displays languages on separate lines and computes both commute 
   await page.locator("#compare-travel").click();
   await expect(cells("Dojazd komunikacją")).toHaveText(["34 min (bez przesiadek)", "34 min (bez przesiadek)"]);
   await expect(cells("Dojazd rowerem")).toHaveText(["18 min", "18 min"]);
-  await expect(page.locator("#tray-status")).toContainText("komunikacja 34 min");
-  await expect(page.locator("#tray-status")).toContainText("rower 18 min");
+  await expect(page.locator("#tray-status")).toContainText("czasy są w tabeli porównania");
+  await expect(page.locator("#tray-status")).not.toContainText("34 min");
   await expect(page.locator("#tray-list li").first()).toContainText("18 min");
   await expect(table.getByRole("rowheader", { name: "Dojazd", exact: true })).toHaveCount(0);
   await expect(table).not.toContainText("OTP");
