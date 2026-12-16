@@ -700,6 +700,23 @@ test("the filters and the map columns collapse independently and the choice is r
   await expect(page.locator(".side")).toBeHidden();
 });
 
+test("column toggles sit in their own rails and collapsing does not widen the page", async ({ page }) => {
+  await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
+  await page.route("**/data/manifest.json", (route) => route.fulfill({ json: { version: "v1", demo: true, source_details: [] } }));
+  await page.setViewportSize({ width: 848, height: 900 });
+  await page.goto("/");
+  const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+  const left = await page.locator("#toggle-filters").boundingBox();
+  const results = await page.locator("#schools").boundingBox();
+  expect(left!.x + left!.width).toBeLessThanOrEqual(results!.x);
+  expect(await noOverflow()).toBe(true);
+  await page.getByRole("button", { name: "Ukryj mapę i porównanie" }).click();
+  expect(await noOverflow()).toBe(true);
+  await page.getByRole("button", { name: "Ukryj filtry" }).click();
+  expect(await noOverflow()).toBe(true);
+});
+
 test("clicking a school name zooms the map to it, opens its popup and reopens a collapsed side column", async ({ page }) => {
   await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
   await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
