@@ -340,6 +340,25 @@ for (let mask = 1; mask < 1 << MAP_SCHOOL_TYPES.length; mask++) {
   const type = types.join("-");
   schoolIconVariants.set(type, { type, color: "", canvas, image: context.getImageData(0, 0, 64, 64) });
 }
+type PopupSchool = Pick<MapSchool, "id" | "name" | "detail">;
+let schoolPopup: maplibregl.Popup | null = null;
+// One popup at a time, shared by map clicks and "focus on school" actions.
+function openSchoolPopup(schools: PopupSchool[], coordinates: [number, number]) {
+  const box = document.createElement("div");
+  if (schools.length > 1) box.append(Object.assign(document.createElement("p"), {
+    textContent: "Wspólny adres; przynależność do zespołu nie jest potwierdzona.",
+  }));
+  for (const school of schools) {
+    box.append(Object.assign(document.createElement("strong"), { textContent: school.name }));
+    if (school.detail) box.append(Object.assign(document.createElement("p"), { textContent: school.detail }));
+    const show = Object.assign(document.createElement("button"), { type: "button", textContent: "Pokaż w tabeli", className: "secondary" });
+    show.addEventListener("click", () => catalogClick?.(school.id));
+    box.append(show);
+  }
+  schoolPopup?.remove();
+  schoolPopup = new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(coordinates).setDOMContent(box).addTo(map);
+}
+let catalogGroups: ReturnType<typeof groupMapSchools> = [];
 whenStyle(() => {
   for (const { type, image } of schoolIconVariants.values()) map.addImage(`school-${type}`, image, { pixelRatio: 2 });
   map.addSource("catalog", { type: "geojson", data: emptyCollection() });
@@ -359,30 +378,18 @@ whenStyle(() => {
     const feature = event.features?.[0];
     const raw = feature?.properties?.schools;
     if (typeof raw !== "string" || feature?.geometry.type !== "Point") return;
-    const schools = JSON.parse(raw) as Pick<MapSchool, "id" | "name" | "detail">[];
-    const box = document.createElement("div");
-    if (schools.length > 1) box.append(Object.assign(document.createElement("p"), {
-      textContent: "Wspólny adres; przynależność do zespołu nie jest potwierdzona.",
-    }));
-    for (const school of schools) {
-      box.append(Object.assign(document.createElement("strong"), { textContent: school.name }));
-      if (school.detail) box.append(Object.assign(document.createElement("p"), { textContent: school.detail }));
-      const show = Object.assign(document.createElement("button"), { type: "button", textContent: "Pokaż w tabeli", className: "secondary" });
-      show.addEventListener("click", () => catalogClick?.(school.id));
-      box.append(show);
-    }
-    new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(feature.geometry.coordinates as [number, number]).setDOMContent(box).addTo(map);
+    openSchoolPopup(JSON.parse(raw) as PopupSchool[], feature.geometry.coordinates as [number, number]);
   });
   map.on("mouseenter", "catalog", () => { map.getCanvas().style.cursor = "pointer"; });
   map.on("mouseleave", "catalog", () => { map.getCanvas().style.cursor = ""; });
 });
 
 let comparedMarkers: maplibregl.Marker[] = [];
-let focusPopup: maplibregl.Popup | null = null;
 const SCHOOL_FOCUS_ZOOM = 15;
 const schoolMap = {
   setCatalog(points: MapSchool[]) {
     const groups = groupMapSchools(points);
+    catalogGroups = groups;
     whenStyle(() => (map.getSource("catalog") as maplibregl.GeoJSONSource | undefined)?.setData({
       type: "FeatureCollection",
       features: groups.map(({ items, types, latitude, longitude }) => ({
@@ -412,14 +419,12 @@ const schoolMap = {
       })),
     }));
   },
-  focus({ name, latitude, longitude }: { name: string; latitude: number; longitude: number }) {
+  focus({ id, name, latitude, longitude }: { id: string; name: string; latitude: number; longitude: number }) {
     setColumnCollapsed("side", false);
     map.resize();
     map.flyTo({ center: [longitude, latitude], zoom: SCHOOL_FOCUS_ZOOM });
-    const box = document.createElement("strong");
-    box.textContent = name;
-    focusPopup?.remove();
-    focusPopup = new maplibregl.Popup({ maxWidth: "280px" }).setLngLat([longitude, latitude]).setDOMContent(box).addTo(map);
+    const group = catalogGroups.find(({ items }) => items.some((school) => school.id === id));
+    openSchoolPopup(group ? group.items : [{ id, name, detail: "" }], [longitude, latitude]);
   },
   fit(points: Point[]) {
     const valid = points.filter(validPoint);

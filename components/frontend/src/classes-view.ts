@@ -22,7 +22,7 @@ type MapApi = {
   setCompared: (points: { label: string; title: string; color: string; latitude: number; longitude: number }[]) => void;
   setRoutes: (lines: { color: string; mode: "transit" | "bike"; coordinates: [number, number][] }[]) => void;
   fit: (points: Point[]) => void;
-  focus: (school: { name: string; latitude: number; longitude: number }) => void;
+  focus: (school: { id: string; name: string; latitude: number; longitude: number }) => void;
 };
 type Context = {
   origin: () => Point; arrival: () => string | null; graphRevision: () => string | null;
@@ -494,7 +494,7 @@ export async function setupClassesView(context: Context) {
   };
 
   function focusSchool(school: SchoolView) {
-    if (school.lat !== null && school.lon !== null) context.map.focus({ name: school.name, latitude: school.lat, longitude: school.lon });
+    if (school.lat !== null && school.lon !== null) context.map.focus({ id: school.id, name: school.name, latitude: school.lat, longitude: school.lon });
   }
 
   function renderTray() {
