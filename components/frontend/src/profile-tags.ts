@@ -125,8 +125,8 @@ function ruleMatches(rule: Rule, codes: string[]): boolean {
     (!rule.any.length || rule.any.filter(has).length >= rule.minAny);
 }
 
-// Directions of one class, in configured order. Unknown inputs (no subjects, type or
-// profession) give no direction; known inputs that match nothing give OTHER_DIRECTION.
+// Directions of one class, in configured order. Unknown inputs (no subjects, type,
+// profession or label keyword) give no direction; known inputs that match nothing give OTHER_DIRECTION.
 export function classTags(
   config: TagConfig, subjects: string[] | null, classType: string | null, profession: string | null = null, label: string | null = null,
 ): string[] {
