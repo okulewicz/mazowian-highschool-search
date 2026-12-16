@@ -326,7 +326,11 @@ function checkboxes(id: string, options: { value: string; label: string; title?:
 
 // The school name zooms the map to the school; without coordinates it stays plain text.
 function schoolButton(school: SchoolView, onFocus: (school: SchoolView) => void): HTMLElement {
-  if (school.lat === null || school.lon === null) return text("span", school.name);
+  if (school.lat === null || school.lon === null) {
+    const missing = text("span", school.name);
+    missing.append(" ", text("span", "brak lokalizacji", "badge warn"));
+    return missing;
+  }
   const button = text("button", school.name, "link-button");
   button.setAttribute("type", "button");
   button.setAttribute("aria-label", `Pokaż na mapie: ${school.name}`);

@@ -714,4 +714,21 @@ test("clicking a school name zooms the map to it, opens its popup and reopens a 
   await expect(page.locator(".maplibregl-popup")).toContainText("Liceum Testowe nr 1");
   await page.locator("#tray-list").getByRole("button", { name: /^Pokaż na mapie: / }).first().click();
   await expect(page.locator(".maplibregl-popup")).toHaveCount(1);
+  // The map flies to the school: its popup anchor ends up at the centre of the map.
+  await expect.poll(async () => {
+    const [popup, map] = await Promise.all([page.locator(".maplibregl-popup-tip").boundingBox(), page.locator("#map").boundingBox()]);
+    return popup && map ? Math.abs(popup.x + popup.width / 2 - (map.x + map.width / 2)) + Math.abs(popup.y + popup.height - (map.y + map.height / 2)) : 999;
+  }).toBeLessThan(6);
+});
+
+test("a compared school without coordinates is not a map action and says why", async ({ page }) => {
+  await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
+  await page.goto("/");
+  await page.getByLabel("Porównaj: 1A - (O) - mat, geo, ang (ang - niem)", { exact: true }).check();
+  await page.getByLabel("Porównaj: 1A - (O) - pol, hist", { exact: true }).check();
+  await page.locator("#tab-compare").click();
+  const missing = page.locator("#compare-head th").filter({ hasText: "unknown-school-9" });
+  await expect(missing).toContainText("brak lokalizacji");
+  await expect(missing.getByRole("button", { name: /^Pokaż na mapie/ })).toHaveCount(0);
 });
