@@ -242,8 +242,12 @@ browsing, a short readable comparison once chosen.
     matematyczny, humanistyczny, społeczno-prawny (his+wos), językowy (two
     foreign languages extended, bilingual and international classes),
     artystyczny, sportowy, mundurowy, usługi i turystyka. Directions marked
-    `fallback` (przyrodniczy, matematyczny) apply only when no specific rule
-    matched.
+    `fallback` (przyrodniczy) apply only when no specific rule matched.
+    matematyczny applies to mat alone and to mat+fiz (besides politechniczny),
+    but not when inf, geo, wos, biol or chem is also extended (#166).
+  - `label_keywords` (folded keyword in the class label -> direction:
+    artystyczn, matex, mundurow, sportow) add a direction on top of the
+    subject rules, case and diacritics insensitive (#166).
   - `professions_map` (exact profession -> directions) plus keywords per
     direction for professions not in the map (each comma-separated part is
     matched).

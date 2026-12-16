@@ -143,11 +143,11 @@
     {
       "id": "matematyczny",
       "label": "matematyczny",
-      "hint": "matematyka bez fizyki, informatyki, geografii i WOS",
-      "fallback": true,
+      "hint": "matematyka (także z fizyką); bez informatyki, geografii, WOS, biologii i chemii",
       "rules": [
         {
-          "all": ["mat"]
+          "all": ["mat"],
+          "none": ["inf", "geo", "wos", "biol", "chem"]
         }
       ]
     },
@@ -219,6 +219,12 @@
       "professions": ["gastronom", "kucharz", "cukier", "hotel", "turyst", "fryzj", "kosmet", "żywieni", "piekarz", "kelner", "usług"]
     }
   ],
+  "label_keywords": {
+    "artystyczn": "artystyczny",
+    "matex": "matematyczny",
+    "mundurow": "mundurowy",
+    "sportow": "sportowy"
+  },
   "languages": {
     "ang": "angielski",
     "niem": "niemiecki",

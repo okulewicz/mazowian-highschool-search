@@ -85,6 +85,17 @@ test("outside Warsaw the city stands in for the district", () => {
   assert.equal(bare.district, null);
 });
 
+test("the raw class label adds directions through the class view (#166)", () => {
+  const base = { school_id: "s", school_year: "2026/2027", id_status: "confirmed", extended_subjects: ["ang", "pol"] };
+  const [school] = buildSchools([{ school_id: "s", name: "LO", city: "Piaseczno" }], [
+    { ...base, class_id: "b1", class_label_raw: "B1 - artystyczna - ogólnodostępny" },
+    { ...base, class_id: "plain", class_label_raw: "C1 - ogólna" },
+  ], tagConfig);
+  const tags = Object.fromEntries(school.classes.map((cls) => [cls.id, cls.tags]));
+  assert.deepEqual(tags.b1, ["artystyczny"]);
+  assert.deepEqual(tags.plain, ["inny"]);
+});
+
 test("groups mapped schools only by a complete shared address", () => {
   const rows = [
     { school_id: "lo", school_type: "LO", city: "Warszawa", street: "Przykładowa", number: "1", lat: 52.2, lon: 21, geocode_precision: "poi" },
