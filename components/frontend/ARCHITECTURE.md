@@ -155,7 +155,10 @@ browsing, a short readable comparison once chosen.
   independently via edge buttons (`src/columns.ts`; `.filters-collapsed` /
   `.side-collapsed` on `.layout`); the choice is stored only in this browser's
   localStorage (`mazowian-columns`), both expanded by default, and the buttons
-  are hidden in the stacked layout below 760 px (issue #163). Schedule validity and privacy disclosures are
+  are hidden in the stacked layout below 760 px (issue #163). School names in the
+  comparison header and tray are buttons (schoolButton) that call map.focus:
+  expand the right column, fly to the school at zoom 15 and open a name popup
+  (issue #165); schools without coordinates stay plain text. Schedule validity and privacy disclosures are
   inside the sources panel; the owner confirmed that the address and coordinate
   transmission disclosure remains there rather than beside the origin field.
   "Powiększ mapę" expands the map to a full

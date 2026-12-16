@@ -156,6 +156,7 @@ body.map-expanded .map-toggle { left: 1rem; top: 1rem; }
 #tray-list { max-height: 16rem; overflow-y: auto; overscroll-behavior: contain; list-style: none; margin: 0; padding: 0 .25rem 0 0; }
 #tray-list li { display: flex; flex-wrap: wrap; gap: .3rem .5rem; align-items: center; padding: .35rem 0; border-bottom: 1px solid #edf1f3; font-size: .86rem; }
 #tray-list .tray-name { flex: 1 1 10rem; }
+.link-button { display: inline; width: auto; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; text-align: left; }
 #tray-list .small-button { margin: 0; }
 .tray-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
 .tray-actions button { width: auto; flex: 1 1 auto; margin-top: .5rem; font-size: .88rem; }
