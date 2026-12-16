@@ -7,6 +7,11 @@ All notable changes to this project are documented here, following
 
 ### Added
 
+- Persistent local release-runner mode that reuses protected runner registration
+  state across container restarts and requires no registration token after
+  initial setup.
+- A persistent-runner image contract label and fresh-volume write test for UID
+  10001.
 - An experimental, synthetic-tested release data bundle and fail-closed
   restore interface with checksums, source review and versioned data paths.
   It is not yet integrated with release Compose or image publishing.
@@ -15,6 +20,11 @@ All notable changes to this project are documented here, following
 
 ### Changed
 
+- The private release runner remains online and automatically accepts an
+  eligible manually dispatched workflow; it no longer waits for local queue
+  inspection or a separate per-run approval. GitHub Free cannot enforce a
+  separate environment reviewer gate, so repository and host access remain
+  restricted to trusted people.
 - Record that release locks require a pull request and manual merge in the
   private release repository.
 - Record the decision to prepare an isolated transport candidate without Polish
@@ -35,6 +45,8 @@ All notable changes to this project are documented here, following
   through the shared data volume by default.
 - Validate the resolved runner-token path and recheck the opened file before
   copying it.
+- Reject carriage returns in registration tokens and require the complete
+  persistent runner credential set before reusing a registration.
 
 ## [1.0.0] - 2026-12-16
 

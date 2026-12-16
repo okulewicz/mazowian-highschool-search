@@ -13,7 +13,8 @@ FROM mcr.microsoft.com/dotnet/runtime-deps:8.0-noble@sha256:24f3e6fcca8dd5dd145e
 ARG SOURCE_REVISION
 LABEL org.opencontainers.image.title="Mazowian local release runner" \
       org.opencontainers.image.version="2.339.0" \
-      org.opencontainers.image.revision="${SOURCE_REVISION}"
+      org.opencontainers.image.revision="${SOURCE_REVISION}" \
+      org.mazowian.runner.persistent-contract="1"
 
 ENV DEBIAN_FRONTEND=noninteractive \
     DOCKER_HOST=unix:///var/run/docker.sock \
@@ -43,7 +44,10 @@ RUN test "$(python3 --version)" = "Python 3.12.3" \
     && sed -i 's/\r$//' /usr/local/bin/runner-entrypoint \
     && chmod 0755 /usr/local/bin/runner-entrypoint \
     && groupadd --gid 10001 runner \
-    && useradd --uid 10001 --gid 10001 --create-home --shell /bin/bash runner
+    && useradd --uid 10001 --gid 10001 --create-home --shell /bin/bash runner \
+    && mkdir -p /runner-state \
+    && chmod 0700 /runner-state \
+    && chown 10001:10001 /runner-state
 
 USER 10001:10001
 WORKDIR /opt/actions-runner-image

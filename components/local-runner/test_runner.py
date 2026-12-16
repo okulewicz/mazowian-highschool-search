@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import uuid
 from unittest import mock
 
 
@@ -229,6 +230,80 @@ class LauncherTests(unittest.TestCase):
         with self.assertRaisesRegex(run_local.RunnerLaunchError, "provenance"):
             run_local.validate_image_inspect(output)
 
+    def test_persistent_contract_image_supports_a_fresh_volume_as_runner_user(self):
+        docker = shutil.which("docker")
+        if not docker:
+            self.skipTest("Docker CLI is unavailable")
+
+        daemon = subprocess.run(
+            [docker, "info", "--format", "{{.OSType}}"],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if daemon.returncode != 0 or daemon.stdout.strip() != "linux":
+            self.skipTest("Local Linux Docker daemon is unavailable")
+
+        image = subprocess.run(
+            [
+                docker,
+                "image",
+                "inspect",
+                "--format={{json .Config.Labels}}",
+                run_local.RUNNER_IMAGE,
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if image.returncode != 0:
+            self.skipTest("Build the runner image before testing its volume contract")
+        labels = json.loads(image.stdout)
+        self.assertEqual(labels.get("org.mazowian.runner.persistent-contract"), "1")
+
+        volume = f"mazowian-runner-state-test-{uuid.uuid4().hex}"
+        created = subprocess.run(
+            [docker, "volume", "create", volume],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(created.returncode, 0, created.stderr)
+        try:
+            result = subprocess.run(
+                [
+                    docker,
+                    "run",
+                    "--rm",
+                    "--network",
+                    "none",
+                    "--user",
+                    "10001:10001",
+                    "--mount",
+                    f"type=volume,source={volume},target=/runner-state",
+                    "--entrypoint",
+                    "/bin/bash",
+                    run_local.RUNNER_IMAGE,
+                    "-euc",
+                    'test "$(stat -c %u:%g /runner-state)" = "10001:10001" '
+                    '&& test "$(stat -c %a /runner-state)" = "700" '
+                    '&& test -w /runner-state '
+                    '&& touch /runner-state/.volume-write-test',
+                ],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+        finally:
+            removed = subprocess.run(
+                [docker, "volume", "rm", volume],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(removed.returncode, 0, removed.stderr)
+
     def test_docker_cli_ignores_remote_context_environment(self):
         fake_result = subprocess.CompletedProcess([], 0, stdout="", stderr="")
         with (
@@ -252,8 +327,12 @@ class EntrypointTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
+        self.persistent_temp = tempfile.TemporaryDirectory(dir=Path.home())
+        self.addCleanup(self.persistent_temp.cleanup)
+        self.persistent_root = Path(self.persistent_temp.name)
         self.source = self.root / "runner-source"
         self.source.mkdir()
+        (self.source / "runner-image-version").write_text("image-one", encoding="utf-8")
         self.runtime = self.root / "runner-runtime"
         self.work = self.root / "work"
         self.work.mkdir()
@@ -267,6 +346,8 @@ class EntrypointTests(unittest.TestCase):
         self.token.write_text("synthetic-one-time-token\n", encoding="utf-8")
         self.token.chmod(0o600)
         self.capture = self.root / "config-args"
+        self.config_calls = self.root / "config-calls"
+        self.run_calls = self.root / "run-calls"
 
         config = self.source / "config.sh"
         config.write_text(
@@ -275,6 +356,12 @@ class EntrypointTests(unittest.TestCase):
             'if [[ -n "${RUNNER_WINDOWS_TOKEN_DIRECTORY:-}" && '
             '-e "$RUNNER_WINDOWS_TOKEN_DIRECTORY/runner-registration-token" ]]; '
             'then echo "Windows copy remains" >&2; exit 1; fi\n'
+            'printf "config\\n" >> "$CONFIG_CALLS_FILE"\n'
+            'if [[ "${RUNNER_MODE:-ephemeral}" == persistent ]]; then\n'
+            '  printf "{}\\n" > .runner\n'
+            '  printf "synthetic-runner-credential\\n" > .credentials\n'
+            '  printf "synthetic-rsa-parameters\\n" > .credentials_rsaparams\n'
+            'fi\n'
             'printf "%s\\n" "$@" > "$CONFIG_ARGS_FILE"\n',
             encoding="utf-8",
         )
@@ -286,6 +373,7 @@ class EntrypointTests(unittest.TestCase):
             'if [[ -n "${RUNNER_WINDOWS_TOKEN_DIRECTORY:-}" && '
             '-e "$RUNNER_WINDOWS_TOKEN_DIRECTORY/runner-registration-token" ]]; '
             'then echo "Windows copy remains" >&2; exit 1; fi\n'
+            'printf "run\\n" >> "$RUN_CALLS_FILE"\n'
             "printf 'synthetic runner started\\n'\n",
             encoding="utf-8",
         )
@@ -296,17 +384,25 @@ class EntrypointTests(unittest.TestCase):
         repository_url=run_local.PRIVATE_RELEASE_REPOSITORY,
         include_work_dir=True,
         windows_source=None,
+        runner_mode="ephemeral",
+        runtime_dir=None,
+        include_runtime_dir=True,
     ):
         env = os.environ.copy()
         env.update({
             "RUNNER_REPOSITORY_URL": repository_url,
             "RUNNER_NAME": "local-release-test",
+            "RUNNER_MODE": runner_mode,
             "RUNNER_APP_SOURCE": str(self.source),
-            "RUNNER_RUNTIME_DIR": str(self.runtime),
+            "RUNNER_RUNTIME_DIR": str(runtime_dir or self.runtime),
             "RUNNER_SECRET_DIRECTORY": str(self.token.parent),
             "TEST_TOKEN_PATH": str(self.token),
             "CONFIG_ARGS_FILE": str(self.capture),
+            "CONFIG_CALLS_FILE": str(self.config_calls),
+            "RUN_CALLS_FILE": str(self.run_calls),
         })
+        if not include_runtime_dir:
+            env.pop("RUNNER_RUNTIME_DIR", None)
         if include_work_dir:
             env["RUNNER_WORK_DIR"] = str(self.work)
         else:
@@ -335,6 +431,131 @@ class EntrypointTests(unittest.TestCase):
         self.assertIn("--disableupdate", args)
         self.assertEqual(args[args.index("--labels") + 1], "mazowian-release")
 
+    def test_persistent_runner_reuses_registration_state_after_restart(self):
+        state_dir = self.persistent_root / "persistent-state"
+        state_dir.mkdir()
+
+        first = self.invoke(runner_mode="persistent", runtime_dir=state_dir)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertFalse(self.token.exists())
+        self.assertTrue((state_dir / ".runner").is_file())
+        self.assertTrue((state_dir / ".credentials").is_file())
+        self.assertTrue((state_dir / ".credentials_rsaparams").is_file())
+        self.assertEqual(state_dir.stat().st_mode & 0o777, 0o700)
+        self.assertEqual((state_dir / ".credentials").stat().st_mode & 0o777, 0o600)
+        self.assertEqual((state_dir / ".credentials_rsaparams").stat().st_mode & 0o777, 0o600)
+        self.assertEqual(
+            (state_dir / "runner-image-version").read_text(encoding="utf-8"),
+            "image-one",
+        )
+        first_args = self.capture.read_text(encoding="utf-8").splitlines()
+        self.assertNotIn("--ephemeral", first_args)
+        self.assertIn("--disableupdate", first_args)
+        self.assertNotIn(
+            "synthetic-one-time-token",
+            first.stdout + first.stderr,
+        )
+
+        (self.source / "runner-image-version").write_text("image-two", encoding="utf-8")
+        restarted = self.invoke(
+            runner_mode="persistent",
+            runtime_dir=state_dir,
+        )
+        self.assertEqual(restarted.returncode, 0, restarted.stderr)
+        self.assertEqual(
+            (state_dir / "runner-image-version").read_text(encoding="utf-8"),
+            "image-two",
+        )
+        self.assertEqual(self.config_calls.read_text(encoding="utf-8").splitlines(), ["config"])
+        self.assertEqual(self.run_calls.read_text(encoding="utf-8").splitlines(), ["run", "run"])
+        self.assertFalse(self.token.exists())
+        self.assertNotIn(
+            "synthetic-one-time-token",
+            restarted.stdout + restarted.stderr,
+        )
+
+    def test_persistent_runner_rejects_symlinked_private_key(self):
+        state_dir = self.persistent_root / "persistent-state"
+        state_dir.mkdir()
+        (state_dir / ".runner").write_text("{}", encoding="utf-8")
+        (state_dir / ".credentials").write_text("synthetic", encoding="utf-8")
+        (state_dir / ".credentials_rsaparams").symlink_to(self.capture)
+        result = self.invoke(runner_mode="persistent", runtime_dir=state_dir)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("persistent runner state is incomplete or invalid", result.stderr)
+        self.assertFalse(self.run_calls.exists())
+
+    def test_persistent_runner_rejects_missing_rsa_parameters(self):
+        state_dir = self.persistent_root / "persistent-state"
+        state_dir.mkdir()
+        (state_dir / ".runner").write_text("{}", encoding="utf-8")
+        (state_dir / ".credentials").write_text("synthetic", encoding="utf-8")
+        result = self.invoke(runner_mode="persistent", runtime_dir=state_dir)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("persistent runner state is incomplete", result.stderr)
+        self.assertFalse(self.run_calls.exists())
+
+    def test_persistent_runner_consumes_windows_token_mount_before_config(self):
+        state_dir = self.persistent_root / "persistent-state"
+        state_dir.mkdir()
+        windows_source = self.root / "windows-secrets"
+        windows_source.mkdir()
+        windows_token = windows_source / run_local.TOKEN_FILE_NAME
+        self.token.rename(windows_token)
+        windows_token.chmod(0o777)
+        self.secret_dir.rmdir()
+
+        result = self.invoke(
+            windows_source=windows_source,
+            runner_mode="persistent",
+            runtime_dir=state_dir,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(windows_token.exists())
+        self.assertTrue((state_dir / ".credentials").is_file())
+        args = self.capture.read_text(encoding="utf-8").splitlines()
+        self.assertNotIn("--ephemeral", args)
+        self.assertNotIn(
+            "synthetic-one-time-token",
+            result.stdout + result.stderr,
+        )
+
+    def test_persistent_runner_requires_an_explicit_state_directory(self):
+        result = self.invoke(
+            runner_mode="persistent",
+            include_runtime_dir=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("persistent mode requires RUNNER_RUNTIME_DIR", result.stderr)
+        self.assertFalse(self.capture.exists())
+
+        tmpfs_result = self.invoke(
+            runner_mode="persistent",
+            runtime_dir=Path("/tmp/runner-state"),
+        )
+        self.assertNotEqual(tmpfs_result.returncode, 0)
+        self.assertIn("outside /run and /tmp", tmpfs_result.stderr)
+        self.assertFalse(self.capture.exists())
+
+    def test_runner_rejects_unknown_mode_before_registration(self):
+        result = self.invoke(runner_mode="always")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("RUNNER_MODE must be ephemeral or persistent", result.stderr)
+        self.assertFalse(self.capture.exists())
+
+    def test_persistent_runner_rejects_partial_registration_state(self):
+        state_dir = self.persistent_root / "partial-state"
+        state_dir.mkdir()
+        (state_dir / ".runner").write_text("{}", encoding="utf-8")
+
+        result = self.invoke(
+            runner_mode="persistent",
+            runtime_dir=state_dir,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("persistent runner state is incomplete", result.stderr)
+        self.assertFalse(self.capture.exists())
+
     def test_entrypoint_removes_token_copy_before_config_failure(self):
         config = self.source / "config.sh"
         config.write_text(
@@ -346,6 +567,15 @@ class EntrypointTests(unittest.TestCase):
         config.chmod(0o755)
         result = self.invoke()
         self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.token.exists())
+        self.assertNotIn("synthetic-one-time-token", result.stdout + result.stderr)
+
+    def test_registration_token_rejects_carriage_return(self):
+        self.token.write_bytes(b"synthetic-one-time-token\r\n")
+        result = self.invoke()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("one non-empty line", result.stderr)
+        self.assertFalse(self.capture.exists())
         self.assertFalse(self.token.exists())
         self.assertNotIn("synthetic-one-time-token", result.stdout + result.stderr)
 
@@ -399,6 +629,7 @@ class EntrypointTests(unittest.TestCase):
             dockerfile,
         )
         self.assertNotIn("RUNNER_TOKEN=", dockerfile)
+        self.assertIn('org.mazowian.runner.persistent-contract="1"', dockerfile)
         self.assertIn(
             "COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-compose",
             dockerfile,
@@ -412,6 +643,9 @@ class EntrypointTests(unittest.TestCase):
             'RUN test "$(python3 --version)" = "Python 3.12.3"',
             dockerfile,
         )
+        self.assertIn("mkdir -p /runner-state", dockerfile)
+        self.assertIn("chmod 0700 /runner-state", dockerfile)
+        self.assertIn("chown 10001:10001 /runner-state", dockerfile)
 
 
 if __name__ == "__main__":
