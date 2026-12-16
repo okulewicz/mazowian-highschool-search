@@ -32,6 +32,12 @@ configuration) and holds no user data.
   version (latest release checked: 1.3.0), the Nominatim image and the source
   snapshot checksum. Record source, retrieval time, edition and ODbL
   attribution in a manifest.
+- The experimental [release bundle](../transport-data/ARCHITECTURE.md#release-bundle-prototype)
+  checks this manifest's OSM checksum against the graph and tiles but does not
+  include the index. A release must pin a compatible geocoder image by digest
+  and set `GEOCODER_EXPECTED_MANIFEST` to the restored manifest; images built
+  before this option was added do not enforce the check. The bundle requires
+  the geocoder source URL, retrieval time, ODbL license and attribution.
 
 ## Rules
 
@@ -74,6 +80,10 @@ Files: `Dockerfile` (targets `serve`, `index-job` and `package-job`),
   index checksum from the manifest, copies it to the writable `/work` volume
   (Photon's embedded OpenSearch writes to its data directory) and serves it.
   The container mounts the data volume read-only.
+  When `GEOCODER_EXPECTED_MANIFEST` is set, startup fails unless its contents
+  exactly match the image manifest, and refreshes the writable copy even if
+  its version marker matches. The release volume must not be modified during
+  verification. Unset, the existing local deployment behavior is unchanged.
 - **Build job** (`geocoder-index`, profile `jobs`): reads the verified OSM
   source from `transport/current` (or `--snapshot-dir`), re-checks its
   SHA-256 against the transport manifest, starts a throw-away Nominatim

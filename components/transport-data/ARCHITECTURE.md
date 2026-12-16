@@ -56,6 +56,117 @@ docker compose -f docker-compose.yml -f docker-compose.wkd.yml --profile jobs bu
 docker compose -f docker-compose.yml -f docker-compose.wkd.yml --profile jobs run --rm update
 ```
 
+## Release bundle prototype
+
+`release_bundle.py` provides a filesystem-only packaging and restore interface;
+it has been exercised only with synthetic fixtures and is not connected to
+release Compose or the private workflow. It never publishes an image.
+
+```
+python components/transport-data/release_bundle.py pack --data-root /data --policy /review/review.json --output /out/bundle.tar
+python components/transport-data/release_bundle.py restore --bundle /bundle/bundle.tar --data-root /volume/releases/VERSION --expected-sha256 EXTERNAL_SHA256
+```
+
+`pack` prints the SHA-256 of the completed tar. `/data` must contain the
+versioned current pointers for routing, transport, tiles, school-data and
+geocoder. The tar contains the graph, build configurations and manifest,
+transport manifest, tiles and manifest, school files and manifest, geocoder
+manifest, and a minimal generated attestation. It does not include the private
+review, raw PBF, GTFS or Photon index. Tar entry ownership and timestamps are
+normalized. The reviewer must ensure that the data and their metadata contain
+no private projects or secrets; the packer cannot generally detect secrets in
+arbitrary input files. It checks input files against transport checksums, graph
+and tile checksums, source identity, the school schemas and references, and
+the OSM checksum shared by graph, tiles and geocoder. It rejects Polish Trains.
+Transport sources require known, nonblank license and attribution. The
+geocoder manifest must retain its source URL and retrieval time, ODbL license
+and attribution; matching the OSM checksum alone is insufficient.
+Every school source must have a confirmed nonempty `license` and `attribution`
+in its manifest details, and every school or class record must name a reviewed
+source also declared by that document. Missing or unknown values fail closed;
+the local publisher does not yet produce these approved release manifests.
+The eventual frontend must display any attribution required by those sources;
+the current school-source view does not yet display these fields.
+
+The JSON review is a **human attestation, not automatic legal verification**.
+Its `schema_version` is 1; `transport_manifest_sha256` and
+`school_manifest_sha256` bind it to the exact manifest bytes; `graph_sha256`
+and `graph_smoke_verified: true` attest the exact graph's smoke test, and
+`catalog_excludes_private_data: true` attests that the catalog contains no
+private project data. `sources` has exactly one object for each transport and
+school source: `domain` (`transport` or `school`), `id`,
+`redistribution: "confirmed"`, `conditions_met: true`, `reviewer`, HTTPS
+`evidence_url`, timezone-aware `reviewed_at` and `expires_at`. The reviewer
+must independently establish the permissions and satisfy every condition for
+the intended release. An expired GTFS calendar additionally requires
+`expired_service_accepted: true` for that source. For `warsaw`, the review
+also requires `currentness_verified: true`, `processing_disclosed: true`, and
+timezone-aware `information_created_at`, plus a nonempty `processing_notice`;
+the time and notice must occur in the transport source's visible `attribution`.
+An expired Warsaw feed is refused even if expiration was accepted. These are
+attestations, not a check against the provider. A source's explicit unconfirmed
+terms or `local-only` restriction cannot be overridden by the review. Keep
+the full review private and do not put credentials in it.
+
+After checking the complete private review, `pack` generates
+`attestation.json` with exactly these fields: `schema_version` (integer 1),
+`transport_manifest_sha256`, `school_manifest_sha256`, and `graph_sha256`
+(lowercase SHA-256 strings), `validated_at` and `expires_at` (UTC ISO 8601
+timestamps), and `expired_gtfs_accepted` (unique approved non-Warsaw GTFS source
+IDs). The expiry is the earliest of all source-review expiries. No reviewer,
+evidence URL, free-text notice or unrecognized review field is copied.
+The attestation is the trusted packer's assertion that it verified the private
+review, not a signature, evidence of reviewer identity, or independent proof
+of rights. Release metadata must authenticate the archive digest separately.
+
+`restore` requires the tar checksum from a separately verified release record,
+not from inside the tar. It copies and checks the archive before reading it,
+rejects unexpected, duplicate or non-regular entries, and revalidates the files,
+attestation, dates and feed expiry on every invocation. It cannot independently
+inspect the private review. It creates a missing parent directory and
+atomically publishes a previously nonexistent path as a symlink to a staged
+sibling directory. If that path already exists, it succeeds only when its
+entire directory tree and symlinks match the freshly validated bundle. It
+never replaces existing data. Concurrent initializers can publish only one
+tree; a loser verifies the winner. An abrupt interruption can leave an
+unpublished `.restore-*` directory; do not remove it until confirming no
+initializer is using it. Retain the published directory and symlink together.
+The volume needs room for the archive copy and extracted files on each run.
+The initializer must be the only writer to this trusted volume while verifying;
+consumers should mount it read-only. Expired reviews prevent restoration.
+
+The planned initializer image is private and digest-pinned, with entrypoint
+`["python3","/app/components/transport-data/release_bundle.py"]`, bundle
+`/bundle/bundle.tar`, Python 3.12 and the existing
+`/app/components/school-details/schema_check.py` and
+`/app/components/school-data-format/schemas` files. Its command is
+`restore --bundle /bundle/bundle.tar --data-root /volume/releases/VERSION --expected-sha256 EXTERNAL_SHA256`.
+The separately verified release record supplies the image digest and external
+tar digest; validate `VERSION` as one safe path component. The owner decided
+that the release lock is submitted to the private release repository through a
+workflow-created pull request and merged manually, never automatically
+approved, merged, or written to master. The repository enables the Actions
+create/approve PR setting, but default workflow permissions remain read-only.
+The intended remote deployment is then only `docker compose up -d`. This image and
+its Compose integration have not been built or published. Mounting the
+versioned symlink and its sibling correctly is an integration requirement.
+
+The separately pinned geocoder image must support `GEOCODER_EXPECTED_MANIFEST`
+and read the restored `release-metadata/geocoder-manifest.json`; it then
+compares that file with its own manifest before verifying its index. Existing
+geocoder images without that option do not provide this release check.
+
+Current school manifests have unconfirmed terms, so they cannot pass this
+gate. The existing publisher does not yet produce approved school manifests.
+Neither warning about expired WKD nor a review of a different source proves
+WTP is current. No real dataset has been packed by this prototype.
+
+Run the offline synthetic tests from the repository root:
+
+```
+docker run --rm --network none -v "${PWD}:/repo:ro" -w /repo/components/transport-data python:3.12-slim python -m unittest -v test_release_bundle
+```
+
 Snapshots are written to the `mazowian-highschool-data` Docker volume. The
 update command also generates tiles and builds and activates a graph. Source
 terms and attribution are recorded in the selected configuration; review the upstream

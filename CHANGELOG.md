@@ -5,8 +5,18 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+### Added
+
+- An experimental, synthetic-tested release data bundle and fail-closed
+  restore interface with checksums, source review and versioned data paths.
+  It is not yet integrated with release Compose or image publishing.
+- Verified repeat restores and an opt-in geocoder image manifest check for
+  future digest-pinned release deployments.
+
 ### Changed
 
+- Record that release locks require a pull request and manual merge in the
+  private release repository.
 - Record the decision to prepare an isolated transport candidate without Polish
   Trains, and document the verified WTP terms and the remaining freshness and
   processing-disclosure gaps; add the ZTM terms link and processing statement
@@ -15,6 +25,12 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- Require reviewed source IDs on every released school and class record, plus
+  source-specific license and attribution metadata.
+- Reject release data with missing transport or geocoder provenance,
+  licensing or attribution metadata.
+- Keep private review records out of release bundles and retain only a
+  restricted, expiry-bound publisher attestation.
 - Prevent the release frontend from exposing an existing local school catalog
   through the shared data volume by default.
 - Validate the resolved runner-token path and recheck the opened file before
