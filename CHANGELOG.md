@@ -255,8 +255,6 @@ All notable changes to this project are documented here, following
   processing-disclosure gaps; add the ZTM terms link and processing statement
   to WTP-enabled source configurations for a future refresh; keep the active
   graph unchanged.
-- Require manual operator review before starting a release runner; GitHub Free
-  does not enforce a separate approval for the private release repository.
 - Repository release skills now follow SemVer, reserve `1.0.0` for the first
   stable release, and keep unreleased changes under Keep a Changelog categories.
 - Show selected admission thresholds in yearless min/med/max comparison rows;
