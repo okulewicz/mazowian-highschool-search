@@ -122,6 +122,11 @@ equivalent privileged Docker access, any job in it can effectively control the
 host, start privileged containers, mount host paths and replace running
 containers.
 
+Ubuntu package installation remains version-pinned, including Python 3.12.3.
+The image uses `archive.ubuntu.com` for `noble-security`: CI received 404s for
+package versions listed by `security.ubuntu.com`, while the same packages
+installed successfully from the archive mirror.
+
 The selected control-plane isolation is the separate private release
 repository and its trusted membership. It does not isolate the host from a
 trusted or compromised job. The runner service scopes the socket to its

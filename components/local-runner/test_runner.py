@@ -647,6 +647,19 @@ class EntrypointTests(unittest.TestCase):
         self.assertIn("chmod 0700 /runner-state", dockerfile)
         self.assertIn("chown 10001:10001 /runner-state", dockerfile)
 
+    def test_runner_image_uses_archive_mirror_for_noble_security(self):
+        dockerfile = (HERE / "Dockerfile").read_text(encoding="utf-8")
+        source_rewrite = (
+            "sed -i 's|http://security.ubuntu.com/ubuntu/|"
+            "http://archive.ubuntu.com/ubuntu/|'"
+        )
+        self.assertIn(source_rewrite, dockerfile)
+        self.assertIn("/etc/apt/sources.list.d/ubuntu.sources", dockerfile)
+        self.assertLess(
+            dockerfile.index(source_rewrite),
+            dockerfile.index("apt-get update"),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

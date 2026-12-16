@@ -21,7 +21,9 @@ ENV DEBIAN_FRONTEND=noninteractive \
     HOME=/run/home \
     RUNNER_REPOSITORY_URL=https://github.com/okulewicz/mazowian-highschool-search-release
 
-RUN apt-get update \
+RUN sed -i 's|http://security.ubuntu.com/ubuntu/|http://archive.ubuntu.com/ubuntu/|' \
+        /etc/apt/sources.list.d/ubuntu.sources \
+    && apt-get update \
     && apt-get install -y --no-install-recommends \
         curl=8.5.0-2ubuntu10.16 \
         git=1:2.43.0-1ubuntu7.5 \

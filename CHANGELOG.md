@@ -5,6 +5,11 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+### Fixed
+
+- The local runner installs its pinned Python 3.12.3 packages from the Ubuntu
+  archive mirror, avoiding security-mirror 404s in CI.
+
 ## [1.2.0] - 2026-12-16
 
 ### Added
