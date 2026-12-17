@@ -5,6 +5,8 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+## [1.2.4] - 2026-12-17
+
 ### Fixed
 
 - The comparison view now sorts compared classes by their own threshold range
