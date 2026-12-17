@@ -7,6 +7,8 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
+import hashlib
+from backfill_coverage import backfill
 from refresh import _download, _record_coverage, _validate_gtfs, _validate_sources_config, _validate_url, refresh
 
 
@@ -44,6 +46,32 @@ class RefreshTests(unittest.TestCase):
                 archive.writestr("stops.txt", "stop_id,stop_lat,stop_lon\na,52,21\nb,52,22\n")
             self.assertIsNone(_record_coverage(path)["coverage_hull"])
 
+    def test_backfill_adds_hull_keeping_snapshot_and_rejects_changed_archive(self):
+        stops = "stop_id,stop_lat,stop_lon\na,52,21\nb,52,22\nc,53,22\n"
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            snapshot = root / "snapshots" / ("a" * 32)
+            snapshot.mkdir(parents=True)
+            archive = snapshot / "warsaw.gtfs.zip"
+            with zipfile.ZipFile(archive, "w") as zipped:
+                zipped.writestr("stops.txt", stops)
+            sha = hashlib.sha256(archive.read_bytes()).hexdigest()
+            manifest = {"snapshot_id": "a" * 32, "sources": [
+                {"id": "osm", "kind": "osm"}, {"id": "warsaw", "kind": "static-gtfs", "sha256": sha}]}
+            (snapshot / "manifest.json").write_text(json.dumps(manifest))
+            (root / "current").symlink_to(Path("snapshots") / ("a" * 32))
+            self.assertEqual(backfill(root), ["warsaw"])
+            stored = json.loads((snapshot / "manifest.json").read_text())
+            self.assertEqual(stored["snapshot_id"], "a" * 32)
+            self.assertEqual(stored["sources"][1]["coverage_hull"][0], stored["sources"][1]["coverage_hull"][-1])
+            self.assertNotIn("coverage_hull", stored["sources"][0])
+            self.assertEqual(backfill(root), [])
+            stored["sources"][1]["sha256"] = "0" * 64
+            del stored["sources"][1]["coverage_hull"]
+            (snapshot / "manifest.json").chmod(0o644)
+            (snapshot / "manifest.json").write_text(json.dumps(stored))
+            with self.assertRaises(ValueError):
+                backfill(root)
     def test_rejects_bad_columns_and_missing_required_attribution(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "feed.zip"
