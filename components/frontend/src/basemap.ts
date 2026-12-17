@@ -10,12 +10,12 @@ export function tileVersion(manifest: unknown): string | null {
 }
 
 // Bump when the rendered style changes: tiles are cached by browsers as immutable, so the URL must change too.
-const STYLE_REVISION = 2;
+const STYLE_REVISION = 3;
 
-export function basemapSource(version: string, origin: string): RasterSourceSpecification {
+export function basemapSource(version: string, origin: string, retina = false): RasterSourceSpecification {
   return {
     type: "raster",
-    tiles: [`${origin}/tiles/raster/${version}/{z}/{x}/{y}.png?style=${STYLE_REVISION}`],
+    tiles: [`${origin}/tiles/raster/${version}/{z}/{x}/{y}${retina ? "@2x" : ""}.png?style=${STYLE_REVISION}`],
     tileSize: 256,
     minzoom: 1,
     maxzoom: 17,

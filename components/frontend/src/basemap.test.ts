@@ -13,6 +13,10 @@ test("tile version is accepted only from a valid schema 1 manifest", () => {
 
 test("basemap tiles are requested from the versioned raster path", () => {
   const source = basemapSource(version, "https://example.test");
-  assert.deepEqual(source.tiles, [`https://example.test/tiles/raster/${version}/{z}/{x}/{y}.png?style=2`]);
+  assert.deepEqual(source.tiles, [`https://example.test/tiles/raster/${version}/{z}/{x}/{y}.png?style=3`]);
   assert.equal(source.tileSize, 256);
+});
+
+test("retina screens request double-resolution tiles", () => {
+  assert.ok(basemapSource("a".repeat(64), "https://example.test", true).tiles?.[0].includes("{y}@2x.png"));
 });

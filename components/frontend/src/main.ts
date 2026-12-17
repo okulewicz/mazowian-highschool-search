@@ -117,7 +117,7 @@ void Promise.all([tileManifestVersion, new Promise<void>((resolve) => map.once("
   if (!version) return;
   // Overlays may already exist when the manifest arrives late; the basemap and labels must stay below the first of them.
   const before = map.getLayer("coverage-wtp") ? "coverage-wtp" : undefined;
-  map.addSource(BASEMAP_ID, basemapSource(version, window.location.origin));
+  map.addSource(BASEMAP_ID, basemapSource(version, window.location.origin, window.devicePixelRatio >= 1.5));
   map.addLayer(BASEMAP_LAYER, before);
   map.addSource("local", labelSource(`pmtiles://${window.location.origin}/tiles/versions/${version}/map.pmtiles`));
   for (const layer of LABEL_LAYERS) map.addLayer(layer, before);
