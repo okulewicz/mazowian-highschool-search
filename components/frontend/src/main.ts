@@ -111,6 +111,8 @@ const map = new maplibregl.Map({
     layers: [{ id: "background", type: "background", paint: { "background-color": "#f5f2e9" } }],
   },
 });
+let styleReady = false;
+map.once("load", () => { styleReady = true; });
 // The basemap geometry is rendered into raster tiles by the server and sits directly above the background, below
 // all overlays. Text stays vector (PMTiles) so labels are placed once for the whole view, not once per tile.
 void Promise.all([tileManifestVersion, new Promise<void>((resolve) => map.once("load", () => resolve()))]).then(([version]) => {
@@ -282,7 +284,8 @@ byId<HTMLButtonElement>("clear-origin").addEventListener("click", () => {
 updateMarkers();
 
 // Map layers driven by the school list: catalog schools, numbered compared schools and their routes.
-const whenStyle = (action: () => void) => (map.isStyleLoaded() ? action() : map.once("load", action));
+// isStyleLoaded() turns false again while sources load, so a flag set on the first load event is used instead.
+const whenStyle = (action: () => void) => (styleReady ? action() : map.once("load", action));
 const emptyCollection = (): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features: [] });
 let catalogClick: ((id: string) => void) | undefined;
 const schoolIcons = [

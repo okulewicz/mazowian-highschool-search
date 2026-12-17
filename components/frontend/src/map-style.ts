@@ -112,7 +112,6 @@ export function basemapStyle(tileUrl: string): StyleSpecification {
       { id: "waterway", type: "line", source: "local", "source-layer": "waterway", paint: { "line-color": "#9cc9dc", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 14, 2] } },
       { id: "buildings", type: "fill", source: "local", "source-layer": "building", minzoom: 14, paint: { "fill-color": "#d2ccc2" } },
       ...ROAD_LAYERS,
-      { id: "poi-stops", type: "circle", source: "local", "source-layer": "poi", minzoom: 13, filter: ["==", ["get", "class"], "stop"], paint: { "circle-color": "#0b57d0", "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 2.5, 16, 5], "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.5 } },
     ],
   };
 }
@@ -126,9 +125,10 @@ const PLACE_TIERS = [
   { id: "places-minor", classes: ["hamlet", "neighbourhood", "isolated_dwelling"], minzoom: 12, size: [10, 12] },
 ] as const;
 
-// Text is drawn by the browser over the server-rendered raster, so labels are placed once for the whole view
+// Stop dots and text are drawn by the browser over the server-rendered raster, so labels are placed once for the whole view
 // instead of once per tile. Major street labels start at zoom 13 and the rest at 15 to keep the vector work small.
 export const LABEL_LAYERS: LayerSpecification[] = [
+  { id: "poi-stops", type: "circle", source: "local", "source-layer": "poi", minzoom: 13, filter: ["==", ["get", "class"], "stop"], paint: { "circle-color": "#0b57d0", "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 2.5, 16, 5], "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.5 } },
   ONEWAY_LAYER,
   { id: "poi-stop-labels", type: "symbol", source: "local", "source-layer": "poi", minzoom: 15, filter: ["all", ["has", "name"], ["==", ["get", "class"], "stop"]], layout: { "text-field": ["get", "name"], "text-font": LABEL_FONT, "text-size": 11, "text-anchor": "top", "text-offset": [0, 0.7], "text-max-width": 8 }, paint: { "text-color": "#0b3d91", "text-halo-color": "#ffffff", "text-halo-width": 1.5 } },
   ...PLACE_TIERS.map(

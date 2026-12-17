@@ -14,6 +14,7 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
+- Overlays (schools, WTP, counties) no longer disappear when the vector sources load slowly; stop dots are vector.
 - Raster basemap tiles are 256 px and geometry-only; place, street (major from zoom 13, others from 15) and stop labels are drawn in the browser from PMTiles, so labels are never cut at tile edges. Districts appear from zoom 10, villages from 10 and hamlets from 12. HiDPI screens get 512 px (@2x) tiles for sharp roads (#194).
 
 ### Removed

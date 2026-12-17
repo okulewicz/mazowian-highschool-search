@@ -36,7 +36,7 @@ test("roads keep casings above narrower fills without special bridge or school l
   assert.equal(byId("road-labels-major")?.minzoom, 13);
   assert.equal(byId("road-labels")?.minzoom, 15);
   assert.equal(basemapStyle("x").layers.some((layer) => layer.type === "symbol"), false);
-  assert.equal(LABEL_LAYERS.every((layer) => layer.type === "symbol"), true);
+  assert.equal(basemapStyle("x").layers.some((layer) => layer.id === "poi-stops"), false);
   assert.equal(oneway?.minzoom, 16);
   assert.equal(oneway?.type === "symbol" && oneway.layout["symbol-spacing"], 300);
   assert.ok(oneway && oneway.type === "symbol");
