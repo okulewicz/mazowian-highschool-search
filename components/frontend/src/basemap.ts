@@ -1,0 +1,23 @@
+import type { RasterLayerSpecification, RasterSourceSpecification } from "maplibre-gl";
+
+export const BASEMAP_ID = "basemap";
+
+// The version (sha256 of the tile archive) keys the server-side raster cache; null when the manifest is unusable.
+export function tileVersion(manifest: unknown): string | null {
+  if (!manifest || typeof manifest !== "object" || !("schema_version" in manifest) || manifest.schema_version !== 1) return null;
+  if (!("version" in manifest) || typeof manifest.version !== "string" || !/^[0-9a-f]{64}$/.test(manifest.version)) return null;
+  return manifest.version;
+}
+
+export function basemapSource(version: string, origin: string): RasterSourceSpecification {
+  return {
+    type: "raster",
+    tiles: [`${origin}/tiles/raster/${version}/{z}/{x}/{y}.png`],
+    tileSize: 512,
+    minzoom: 0,
+    maxzoom: 16,
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>; <a href="https://www.geofabrik.de/">Geofabrik GmbH</a> processing',
+  };
+}
+
+export const BASEMAP_LAYER: RasterLayerSpecification = { id: BASEMAP_ID, type: "raster", source: BASEMAP_ID };

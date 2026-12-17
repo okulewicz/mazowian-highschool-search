@@ -3,6 +3,19 @@
 All notable changes to this project are documented here, following
 [Keep a Changelog 1.0.0](https://keepachangelog.com/pl/1.0.0/).
 
+## [Unreleased]
+
+### Added
+
+- Server-side raster tile renderer (`tile-renderer`) with a persistent nginx
+  cache replaces in-browser PMTiles decoding; vector overlays stay client-side (#194).
+- Footer shows the app version from the git tag, with commits-after-tag count
+  for local pre-releases (#194).
+
+### Removed
+
+- Client PMTiles loading and the `/tiles/map.pmtiles` endpoints (#194).
+
 ## [1.3.4] - 2026-12-17
 
 ### Changed

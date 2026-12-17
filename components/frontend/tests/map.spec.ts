@@ -1,7 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createHash, randomBytes } from "node:crypto";
-import { mkdir, readFile, readlink, rename, rm, symlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readFile } from "node:fs/promises";
 test.beforeEach(async ({ page }) => {
   await page.route("**/sources/manifest.json", (route) => route.fulfill({ json: { snapshot_id: "fixture", sources: [
     { kind: "static-gtfs", id: "warsaw", service_valid_from: "2026-12-14", service_valid_to: "2027-01-11" },
@@ -117,128 +115,47 @@ test("schools at the same full address share a mixed icon and remain individuall
   await expect(popup).toHaveCount(0);
 });
 
-test("uses a versioned archive and renders labels without remote glyphs", async ({ page }) => {
+test("renders the basemap from versioned raster tiles with a persistent server cache", async ({ page, request }) => {
   const requests: string[] = [];
-  await page.addInitScript(() => {
-    const original = OffscreenCanvasRenderingContext2D.prototype.fillText;
-    OffscreenCanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
-      (window as unknown as { glyphs: string[] }).glyphs ??= [];
-      (window as unknown as { glyphs: string[] }).glyphs.push(text);
-      return original.call(this, text, ...args);
-    };
-  });
-  page.on("request", (request) => requests.push(request.url()));
-  const archive = page.waitForResponse((response) =>
-    /\/tiles\/versions\/[0-9a-f]{64}\/map\.pmtiles$/.test(new URL(response.url()).pathname) && response.status() === 206,
-  );
-  const script = page.waitForResponse((response) => /\/assets\/.*\.js$/.test(new URL(response.url()).pathname));
+  page.on("request", (req) => requests.push(req.url()));
+  const tile = page.waitForResponse((response) => /\/tiles\/raster\/[0-9a-f]{64}\/\d+\/\d+\/\d+\.png$/.test(new URL(response.url()).pathname) && response.status() === 200);
   const manifest = page.waitForResponse((response) => new URL(response.url()).pathname === "/tiles/manifest.json");
-  const start = Date.now();
+  const script = page.waitForResponse((response) => /\/assets\/.*\.js$/.test(new URL(response.url()).pathname));
   const html = await page.goto("/");
   expect(html?.headers()["cache-control"]).toContain("no-store");
   expect((await manifest).headers()["cache-control"]).toContain("no-store");
   const scriptHeaders = (await script).headers();
   expect(scriptHeaders["cache-control"]).toContain("immutable");
   expect(scriptHeaders["content-encoding"]).toBe("gzip");
-  const response = await archive;
-  expect(new URL(response.url()).searchParams.get("sha256")).toMatch(/^[0-9a-f]{64}$/);
+  const response = await tile;
+  expect(response.headers()["content-type"]).toBe("image/png");
   expect(response.headers()["cache-control"]).toContain("immutable");
-  await expect.poll(() => page.evaluate(() => (window as unknown as { glyphs?: string[] }).glyphs ?? [])).toContain("Ł");
-  console.log(`Synthetic fixture: archive response ${response.request().timing().responseEnd.toFixed(0)} ms; local label ${Date.now() - start} ms after navigation`);
-  expect(requests.filter((url) => /glyphs|fonts/i.test(url))).toEqual([]);
+  // A second request for the same tile is served from the shared nginx cache, not rendered again.
+  const again = await request.get(response.url());
+  expect(again.headers()["x-tile-cache"]).toBe("HIT");
+  expect(requests.filter((url) => /\.pmtiles|glyphs|fonts/i.test(url))).toEqual([]);
   await expect(page.locator("#map-status")).toBeEmpty();
 });
 
-test("renders stop labels without OSM school labels from the synthetic tiles", async ({ page }) => {
-  for (const artifact of ["schools", "classes"]) {
-    await page.route(`**/data/${artifact}.json`, (route) => route.fulfill({ json: { schema_version: 1, records: [] } }));
-  }
-  await page.addInitScript(() => {
-    const original = OffscreenCanvasRenderingContext2D.prototype.fillText;
-    OffscreenCanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
-      (window as unknown as { glyphs: string[] }).glyphs ??= [];
-      (window as unknown as { glyphs: string[] }).glyphs.push(text);
-      return original.call(this, text, ...args);
-    };
-  });
-  await page.goto("/");
-  const map = page.locator("#map canvas");
-  await expect(map).toBeVisible();
-  for (let zoom = 0; zoom < 7; zoom++) {
-    await page.getByRole("button", { name: "Zoom in" }).click();
-    await page.waitForTimeout(400);
-  }
-  const glyphs = () => page.evaluate(() => (window as unknown as { glyphs?: string[] }).glyphs ?? []);
-  await expect.poll(glyphs).toContain("P");
+test("an unknown tile version is not rendered", async ({ request }) => {
+  const response = await request.get(`/tiles/raster/${"0".repeat(64)}/5/17/10.png`);
+  expect(response.status()).toBe(404);
 });
 
-test("warns and uses the uncached current archive if the manifest is invalid", async ({ page }) => {
+test("shows the app version in the footer", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#app-version")).not.toBeEmpty();
+});
+
+test("warns that the basemap is unavailable if the manifest is invalid", async ({ page }) => {
   await page.route("**/tiles/manifest.json", (route) => route.fulfill({ json: { version: "wrong" } }));
-  const archive = page.waitForResponse((response) =>
-    new URL(response.url()).pathname === "/tiles/map.pmtiles" && response.status() === 206,
-  );
+  const rasterRequests: string[] = [];
+  page.on("request", (req) => { if (req.url().includes("/tiles/raster/")) rasterRequests.push(req.url()); });
   await page.goto("/");
-  expect((await archive).headers()["cache-control"]).toContain("no-store");
   await expect(page.locator("#map-status")).toContainText("Nie można sprawdzić wersji mapy");
+  expect(rasterRequests).toEqual([]);
 });
 
-test("reuses cached ranges and fetches the new archive when the version changes", async ({ page, context }) => {
-  const root = process.env.TILE_TEST_ROOT;
-  test.skip(!root, "Requires the isolated synthetic tile volume");
-  // Playwright routing disables the browser HTTP cache.
-  await page.unrouteAll({ behavior: "wait" });
-  const current = join(root!, "current");
-  const originalTarget = await readlink(current);
-  const original = JSON.parse(await readFile(join(current, "manifest.json"), "utf8"));
-  const version = randomBytes(32).toString("hex");
-  const versionDir = join(root!, "versions", version);
-  const nextLink = join(root!, `.current-test-${version}`);
-  const responses: { url: string; cached: boolean }[] = [];
-  const session = await context.newCDPSession(page);
-  await session.send("Network.enable");
-  session.on("Network.responseReceived", ({ response }) => {
-    if (response.url.includes("/tiles/versions/") && response.url.includes("/map.pmtiles")) {
-      responses.push({ url: response.url, cached: response.fromDiskCache });
-    }
-  });
-  try {
-    await mkdir(versionDir);
-    const archive = Buffer.concat([await readFile(join(current, "map.pmtiles")), Buffer.from("new fixture version")]);
-    const checksum = createHash("sha256").update(archive).digest("hex");
-    await writeFile(join(versionDir, "map.pmtiles"), archive);
-    await writeFile(join(versionDir, "manifest.json"), JSON.stringify({ ...original, version, tiles_sha256: checksum }));
-    await page.goto("/");
-    await expect.poll(() => responses.some((response) => response.url.includes(original.version))).toBe(true);
-
-    responses.length = 0;
-    await page.reload();
-    await expect.poll(() => responses.some((response) =>
-      response.url.includes(original.version) && response.cached,
-    )).toBe(true);
-
-    await symlink(`versions/${version}`, nextLink);
-    await rename(nextLink, current);
-    responses.length = 0;
-    const freshArchive = page.waitForResponse((response) =>
-      response.url().includes(`/tiles/versions/${version}/map.pmtiles?sha256=${checksum}`),
-    );
-    await page.reload();
-    await expect.poll(() => responses.some((response) =>
-      response.url.includes(version) && !response.cached,
-    )).toBe(true);
-    const fresh = await freshArchive;
-    const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(fresh.headers()["content-range"]);
-    expect(range).not.toBeNull();
-    expect(Number(range![3])).toBe(archive.length);
-    expect(await fresh.body()).toEqual(archive.subarray(Number(range![1]), Number(range![2]) + 1));
-  } finally {
-    await rm(nextLink, { force: true });
-    await symlink(originalTarget, nextLink);
-    await rename(nextLink, current);
-    await rm(versionDir, { recursive: true, force: true });
-    await session.detach();
-  }
-});
 
 const photon = (features: unknown[]) => ({ type: "FeatureCollection", features });
 const place = (name: string, lon: number, lat: number) => ({

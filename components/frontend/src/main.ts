@@ -1,9 +1,9 @@
 import maplibregl from "maplibre-gl";
-import { Protocol } from "pmtiles";
+import { BASEMAP_ID, BASEMAP_LAYER, basemapSource, tileVersion } from "./basemap";
+import { formatVersion } from "./version";
 import { arrivalTimestamp, validPoint, type Point } from "./route";
 import { oldestTuesdayForWtp, scheduleSummary } from "./sources";
 import { MIN_QUERY_LENGTH, normalizeQuery, searchAddress, type Candidate } from "./geocode";
-import { mapStyle } from "./map-style";
 import { schoolCoverageLines, schoolCoverageSource, wtpCoverageRing } from "./coverage";
 import { setupClassesView } from "./classes-view";
 import { setColumnCollapsed, setupColumns } from "./columns";
@@ -18,6 +18,7 @@ const byId = <T extends HTMLElement>(id: string): T => {
 };
 const input = (id: string) => byId<HTMLInputElement>(id);
 const mapStatus = byId<HTMLElement>("map-status");
+byId<HTMLElement>("app-version").textContent = formatVersion((import.meta as unknown as { env: Record<string, string | undefined> }).env.VITE_APP_VERSION);
 const arrival = input("arrival");
 const arrivalDateNote = byId<HTMLElement>("arrival-date-note");
 let scheduleSources: Record<string, unknown>[] | undefined;
@@ -84,32 +85,28 @@ async function showSources() {
 }
 void showSources().then(async () => renderProvenance(await loadSchoolManifest(), transportManifest));
 
-const tileUrl = fetch("/tiles/manifest.json", { cache: "no-cache" })
+const tileManifestVersion = fetch("/tiles/manifest.json", { cache: "no-cache" })
   .then(async (response) => {
     if (!response.ok) throw new Error("Tile manifest unavailable");
-    const manifest: unknown = await response.json();
-    if (!manifest || typeof manifest !== "object" || !("schema_version" in manifest) ||
-        manifest.schema_version !== 1 || !("version" in manifest) ||
-        typeof manifest.version !== "string" || !/^[0-9a-f]{64}$/.test(manifest.version) ||
-        !("tiles_sha256" in manifest) || typeof manifest.tiles_sha256 !== "string" ||
-        !/^[0-9a-f]{64}$/.test(manifest.tiles_sha256)) {
-      throw new Error("Invalid tile version");
-    }
-    return `/tiles/versions/${manifest.version}/map.pmtiles?sha256=${manifest.tiles_sha256}`;
+    const version = tileVersion(await response.json());
+    if (!version) throw new Error("Invalid tile version");
+    return version;
   })
   .catch(() => {
-    mapStatus.textContent = "Nie można sprawdzić wersji mapy; używam bieżących kafelków bez trwałego cache.";
-    return "/tiles/map.pmtiles";
+    mapStatus.textContent = "Nie można sprawdzić wersji mapy; podkład mapy jest niedostępny.";
+    return null;
   });
-const protocol = new Protocol();
-maplibregl.addProtocol("pmtiles", async (params, controller) =>
-  protocol.tile({ ...params, url: params.url.replace("/tiles/map.pmtiles", await tileUrl) }, controller)
-);
 const map = new maplibregl.Map({
   container: "map",
   center: [21.0122, 52.2297],
   zoom: 9,
-  style: mapStyle(`pmtiles://${window.location.origin}/tiles/map.pmtiles`),
+  style: { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#f5f2e9" } }] },
+});
+// The basemap is rendered into raster tiles by the server; it sits directly above the background, below all overlays.
+void Promise.all([tileManifestVersion, new Promise<void>((resolve) => map.once("load", () => resolve()))]).then(([version]) => {
+  if (!version) return;
+  map.addSource(BASEMAP_ID, basemapSource(version, window.location.origin));
+  map.addLayer(BASEMAP_LAYER, map.getStyle().layers[1]?.id);
 });
 map.addControl(new maplibregl.NavigationControl(), "top-right");
 map.on("error", () => { mapStatus.textContent = "Nie można wczytać lokalnej mapy. Sprawdź, czy wygenerowano kafelki."; });

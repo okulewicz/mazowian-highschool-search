@@ -22,6 +22,7 @@ common=(--rm --network "$network"
   --mount "type=bind,source=/var/run/docker.sock,target=/var/run/docker.sock"
   -e "DATA_VOLUME=$volume" -e "OTP_SMOKE_NETWORK=$network"
   -e "FRONTEND_IMAGE=${FRONTEND_IMAGE:-mazowian-highschool-local-frontend:latest}"
+  -e "TILE_RENDERER_IMAGE=${TILE_RENDERER_IMAGE:-mazowian-highschool-local-tile-renderer:latest}"
   -e "E2E_IMAGE=${E2E_IMAGE:-mazowian-highschool-local-e2e:latest}" --entrypoint python)
 update_image="${UPDATE_IMAGE:-mazowian-highschool-local-update:latest}"
 if [[ $# -gt 0 ]]; then

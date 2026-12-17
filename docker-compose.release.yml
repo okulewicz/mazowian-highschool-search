@@ -7,6 +7,7 @@ services:
       - "${FRONTEND_BIND_ADDRESS:-127.0.0.1}:${FRONTEND_TLS_PORT:-8443}:8443"
     volumes:
       - transport-data:/data:ro
+      - tile-cache:/var/cache/nginx/tiles
       - type: tmpfs
         target: /data/school-data
         read_only: true
@@ -17,6 +18,16 @@ services:
     depends_on:
       - otp
       - geocoder
+      - tile-renderer
+    restart: unless-stopped
+
+  tile-renderer:
+    image: ${TILE_RENDERER_IMAGE:-ghcr.io/okulewicz/mazowian-highschool-search-tile-renderer:${RELEASE_VERSION:-1.0.0}}
+    expose:
+      - "8080"
+    volumes:
+      - transport-data:/data:ro
+    mem_limit: 2g
     restart: unless-stopped
 
   otp:
@@ -49,3 +60,4 @@ volumes:
     external: true
     name: ${DATA_VOLUME:-mazowian-highschool-data}
   geocoder-work:
+  tile-cache:

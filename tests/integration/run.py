@@ -22,6 +22,7 @@ volume = os.environ["DATA_VOLUME"]
 suffix = uuid.uuid4().hex[:8]
 otp = "highschool-fixture-otp-" + suffix
 frontend = "highschool-fixture-web-" + suffix
+renderer = "highschool-fixture-tiles-" + suffix
 containers = []
 
 
@@ -144,6 +145,11 @@ try:
     ):
         if first_rail_start(departure) != expected:
             raise RuntimeError(f"Unexpected Europe/Warsaw service time for {departure}")
+    docker("run", "-d", "--name", renderer, "--network", network,
+           "--network-alias", "tile-renderer",
+           "--mount", f"type=volume,source={volume},target=/data,readonly",
+           os.environ.get("TILE_RENDERER_IMAGE", "mazowian-highschool-local-tile-renderer:latest"))
+    containers.append(renderer)
     docker("run", "-d", "--name", frontend, "--network", network,
            "--network-alias", "web", "--network-alias", "frontend.test",
            "--mount", f"type=volume,source={volume},target=/data,readonly",
@@ -161,9 +167,11 @@ try:
             time.sleep(0.5)
     if b"Mapa dojazdu" not in html:
         raise RuntimeError("Frontend did not serve its page")
-    status, tile = request("http://web:8080/tiles/map.pmtiles", headers={"Range": "bytes=0-127"})
-    if status != 206 or not tile.startswith(b"PMTiles"):
-        raise RuntimeError("Frontend did not serve PMTiles range requests")
+    _, tile_manifest = request("http://web:8080/tiles/manifest.json")
+    tile_version = json.loads(tile_manifest)["version"]
+    status, tile = request(f"http://web:8080/tiles/raster/{tile_version}/5/17/10.png")
+    if status != 200 or not tile.startswith(b"\x89PNG"):
+        raise RuntimeError("Frontend did not serve a rendered raster tile")
     _, proxy_result = request("http://web:8080/otp/gtfs/v1", body, headers)
     if json.loads(proxy_result).get("errors"):
         raise RuntimeError("Frontend routing proxy rejected the query")
@@ -229,7 +237,7 @@ try:
     print("Fixture graph, point-to-point routing, local tiles and frontend proxy are working.")
 finally:
     for container in reversed(containers):
-        command = ["docker", "rm", "-f", container] if container == frontend else ["docker", "stop", container]
+        command = ["docker", "rm", "-f", container] if container in (frontend, renderer) else ["docker", "stop", container]
         result = subprocess.run(command, capture_output=True, text=True)
         if result.returncode:
             print(f"Could not stop fixture container {container}: {result.stderr}", file=sys.stderr)
