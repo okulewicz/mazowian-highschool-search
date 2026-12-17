@@ -10,8 +10,9 @@ description: Tag the exact Git commit and Docker images consistently for a verif
    increment MINOR (reset PATCH) for backward-compatible functionality, and
    increment PATCH for backward-compatible fixes. The first stable release is
    `1.0.0`. Select the verified integrated commit to deploy and use its exact
-   `X.Y.Z` version as the Git tag; create and publish the tag only when
-   authorized. Never move an existing version tag.
+   `X.Y.Z` version as the Git tag; publish the tag as a GitHub release
+   (`gh release create`) whenever the changelog gained that section, and
+   never move an existing version tag.
 2. Build each changed application image from that committed tree, not from a
    dirty worktree. Give the images the same `X.Y.Z` version tag as Git and
    record the full commit in `org.opencontainers.image.revision`.

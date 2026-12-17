@@ -14,6 +14,16 @@ All notable changes to this project are documented here, following
   PRG powiat boundaries (`A02_Granice_powiatow`) and republishes the outline
   whenever the set of covered powiaty changes (#180).
 
+## [1.2.3] - 2026-12-17
+
+### Fixed
+
+- Desktop pages no longer show an extra outer page scrollbar next to the
+  column panel scrollbars (#178).
+- On phones the comparison table has a slimmer feature column, and travel
+  cells show only the minutes (full description in the tooltip, overflow
+  ellipsised); the XLSX export is unchanged (#178).
+
 ## [1.2.2] - 2026-12-16
 
 ### Fixed

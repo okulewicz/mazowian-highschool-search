@@ -2,7 +2,7 @@
 
 :root { font-family: system-ui, sans-serif; color: #172033; background: #eef2f4; --line: #d5dde2; --muted: #53636b; --accent: #175c78; }
 * { box-sizing: border-box; }
-body { margin: 0; display: flex; flex-direction: column; height: 100vh; }
+body { margin: 0; display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
 .prototype-banner { margin: 0; padding: .3rem 1rem; text-align: center; font-size: .8rem; background: #ffe08a; color: #4a3500; }
 #data-label { font-weight: 600; }
 .support-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .35rem .9rem; padding: .35rem 1rem; background: #f4edfa; color: #35204d; font-size: .9rem; }
@@ -38,7 +38,7 @@ label.compact { margin: 0; min-width: 11rem; }
 #from-results button, #to-results button { margin-top: .2rem; text-align: left; background: #e3eaed; color: #172033; }
 
 /* Desktop: filters | school table | map and comparison tray. Each column scrolls on its own. */
-.layout { --col-left: 290px; --col-right: 390px; background: white; flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: 1.6rem var(--col-left) minmax(0, 1fr) var(--col-right) 1.6rem; }
+.layout { --col-left: 290px; --col-right: 390px; background: white; flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: 1.6rem var(--col-left) minmax(0, 1fr) var(--col-right) 1.6rem; }
 .layout > .filters { grid-column: 2; grid-row: 1; }
 .layout > .results { grid-column: 3; grid-row: 1; }
 .layout > .side { grid-column: 4; grid-row: 1; }
@@ -137,6 +137,7 @@ table.classes input[type="checkbox"] { width: 1.1rem; height: 1.1rem; }
 #compare-warnings { margin: .25rem 0; padding-left: 1.2rem; }
 #compare-table td.score { font-weight: 600; font-variant-numeric: tabular-nums; }
 #compare-table td.language-lines { white-space: pre-line; }
+#compare-table td.ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #compare-notes { margin: .25rem 0; padding-left: 1.2rem; font-size: .82rem; }
 .num { display: inline-block; min-width: 1.4rem; height: 1.4rem; line-height: 1.4rem; text-align: center; border-radius: 50%; background: var(--accent); color: white; font-size: .78rem; font-weight: 700; }
 .small-button { width: auto; padding: .15rem .5rem; font-size: .78rem; margin-top: .3rem; }
@@ -183,13 +184,16 @@ body.map-expanded .map-toggle { left: 1rem; top: 1rem; }
   .layout.filters-collapsed { --col-left: 0px; }
 }
 @media (max-width: 760px) {
-  body { height: auto; }
+  body { height: auto; overflow: visible; }
   .layout { display: flex; flex-direction: column; }
   .col-toggle { display: none; }
   .layout.filters-collapsed .filters, .layout.side-collapsed .side { visibility: visible; padding: .9rem 1rem; overflow: visible; }
   .panel { overflow: visible; }
   .side { order: -1; border-left: 0; border-top: 1px solid var(--line); }
   #map { height: 50vh; }
+  #compare-table { font-size: .8rem; }
+  #compare-table th, #compare-table td { padding: .25rem .35rem; min-width: 7.5rem; max-width: 13rem; }
+  #compare-table thead th:first-child, #compare-table tbody th { min-width: 4.5rem; max-width: 5.5rem; font-size: .75rem; overflow-wrap: anywhere; }
   .list-head { display: none; }
   .school-row > summary { grid-template-columns: 1fr 1fr; }
   .col-name { grid-column: 1 / -1; }
