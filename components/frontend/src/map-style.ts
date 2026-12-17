@@ -4,7 +4,8 @@ type RoadGroup = {
   id: string;
   classes: string[];
   minzoom: number;
-  // Fill and casing widths in pixels at zoom 10, 14 and 19; tiles end at zoom 16 and are overzoomed beyond.
+  casingMinzoom?: number;
+  // Fill and casing widths in pixels at zoom 10, 14 and 19; tiles end at zoom 14 and are overzoomed beyond.
   fill: [number, number, number];
   casing: [number, number, number];
   fillColor: string;
@@ -13,13 +14,17 @@ type RoadGroup = {
 
 // Drawn bottom to top, so wider roads cover the junctions of narrower ones.
 const ROAD_GROUPS: RoadGroup[] = [
-  { id: "service", classes: ["service", "track"], minzoom: 13, fill: [0.2, 0.8, 7], casing: [0.4, 1.8, 9], fillColor: "#ffffff", casingColor: "#d1cabd" },
-  { id: "minor", classes: ["unclassified", "residential", "living_street"], minzoom: 11, fill: [0.4, 1.8, 14], casing: [0.8, 3.2, 17], fillColor: "#ffffff", casingColor: "#c7bfb1" },
+  { id: "service", classes: ["service", "track"], minzoom: 13, casingMinzoom: 14, fill: [0.2, 0.8, 7], casing: [0.4, 1.8, 9], fillColor: "#ffffff", casingColor: "#d1cabd" },
+  { id: "minor", classes: ["unclassified", "residential", "living_street"], minzoom: 11, casingMinzoom: 14, fill: [0.4, 1.8, 14], casing: [0.8, 3.2, 17], fillColor: "#ffffff", casingColor: "#c7bfb1" },
   { id: "tertiary", classes: ["tertiary", "tertiary_link"], minzoom: 10, fill: [0.7, 2.6, 18], casing: [1.2, 4.2, 21], fillColor: "#fffdf9", casingColor: "#bfb4a2" },
   { id: "secondary", classes: ["secondary", "secondary_link"], minzoom: 8, fill: [1, 3.2, 21], casing: [1.6, 5, 24], fillColor: "#fbe3b7", casingColor: "#c9a36a" },
   { id: "primary", classes: ["primary", "primary_link", "trunk", "trunk_link"], minzoom: 6, fill: [1.2, 3.8, 24], casing: [1.9, 5.6, 27], fillColor: "#f7cf8f", casingColor: "#bf8f4c" },
   { id: "motorway", classes: ["motorway", "motorway_link"], minzoom: 5, fill: [1.4, 4.4, 26], casing: [2.2, 6.2, 29], fillColor: "#eeb56f", casingColor: "#b27a35" },
 ];
+
+const MAJOR_LABEL_CLASSES = ["motorway", "trunk", "primary", "secondary", "tertiary"];
+const ROAD_LABEL_LAYOUT = { "symbol-placement": "line", "text-field": ["get", "name"], "text-font": ["sans-serif"], "text-size": 11 } as never;
+const ROAD_LABEL_PAINT = { "text-color": "#51545a", "text-halo-color": "#fffdf9", "text-halo-width": 1.5 };
 
 const PATH_CLASSES = ["footway", "path", "pedestrian", "steps", "cycleway", "bridleway"];
 
@@ -31,7 +36,7 @@ const roadLayer = (group: RoadGroup, part: "casing" | "fill"): LayerSpecificatio
   type: "line",
   source: "local",
   "source-layer": "transportation",
-  minzoom: group.minzoom,
+  minzoom: part === "casing" ? group.casingMinzoom ?? group.minzoom : group.minzoom,
   filter: ["in", ["get", "class"], ["literal", group.classes]],
   layout: { "line-cap": part === "fill" ? "round" : "butt", "line-join": "round" },
   paint: {
@@ -40,7 +45,7 @@ const roadLayer = (group: RoadGroup, part: "casing" | "fill"): LayerSpecificatio
   },
 });
 
-// Sidewalks, paths and steps are a thin dashed hint from zoom 15, not roads.
+// Sidewalks, paths and steps are a thin translucent hint from zoom 15, not roads.
 const PATH_LAYER: LayerSpecification = {
   id: "road-paths",
   type: "line",
@@ -51,7 +56,7 @@ const PATH_LAYER: LayerSpecification = {
   layout: { "line-join": "round" },
   paint: {
     "line-color": "#a79f93",
-    "line-dasharray": [2, 2],
+    "line-opacity": 0.6,
     "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 15, 0.6, 19, 2.2] as never,
   },
 };
@@ -61,11 +66,11 @@ const ONEWAY_LAYER: LayerSpecification = {
   type: "symbol",
   source: "local",
   "source-layer": "transportation",
-  minzoom: 15,
+  minzoom: 16,
   filter: ["in", ["get", "oneway"], ["literal", ["yes", "true", "1", "-1"]]],
   layout: {
     "symbol-placement": "line",
-    "symbol-spacing": 160,
+    "symbol-spacing": 300,
     "text-field": ["case", ["==", ["get", "oneway"], "-1"], "←", "→"],
     "text-font": ["sans-serif"],
     "text-size": 13,
@@ -95,15 +100,16 @@ export function mapStyle(tileUrl: string): StyleSpecification {
       local: {
         type: "vector",
         url: tileUrl,
+        maxzoom: 14,
         attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>; <a href="https://www.geofabrik.de/">Geofabrik GmbH</a> processing',
       },
     },
     layers: [
       { id: "background", type: "background", paint: { "background-color": "#f5f2e9" } },
-      { id: "landuse", type: "fill", source: "local", "source-layer": "landuse", paint: { "fill-color": ["match", ["get", "class"], ["forest", "wood"], "#c9dfc2", ["residential", "commercial", "industrial"], "#e8e4db", "#dcead4"], "fill-opacity": 0.8 } },
+      { id: "landuse", type: "fill", source: "local", "source-layer": "landuse", minzoom: 10, paint: { "fill-color": ["match", ["get", "class"], ["forest", "wood"], "#c9dfc2", ["residential", "commercial", "industrial"], "#e8e4db", "#dcead4"], "fill-opacity": 0.8 } },
       { id: "water", type: "fill", source: "local", "source-layer": "water", paint: { "fill-color": "#a8d1e2" } },
       { id: "waterway", type: "line", source: "local", "source-layer": "waterway", paint: { "line-color": "#9cc9dc", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 14, 2] } },
-      { id: "buildings", type: "fill", source: "local", "source-layer": "building", paint: { "fill-color": "#d2ccc2", "fill-outline-color": "#c4bcb0" } },
+      { id: "buildings", type: "fill", source: "local", "source-layer": "building", minzoom: 14, paint: { "fill-color": "#d2ccc2" } },
       ...ROAD_LAYERS,
       { id: "poi-stops", type: "circle", source: "local", "source-layer": "poi", minzoom: 13, filter: ["==", ["get", "class"], "stop"], paint: { "circle-color": "#0b57d0", "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 2.5, 16, 5], "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.5 } },
       { id: "poi-stop-labels", type: "symbol", source: "local", "source-layer": "poi", minzoom: 15, filter: ["all", ["has", "name"], ["==", ["get", "class"], "stop"]], layout: { "text-field": ["get", "name"], "text-font": ["sans-serif"], "text-size": 11, "text-anchor": "top", "text-offset": [0, 0.7], "text-max-width": 8 }, paint: { "text-color": "#0b3d91", "text-halo-color": "#ffffff", "text-halo-width": 1.5 } },
@@ -128,7 +134,8 @@ export function mapStyle(tileUrl: string): StyleSpecification {
         },
         paint: { "text-color": "#344451", "text-halo-color": "#f5f2e9", "text-halo-width": 1.5 },
       },
-      { id: "road-labels", type: "symbol", source: "local", "source-layer": "transportation", minzoom: 13, filter: ["has", "name"], layout: { "symbol-placement": "line", "text-field": ["get", "name"], "text-font": ["sans-serif"], "text-size": 11 }, paint: { "text-color": "#51545a", "text-halo-color": "#fffdf9", "text-halo-width": 1.5 } },
+      { id: "road-labels-major", type: "symbol", source: "local", "source-layer": "transportation", minzoom: 13, filter: ["all", ["has", "name"], ["in", ["get", "class"], ["literal", MAJOR_LABEL_CLASSES]]], layout: ROAD_LABEL_LAYOUT, paint: ROAD_LABEL_PAINT },
+      { id: "road-labels", type: "symbol", source: "local", "source-layer": "transportation", minzoom: 14, filter: ["all", ["has", "name"], ["!", ["in", ["get", "class"], ["literal", MAJOR_LABEL_CLASSES]]]], layout: ROAD_LABEL_LAYOUT, paint: ROAD_LABEL_PAINT },
     ],
   };
 }

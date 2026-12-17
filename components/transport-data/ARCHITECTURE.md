@@ -277,9 +277,10 @@ attributes remain available to other consumers.
 
 The tile generator uses a checksum-verified local OSM snapshot and a pinned
 Tilemaker image without network access. It produces PMTiles v3 with Mapbox
-Vector Tiles for zooms 5–16; Tilemaker's `settings.basezoom` must be at least
-`settings.maxzoom`. Generating directly at zoom 16 can increase build time,
-memory use and archive size compared with overzooming zoom-14 tiles. The
+Vector Tiles for zooms 5–14, which the frontend overzooms beyond zoom 14;
+Tilemaker's `settings.basezoom` must be at least
+`settings.maxzoom`. Generating zoom 15–16 tiles directly increases build time,
+memory use, archive size and client decoding cost compared with overzooming zoom-14 tiles. The
 versioned manifest records source and input checksums, renderer and
 configuration identity, attribution and output checksum. A matching existing
 version is checked before reuse; generation failure leaves the previous

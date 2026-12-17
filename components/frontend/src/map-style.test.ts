@@ -32,6 +32,17 @@ test("roads keep casings above narrower fills without special bridge or school l
       assert.ok(layerIds.indexOf(`road-${roadGroups[index - 1]}-fill`) < casing);
     }
   }
+  const byId = (id: string) => layers.find((layer) => layer.id === id);
+  assert.equal(byId("buildings")?.minzoom, 14);
+  assert.equal(JSON.stringify(byId("buildings")).includes("outline"), false);
+  assert.equal(byId("landuse")?.minzoom, 10);
+  assert.equal(byId("road-minor-casing")?.minzoom, 14);
+  assert.equal(byId("road-minor-fill")?.minzoom, 11);
+  assert.equal(JSON.stringify(byId("road-paths")).includes("dasharray"), false);
+  assert.equal(byId("road-labels-major")?.minzoom, 13);
+  assert.equal(byId("road-labels")?.minzoom, 14);
+  assert.equal(oneway?.minzoom, 16);
+  assert.equal(oneway?.type === "symbol" && oneway.layout["symbol-spacing"], 300);
   assert.ok(oneway && oneway.type === "symbol");
   assert.ok(JSON.stringify(oneway.filter).includes('"oneway"'));
   assert.ok(JSON.stringify(oneway.layout).includes("←"));
