@@ -33,8 +33,11 @@ The frontend serves it at `/boundaries/coverage.geojson`.
 ## Rules
 
 - HTTPS only, response size capped, GML with DOCTYPE/ENTITY rejected.
-- Idempotent: skipped when the set of covered powiaty is unchanged; a failed
-  run keeps the current version.
+- Idempotent: skipped when the set of covered powiaty is unchanged; a
+  fetch/parse failure keeps the current version. An empty or fully unmatched
+  school set publishes an empty outline (the frontend then shows "brak"), not
+  a stale one. Runs are serialized with a lock file, so an older run cannot
+  overwrite a newer result.
 - Refresh is run after school data changes (`docker compose run boundaries`).
   The `school-data` job that publishes `schools.json` is itself a manual
   compose job, so this one is run as the step right after it; both are

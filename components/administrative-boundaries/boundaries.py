@@ -8,9 +8,12 @@ and publishes ``boundaries/current/coverage.geojson`` atomically:
     <root>/boundaries/current  -> versions/<id>      (the frontend serves this)
 
 The job is idempotent: while the covered powiat set is unchanged the published outline is kept and
-nothing is downloaded. A failure leaves ``current`` untouched.
+nothing is downloaded. A fetch or parse failure leaves ``current`` untouched; a valid school set
+that is empty or matches no powiat publishes an empty outline (the frontend shows "brak").
+Runs are serialized with a lock file.
 """
 import argparse
+import fcntl
 import hashlib
 import json
 import math
@@ -154,8 +157,6 @@ def outline(rings):
 
 def build_coverage(names, powiaty, retrieved_at):
     matched = {name: powiaty[name] for name in sorted(names) if name in powiaty}
-    if not matched:
-        raise ValueError("None of the covered powiaty matched the boundaries layer")
     lines = outline([ring for _, _, rings in matched.values() for ring in rings])
     return {
         "type": "FeatureCollection",
@@ -178,17 +179,29 @@ def _swap_current(base, version_id):
 
 def publish(data_root, fetch=fetch_powiaty, now=None):
     base = os.path.join(data_root, "boundaries")
+    os.makedirs(base, exist_ok=True)
+    # Serialize jobs so a slower run cannot swap in an outline for an older school snapshot.
+    with open(os.path.join(base, ".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return _publish_locked(data_root, base, fetch, now)
+
+
+def _publish_locked(data_root, base, fetch, now):
     with open(os.path.join(data_root, "school-data", "current", "schools.json"), encoding="utf-8") as source:
         names, _ = covered_powiaty(json.load(source))
-    if not names:
-        raise ValueError("The published school data names no powiat; keeping the current outline")
     current = os.path.join(base, "current", "coverage.geojson")
     if os.path.exists(current):
         with open(current, encoding="utf-8") as source:
             if json.load(source).get("coverage_key") == coverage_key(names):
                 return "unchanged"
     retrieved_at = (now or datetime.now(timezone.utc)).isoformat()
-    coverage = build_coverage(names, parse_powiaty(fetch()), retrieved_at)
+    powiaty = {}
+    if names:
+        powiaty = parse_powiaty(fetch())
+        if not powiaty:
+            raise ValueError("The boundaries layer returned no powiaty")
+    # An empty or unmatched school set publishes an empty outline instead of keeping a stale one.
+    coverage = build_coverage(names, powiaty, retrieved_at)
     version_id = hashlib.sha256(json.dumps(coverage, sort_keys=True).encode("utf-8")).hexdigest()[:32]
     os.makedirs(os.path.join(base, "versions"), exist_ok=True)
     staging = tempfile.mkdtemp(prefix=".staging-", dir=base)

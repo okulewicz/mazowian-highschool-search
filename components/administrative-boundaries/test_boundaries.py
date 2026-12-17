@@ -111,6 +111,21 @@ class PublishTest(unittest.TestCase):
                 boundaries.publish(root, lambda: collection())
             self.assertEqual(self.read(root), before)
 
+    def test_empty_or_unmatched_set_publishes_empty_outline(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as root:
+            self.write_schools(root, ["powiat Alfa"])
+            boundaries.publish(root, lambda: GML)
+            self.write_schools(root, [])
+            boundaries.publish(root, lambda: calls.append(1))
+            self.assertEqual(calls, [])
+            self.assertEqual(self.read(root)["features"][0]["geometry"]["coordinates"], [])
+            self.write_schools(root, ["powiat Nieznany"])
+            boundaries.publish(root, lambda: GML)
+            coverage = self.read(root)
+            self.assertEqual(coverage["powiaty"], [])
+            self.assertEqual(coverage["unmatched_powiaty"], ["nieznany"])
+
 
 if __name__ == "__main__":
     unittest.main()
