@@ -122,7 +122,8 @@ const PLACE_TIERS = [
   { id: "places-city", classes: ["city"], minzoom: 0, size: [13, 20] },
   { id: "places-town", classes: ["town"], minzoom: 7, size: [11, 17] },
   { id: "places-village", classes: ["village"], minzoom: 10, size: [10, 14] },
-  { id: "places-minor", classes: ["suburb", "hamlet", "neighbourhood", "isolated_dwelling", "quarter"], minzoom: 12, size: [10, 12] },
+  { id: "places-district", classes: ["suburb", "borough", "quarter"], minzoom: 10, size: [10, 13] },
+  { id: "places-minor", classes: ["hamlet", "neighbourhood", "isolated_dwelling"], minzoom: 12, size: [10, 12] },
 ] as const;
 
 // Text is drawn by the browser over the server-rendered raster, so labels are placed once for the whole view
