@@ -132,6 +132,25 @@ test("comparison follows the selected school sort and removes the intended entry
   await expect(headers.nth(1)).toContainText("unknown-school-9");
 });
 
+test("sort options show direction arrows and compared classes follow their own threshold", async ({ page }) => {
+  await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
+  await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));
+  await page.goto("/");
+  await expect(page.locator("#f-sort option")).toHaveText(["nazwa ↑", "najwyższy próg ↓", "najniższy próg ↑", "czas komunikacją ↑"]);
+  await page.getByLabel("Porównaj: 1A - (O) - mat, geo, ang (ang - niem)", { exact: true }).check();
+  await page.getByLabel("Porównaj: 1B - (D) - biol, chem, ang (ang - hiszp)", { exact: true }).check();
+  await page.getByLabel("Porównaj: 1A - (O) - pol, hist", { exact: true }).check();
+  await page.locator("#tab-compare").click();
+  const headers = page.locator("#compare-head th");
+  await page.locator("#f-sort").selectOption("threshold-asc");
+  await expect(headers.nth(1)).toContainText("pol, hist");
+  await expect(headers.nth(2)).toContainText("mat, geo");
+  await expect(headers.nth(3)).toContainText("biol, chem");
+  await page.locator("#f-sort").selectOption("threshold-desc");
+  await expect(headers.nth(1)).toContainText("mat, geo");
+  await expect(headers.nth(2)).toContainText("pol, hist");
+  await expect(headers.nth(3)).toContainText("biol, chem");
+});
 test("lists classes, labels thresholds and filters; travel time comes from the routing API", async ({ page }) => {
   await page.route("**/data/classes.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("classes") }));
   await page.route("**/data/schools.json", async (route) => route.fulfill({ contentType: "application/json", body: await fixture("schools") }));

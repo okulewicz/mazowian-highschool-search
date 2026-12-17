@@ -9,8 +9,8 @@ All notable changes to this project are documented here, following
 
 - The comparison view now sorts compared classes by their own threshold range
   (highest or lowest threshold) instead of by their school's range, and the
-  sort options show ↓ (highest threshold, descending) and ↑ (lowest threshold,
-  ascending) arrows.
+  sort options show direction arrows: ↑ for name, lowest threshold and travel
+  time (ascending) and ↓ for highest threshold (descending).
 
 ## [1.2.2] - 2026-12-16
 
