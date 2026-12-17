@@ -55,9 +55,10 @@ unless requested.
    (reset PATCH) for backward-compatible functionality, and increment PATCH
    for backward-compatible fixes. The first stable release is `1.0.0`.
    Move released entries into a dated `## [X.Y.Z] - YYYY-MM-DD` section and
-   leave `Unreleased` in place. Use `versioned-local-deploy` for authorized
-   release tagging and image versioning; do not create a release as part of
-   ordinary issue work. Run appropriate local checks. The repository's CI skips
+   leave `Unreleased` in place. Whenever a change bumps the changelog into a
+   release section, finishing the work includes publishing that release (step
+   8); a change that leaves entries under `Unreleased` is not released. Use
+   `versioned-local-deploy` for release tagging and image versioning. Run appropriate local checks. The repository's CI skips
    draft PR jobs and checks ready PRs and pushes to `master`; do not assume
    other workflows also skip drafts. Never weaken or bypass required checks.
    When the change is ready, mark the PR ready for review so its required
@@ -80,10 +81,15 @@ unless requested.
    against the merged work. Close the issue only if complete; otherwise leave
    it open and identify the remaining work. An appropriate `Fixes #N` link may
    close a fully completed issue automatically on merge; verify the result.
-8. **Deploy locally.** After a merge into `master`, when the local environment
-   and permissions allow it, deploy the verified merged `master` commit using
-   `versioned-local-deploy`; verify the running version and service. Preserve
-   data, configuration and active work. If deployment is not possible, report
+8. **Release and deploy locally.** After a merge into `master` whose changelog
+   bump added a `## [X.Y.Z]` section, and once `master` CI is green, publish the
+   release: a tag `X.Y.Z` on the merge commit with a GitHub release (listed at
+   <https://github.com/okulewicz/mazowian-highschool-search/tags>), e.g.
+   `gh release create X.Y.Z --target <merge-sha> --title X.Y.Z --notes "<summary from CHANGELOG>" --latest`;
+   never move an existing tag. Then deploy the verified merged `master` commit
+   using `versioned-local-deploy`, when the local environment and permissions
+   allow it; verify the running version and service. Preserve data,
+   configuration and active work. If deployment is not possible, report
    the reason and the merged commit; do not claim deployment succeeded.
 
 ## UX/UI preview exception
