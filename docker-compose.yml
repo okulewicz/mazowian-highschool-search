@@ -106,6 +106,15 @@ services:
         condition: service_healthy
     profiles: ["jobs"]
 
+  boundaries:
+    build:
+      context: .
+      dockerfile: components/administrative-boundaries/Dockerfile
+    volumes:
+      - transport-data:/data
+    command: ["--data-root", "/data"]
+    profiles: ["jobs"]
+
   scheduler:
     build:
       context: .

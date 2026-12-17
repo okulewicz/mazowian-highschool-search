@@ -160,6 +160,45 @@ def _record_validity(path):
     return {"service_valid_from": None, "service_valid_to": None}
 
 
+def _convex_hull(points):
+    points = sorted(set(points))
+    if len(points) < 3:
+        return None
+
+    def half(sequence):
+        chain = []
+        for point in sequence:
+            while len(chain) >= 2 and (
+                (chain[-1][0] - chain[-2][0]) * (point[1] - chain[-2][1])
+                - (chain[-1][1] - chain[-2][1]) * (point[0] - chain[-2][0])
+            ) <= 0:
+                chain.pop()
+            chain.append(point)
+        return chain[:-1]
+
+    hull = half(points) + half(reversed(points))
+    return hull if len(hull) >= 3 else None
+
+
+def _record_coverage(path):
+    """Convex hull of the feed's stops as a closed [lon, lat] ring, or None when it cannot be built."""
+    import csv
+    import io
+
+    points = []
+    with zipfile.ZipFile(path) as archive:
+        with archive.open("stops.txt") as raw:
+            for row in csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8-sig")):
+                try:
+                    lat, lon = float(row["stop_lat"]), float(row["stop_lon"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if -90 <= lat <= 90 and -180 <= lon <= 180 and (lat or lon):
+                    points.append((round(lon, 5), round(lat, 5)))
+    hull = _convex_hull(points)
+    return {"coverage_hull": [list(point) for point in [*hull, hull[0]]] if hull else None}
+
+
 def _validate_pbf(path):
     with path.open("rb") as source:
         header = source.read(64)
@@ -209,6 +248,7 @@ def refresh(source_config, snapshot_root, downloader=_download_with_retry, publi
                 metadata.update({key: feed[key] for key in ("terms_url", "approval_note") if feed.get(key)})
                 metadata.update(_validate_gtfs(gtfs_path, feed))
                 metadata.update(_record_validity(gtfs_path))
+                metadata.update(_record_coverage(gtfs_path))
             except Exception as error:
                 if not feed.get("optional"):
                     raise
