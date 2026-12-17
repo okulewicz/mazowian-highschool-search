@@ -44,8 +44,12 @@ The frontend serves it at `/boundaries/coverage.geojson`.
   idempotent and neither is part of the weekly transport scheduler.
 - Redirects are followed only to the same HTTPS host; coordinates must be
   finite numbers.
-- Licence/terms of PRG data are not verified (open question in the root brief);
-  the source and retrieval time are always kept with the output.
+- The owner confirmed (17 Dec 2026) that PRG boundaries may be redistributed
+  publicly; the source, retrieval time and GUGiK attribution are always kept
+  with the output.
+- The release bundle (`transport-data`) packs `boundaries/current/coverage.geojson`
+  and fails when it is missing or lacks provenance, so run this job after the
+  school-data job and before packing a release.
 
 ## Acceptance checks
 

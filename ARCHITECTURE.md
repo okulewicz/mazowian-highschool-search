@@ -183,7 +183,7 @@ Technical details within the agreed boundaries remain Copilot's responsibility.
 | --- | --- |
 | What should an agent do when a development request has no matching issue? | Answered 15 Dec 2026: create an issue automatically. |
 | Where do powiat boundaries for the map's school-coverage outline come from (issue #180)? | Answered 17 Dec 2026: (A) a separate connector, the new `administrative-boundaries` component, downloads them from the PRG WFS (`A02_Granice_powiatow`) and serves a GeoJSON outline; the browser never contacts geoportal.gov.pl. |
-| Under what terms may PRG (GUGiK) boundary data be reused and redistributed? | Open. Not verified; the outline carries the source and retrieval time, and the licence must not be claimed until confirmed. |
+| Under what terms may PRG (GUGiK) boundary data be reused and redistributed? | Answered 17 Dec 2026: the owner confirmed PRG boundaries may be redistributed publicly; the outline carries GUGiK attribution, the service URL and the retrieval time, and is included in the public release bundle. |
 | Should the issue-workflow change also modify CI to avoid running checks on draft PRs? | Answered 15 Dec 2026: change CI in this work, retaining checks for ready PRs and master. |
 | Does coverage mean all Mazowieckie schools, only Warsaw, or also cross-border commutes and neighboring transport feeds? | Open |
 | Which school types are included: licea, technika, vocational, public, private? | Open |

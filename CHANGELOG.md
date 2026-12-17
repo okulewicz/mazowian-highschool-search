@@ -5,6 +5,16 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-17
+
+### Fixed
+
+- The public release bundle now includes the school-coverage outline
+  (coverage.geojson, with PRG source, retrieval time and attribution), restored
+  as boundaries/current. Release 1.3.0 omitted it, so the public site returned
+  404 for the powiat outline. Run `docker compose run boundaries` before packing
+  a release; pack now fails without a valid outline (#185).
+
 ## [1.3.0] - 2026-12-17
 
 ### Added

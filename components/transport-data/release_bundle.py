@@ -23,7 +23,7 @@ FILES = (
     "graph.obj", "graph-manifest.json", "build-config.json",
     "pipeline-build-config.json", "map.pmtiles", "tiles-manifest.json",
     "transport-manifest.json", "schools.json", "classes.json",
-    "school-manifest.json", "geocoder-manifest.json", "attestation.json",
+    "school-manifest.json", "geocoder-manifest.json", "coverage.geojson", "attestation.json",
 )
 DATA_FILES = tuple(name for name in FILES if name != "attestation.json")
 MAX_METADATA = 16 * 1024 * 1024
@@ -107,6 +107,17 @@ def regular(path):
     if size <= 0 or size > MAX_FILE:
         fail(f"invalid file size: {path}")
     return path
+
+
+def validate_coverage(path):
+    document = json_file(path)
+    source = document.get("source")
+    if (document.get("type") != "FeatureCollection" or document.get("schema_version") != 1
+            or not isinstance(document.get("features"), list) or not isinstance(document.get("powiaty"), list)
+            or not isinstance(source, dict) or not safe_url(source.get("service_url"))
+            or not known_text(source.get("attribution"))):
+        fail("coverage outline provenance or attribution is incomplete")
+    timestamp(source.get("retrieved_at"))
 
 
 def require_hash(value, name):
@@ -363,6 +374,7 @@ def pack(root, policy, output):
     tile_dir, tile_id = current(root, "tiles", "current", "versions")
     school_dir, school_id = current(root, "school-data", "current", "versions")
     geocoder_dir, geocoder_id = current(root, "geocoder", "current", "versions")
+    boundaries_dir, _ = current(root, "boundaries", "current", "versions")
     files = {
         "graph.obj": graph_dir / "graph.obj", "graph-manifest.json": graph_dir / "graph-manifest.json",
         "build-config.json": graph_dir / "build-config.json",
@@ -372,11 +384,13 @@ def pack(root, policy, output):
         "schools.json": school_dir / "schools.json", "classes.json": school_dir / "classes.json",
         "school-manifest.json": school_dir / "manifest.json",
         "geocoder-manifest.json": geocoder_dir / "manifest.json",
+        "coverage.geojson": boundaries_dir / "coverage.geojson",
     }
     files = {name: regular(path) for name, path in files.items()}
     initial_info = {name: {"sha256": sha256(path), "size": path.stat().st_size} for name, path in files.items()}
     review = json_file(regular(policy))
     graph, transport, tiles, school = validate_documents(files, source_root=transport_dir, review=review)
+    validate_coverage(files["coverage.geojson"])
     attestation = make_attestation(review, transport)
     validate_attestation(attestation, files, graph, {source["id"]: source for source in transport["sources"]})
     attestation_bytes = json.dumps(attestation, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -504,8 +518,10 @@ def restore(bundle, destination, expected_sha256):
         private_copy.unlink()
         paths = {name: staging / name for name in FILES}
         graph, transport, tiles, school = validate_documents(paths)
+        validate_coverage(paths["coverage.geojson"])
         graph_id = graph["graph_sha256"]
         snapshot_id = transport.get("snapshot_id")
+        boundaries_id = sha256(paths["coverage.geojson"])[:32]
         tile_id, school_id = tiles.get("version"), school.get("version")
         if not all(isinstance(value, str) and ID.fullmatch(value) for value in (snapshot_id, tile_id, school_id)):
             fail("invalid restored version ID")
@@ -514,6 +530,7 @@ def restore(bundle, destination, expected_sha256):
             "transport/snapshots/" + snapshot_id: ("transport-manifest.json",),
             "tiles/versions/" + tile_id: ("map.pmtiles", "tiles-manifest.json"),
             "school-data/versions/" + school_id: ("schools.json", "classes.json", "school-manifest.json"),
+            "boundaries/versions/" + boundaries_id: ("coverage.geojson",),
             "release-metadata": ("attestation.json", "geocoder-manifest.json"),
         }
         for directory, names in layout.items():
@@ -527,6 +544,7 @@ def restore(bundle, destination, expected_sha256):
             ("transport", "current", "snapshots/" + snapshot_id),
             ("tiles", "current", "versions/" + tile_id),
             ("school-data", "current", "versions/" + school_id),
+            ("boundaries", "current", "versions/" + boundaries_id),
         ):
             (staging / component / pointer).symlink_to(target)
         for directory in (staging, *[path for path in staging.rglob("*") if path.is_dir() and not path.is_symlink()]):

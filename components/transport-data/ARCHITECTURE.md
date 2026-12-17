@@ -69,9 +69,11 @@ python components/transport-data/release_bundle.py restore --bundle /bundle/bund
 
 `pack` prints the SHA-256 of the completed tar. `/data` must contain the
 versioned current pointers for routing, transport, tiles, school-data and
-geocoder. The tar contains the graph, build configurations and manifest,
+geocoder, plus `boundaries/current` (administrative-boundaries). The tar contains the graph, build configurations and manifest,
 transport manifest, tiles and manifest, school files and manifest, geocoder
-manifest, and a minimal generated attestation. It does not include the private
+manifest, the school-coverage outline `coverage.geojson` (restored as
+`boundaries/versions/<id>` with a `boundaries/current` pointer; its source URL,
+retrieval time and attribution are required), and a minimal generated attestation. It does not include the private
 review, raw PBF, GTFS or Photon index. Tar entry ownership and timestamps are
 normalized. The reviewer must ensure that the data and their metadata contain
 no private projects or secrets; the packer cannot generally detect secrets in
