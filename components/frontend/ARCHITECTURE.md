@@ -62,7 +62,7 @@ No project backend, accounts, or server-side project storage.
   runs tileserver-gl (loopback port 8082, started by `frontend-entrypoint` next
   to nginx; image base is tileserver-gl on Ubuntu with Ubuntu's nginx). It uses the
   `src/map-style.ts` style baked at build time and Noto Sans Regular glyphs
-  (OFL) to render 512 px PNG tiles from the manifest's current archive, once per
+  (OFL) to render 256 px PNG tiles (xyz zooms 1–17; each is cropped by the internal `tile-padder` from a larger render, so labels crossing tile edges are not cut) from the manifest's current archive, once per
   tile. It serves only the version it loaded at start (other versions give 404).
   Nginx caches rendered tiles in the `tile-cache` volume, keyed by version + z/x/y,
   and serves `/tiles/raster/<version>/<z>/<x>/<y>.png` with immutable headers

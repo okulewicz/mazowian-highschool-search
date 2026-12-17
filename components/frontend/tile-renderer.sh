@@ -19,8 +19,8 @@ cat > "$work/config.json" <<EOF
   "options": {
     "paths": { "root": "$work", "fonts": "fonts", "styles": ".", "pmtiles": "$tiles/versions/$version" },
     "formatQuality": { "png": 90 },
-    "maxSize": 512,
-    "serveStaticMaps": false,
+    "maxSize": 1024,
+    "serveStaticMaps": true,
     "serveAllStyles": false,
     "serveAllFonts": false
   },
@@ -28,4 +28,5 @@ cat > "$work/config.json" <<EOF
   "data": { "local": { "pmtiles": "map.pmtiles" } }
 }
 EOF
+NODE_PATH=/usr/src/app/node_modules node /usr/local/bin/tile-padder.js &
 exec /usr/src/app/docker-entrypoint.sh --config "$work/config.json" --bind 127.0.0.1 --port 8082 --silent

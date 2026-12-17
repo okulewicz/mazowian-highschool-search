@@ -12,6 +12,10 @@ All notable changes to this project are documented here, following
 - Footer shows the app version from the git tag, with commits-after-tag count
   for local pre-releases (#194).
 
+### Fixed
+
+- Raster basemap tiles are 256 px and rendered with padding, so labels at tile edges are whole and not pixelated (#194).
+
 ### Removed
 
 - Client PMTiles loading and the `/tiles/map.pmtiles` endpoints (#194).

@@ -13,9 +13,9 @@ export function basemapSource(version: string, origin: string): RasterSourceSpec
   return {
     type: "raster",
     tiles: [`${origin}/tiles/raster/${version}/{z}/{x}/{y}.png`],
-    tileSize: 512,
-    minzoom: 0,
-    maxzoom: 16,
+    tileSize: 256,
+    minzoom: 1,
+    maxzoom: 17,
     attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>; <a href="https://www.geofabrik.de/">Geofabrik GmbH</a> processing',
   };
 }
