@@ -5,6 +5,13 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+### Changed
+
+- Faster map: tiles now end at zoom 14 (overzoomed by the frontend); buildings
+  start at zoom 14 without outlines, landuse at zoom 10, local-road casings at
+  zoom 14, footpaths are solid translucent lines, road names below zoom 14 show
+  only major roads, and one-way arrows start at zoom 16 with wider spacing (#191).
+
 ## [1.3.3] - 2026-12-17
 
 ### Changed

@@ -143,7 +143,7 @@ def run_generation(input_path, expected_sha256, output_root, source_url, retriev
             "config_sha256": config_sha256,
             "process_sha256": process_sha256,
             "minzoom": 5,
-            "maxzoom": 16,
+            "maxzoom": 14,
             "attribution": ATTRIBUTION,
             "tiles_sha256": sha256_file(tiles_path),
             "tiles_bytes": tiles_path.stat().st_size,

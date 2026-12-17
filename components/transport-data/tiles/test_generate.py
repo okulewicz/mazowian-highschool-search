@@ -9,12 +9,12 @@ import generate
 
 
 class TileGenerationTests(unittest.TestCase):
-    def test_zoom_16_output_does_not_exceed_tilemaker_basezoom(self):
+    def test_zoom_14_output_does_not_exceed_tilemaker_basezoom(self):
         config = json.loads(
             (generate.SCRIPT_DIR / "config.json").read_text(encoding="utf-8")
         )
         settings = config["settings"]
-        self.assertEqual(settings["maxzoom"], 16)
+        self.assertEqual(settings["maxzoom"], 14)
         self.assertGreaterEqual(settings["basezoom"], settings["maxzoom"])
 
     def test_checksum_mismatch_fails_before_invoking_renderer(self):
@@ -67,7 +67,7 @@ class TileGenerationTests(unittest.TestCase):
                 (version_dir / "manifest.json").read_text(encoding="utf-8")
             )
             self.assertEqual(saved_manifest, manifest)
-            self.assertEqual(saved_manifest["maxzoom"], 16)
+            self.assertEqual(saved_manifest["maxzoom"], 14)
             self.assertEqual(
                 saved_manifest["tiles_sha256"],
                 hashlib.sha256((version_dir / "map.pmtiles").read_bytes()).hexdigest(),
