@@ -422,8 +422,9 @@ frontend`. Volumes, binds and OTP are untouched.
 
 ## Coverage outlines (issue #180)
 
-The map draws two thin lines, both optional (no line and no legend entry when
-the data is missing or malformed; `src/coverage.ts` validates it):
+The map draws two thin lines, both optional. When data is missing or malformed
+(`src/coverage.ts` validates it) there is no line and the legend entry says the
+outline is unavailable:
 
 - dashed violet: the `coverage_hull` of the `warsaw` source from
   `/sources/manifest.json` (transport-data brief);

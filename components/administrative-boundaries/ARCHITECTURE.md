@@ -36,6 +36,11 @@ The frontend serves it at `/boundaries/coverage.geojson`.
 - Idempotent: skipped when the set of covered powiaty is unchanged; a failed
   run keeps the current version.
 - Refresh is run after school data changes (`docker compose run boundaries`).
+  The `school-data` job that publishes `schools.json` is itself a manual
+  compose job, so this one is run as the step right after it; both are
+  idempotent and neither is part of the weekly transport scheduler.
+- Redirects are followed only to the same HTTPS host; coordinates must be
+  finite numbers.
 - Licence/terms of PRG data are not verified (open question in the root brief);
   the source and retrieval time are always kept with the output.
 

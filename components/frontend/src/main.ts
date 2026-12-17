@@ -57,6 +57,7 @@ async function showSources() {
     validity.textContent = scheduleSummary(sources, travelDate ?? "");
   } catch (error) {
     travelDate = null;
+    showWtpCoverage(null);
     arrivalDateNote.textContent = "Nie można ustalić daty: manifest rozkładów WTP jest niedostępny. Sprawdź lokalne dane i konfigurację z WTP (np. docker-compose.wtp.yml).";
     output.textContent = `Nie można wczytać informacji o źródłach: ${error instanceof Error ? error.message : "błąd"}`;
     validity.textContent = "Nie można sprawdzić ważności rozkładów.";
@@ -413,10 +414,16 @@ function setCoverage(sourceId: string, geometry: GeoJSON.Geometry | null) {
 }
 const coverageWtpLegend = byId<HTMLElement>("coverage-wtp-legend");
 const coverageSchoolsLegend = byId<HTMLElement>("coverage-schools-legend");
+// The legend entry always stays visible; a missing outline is explained there instead of failing silently.
+function setLegend(element: HTMLElement, available: boolean, label: string, missing: string) {
+  element.hidden = false;
+  element.classList.toggle("coverage-missing", !available);
+  element.lastChild!.textContent = available ? label : missing;
+}
 function showWtpCoverage(manifest: unknown) {
   const ring = wtpCoverageRing(manifest && typeof manifest === "object" && "sources" in manifest ? manifest.sources : null);
   setCoverage("coverage-wtp", ring && { type: "LineString", coordinates: ring });
-  coverageWtpLegend.hidden = !ring;
+  setLegend(coverageWtpLegend, !!ring, "zasięg danych WTP", "brak danych o zasięgu WTP (obrys niedostępny)");
 }
 async function showSchoolCoverage() {
   try {
@@ -427,11 +434,11 @@ async function showSchoolCoverage() {
     const source = schoolCoverageSource(collection);
     if (!lines || !source) throw new Error("nieprawidłowy plik");
     setCoverage("coverage-schools", { type: "MultiLineString", coordinates: lines });
-    coverageSchoolsLegend.hidden = false;
+    setLegend(coverageSchoolsLegend, true, "powiaty z pobranymi danymi szkół (granice: GUGiK PRG)", "");
     coverageSchoolsLegend.title = `${source.attribution} Pobrano: ${source.retrievedAt}.`;
   } catch {
     setCoverage("coverage-schools", null);
-    coverageSchoolsLegend.hidden = true;
+    setLegend(coverageSchoolsLegend, false, "", "brak obrysu powiatów z danymi szkół (uruchom zadanie boundaries)");
   }
 }
 void showSchoolCoverage();

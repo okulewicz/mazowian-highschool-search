@@ -13,6 +13,7 @@ nothing is downloaded. A failure leaves ``current`` untouched.
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -57,6 +58,14 @@ def coverage_key(names):
     return hashlib.sha256("\n".join(sorted(names)).encode("utf-8")).hexdigest()
 
 
+class _SameHostHttps(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target, origin = urllib.parse.urlparse(newurl), urllib.parse.urlparse(req.full_url)
+        if target.scheme != "https" or target.hostname != origin.hostname or target.port not in (None, 443):
+            raise ValueError("The boundaries service redirected outside its HTTPS host")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def fetch_powiaty(url=SERVICE_URL):
     """Download all Mazowieckie powiaty (TERYT prefix 14) as GML."""
     filter_xml = ('<fes:Filter xmlns:fes="http://www.opengis.net/fes/2.0"><fes:PropertyIsLike wildCard="*" '
@@ -68,7 +77,8 @@ def fetch_powiaty(url=SERVICE_URL):
     })
     if urllib.parse.urlparse(url).scheme != "https":
         raise ValueError("The boundaries service must use HTTPS")
-    with urllib.request.urlopen(f"{url}?{query}", timeout=300) as response:
+    opener = urllib.request.build_opener(_SameHostHttps)
+    with opener.open(f"{url}?{query}", timeout=300) as response:
         body = response.read(MAX_RESPONSE_BYTES + 1)
     if len(body) > MAX_RESPONSE_BYTES:
         raise ValueError("Boundaries response is too large")
@@ -91,6 +101,8 @@ def parse_powiaty(gml):
         rings = []
         for pos_list in feature.iter(f"{GML}posList"):
             values = [float(value) for value in (pos_list.text or "").split()]
+            if not all(math.isfinite(value) for value in values):
+                raise ValueError(f"Non-finite coordinate in powiat {name}")
             if len(values) < 8 or len(values) % 2:
                 raise ValueError(f"Invalid ring in powiat {name}")
             # EPSG:4326 in the urn form is latitude first.

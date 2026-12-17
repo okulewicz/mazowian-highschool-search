@@ -48,6 +48,20 @@ class OutlineTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             boundaries.parse_powiaty(b'<!DOCTYPE x [<!ENTITY a "b">]><x/>')
 
+    def test_non_finite_coordinates_are_rejected(self):
+        bad = GML.replace(b"52 21 52 22", b"nan 21 52 22", 1)
+        self.assertNotEqual(bad, GML)
+        with self.assertRaisesRegex(ValueError, "Non-finite"):
+            boundaries.parse_powiaty(bad)
+
+    def test_redirect_outside_https_host_is_rejected(self):
+        import urllib.request
+        handler = boundaries._SameHostHttps()
+        request = urllib.request.Request("https://example.test/wfs")
+        for target in ("http://example.test/wfs", "https://other.test/wfs"):
+            with self.subTest(target=target), self.assertRaises(ValueError):
+                handler.redirect_request(request, None, 302, "Found", {}, target)
+
     def test_covered_powiaty_normalizes_and_handles_warsaw(self):
         names, unknown = boundaries.covered_powiaty({"records": [
             {"powiat": "Powiat Alfa"}, {"powiat": "alfa"}, {"powiat": None, "city": "Warszawa"},
