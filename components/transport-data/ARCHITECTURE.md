@@ -320,6 +320,12 @@ convex-hull ring (`[lon, lat]`, 5 decimals) of the valid `stops.txt` points, or
 `warsaw` (WTP) source's hull as a thin dashed line; it is an approximation of
 the served area, not an official boundary.
 
+A snapshot refreshed before this field existed is completed in place with
+`python backfill_coverage.py` (`SNAPSHOT_ROOT` defaults to `/data/transport`). It verifies each
+GTFS archive against the manifest SHA-256, adds only the missing `coverage_hull` and keeps the
+snapshot ID, so graphs and geocoder indexes stay valid. Only `manifest.json` changes, so a release
+review or attestation binding its SHA-256 must be renewed before packing.
+
 ## Implementation round
 
 1. Confirm coverage, permitted use/redistribution, and refresh cadence with owner.

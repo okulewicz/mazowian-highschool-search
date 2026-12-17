@@ -5,6 +5,14 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-17
+
+### Fixed
+
+- The WTP coverage outline is no longer reported as unavailable: `backfill_coverage.py` adds the
+  missing `coverage_hull` to snapshots refreshed before it existed, without re-downloading or
+  changing the snapshot ID (#187).
+
 ## [1.3.1] - 2026-12-17
 
 ### Fixed
