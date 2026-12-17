@@ -45,6 +45,8 @@ test("collapsed filters fit common desktop viewports without wrapping their labe
       return { overflow: panel.scrollHeight - panel.clientHeight, wrapped };
     });
     expect(layout, `viewport width ${width}`).toEqual({ overflow: 0, wrapped: [] });
+    const page_ = await page.evaluate(() => ({ scroll: document.documentElement.scrollHeight, client: document.documentElement.clientHeight }));
+    expect(page_.scroll, `no outer page scrollbar at ${width}`).toBeLessThanOrEqual(page_.client);
     const rowLayout = await page.locator(".school-row").first().evaluate((row) => ({
       contentWidth: row.scrollWidth,
       backgroundWidth: row.clientWidth,
@@ -285,10 +287,13 @@ test("comparison displays languages on separate lines and computes both commute 
   await expect(cells("Dojazd komunikacją")).toHaveText(["nie obliczono", "nie obliczono"]);
   await expect(cells("Dojazd rowerem")).toHaveText(["nie obliczono", "nie obliczono"]);
   await setOrigin(page, 52.23, 21);
-  await expect(cells("Dojazd komunikacją")).toHaveText(["34 min (bez przesiadek)", "34 min (bez przesiadek)"]);
+  await expect(cells("Dojazd komunikacją")).toHaveText(["34 min", "34 min"]);
   await expect(cells("Dojazd rowerem")).toHaveText(["18 min", "18 min"]);
+  await expect(cells("Dojazd komunikacją").first()).toHaveAttribute("title", "34 min (bez przesiadek)");
+  await expect(cells("Dojazd komunikacją").first()).toHaveCSS("text-overflow", "ellipsis");
+  await expect(cells("Dojazd komunikacją").first()).toHaveCSS("white-space", "nowrap");
   await page.locator("#compare-travel").click();
-  await expect(cells("Dojazd komunikacją")).toHaveText(["34 min (bez przesiadek)", "34 min (bez przesiadek)"]);
+  await expect(cells("Dojazd komunikacją")).toHaveText(["34 min", "34 min"]);
   await expect(cells("Dojazd rowerem")).toHaveText(["18 min", "18 min"]);
   await expect(page.locator("#tray-status")).toContainText("czasy są w tabeli porównania");
   await expect(page.locator("#tray-status")).not.toContainText("34 min");
@@ -302,7 +307,7 @@ test("comparison displays languages on separate lines and computes both commute 
   expect(maxPending).toBeLessThanOrEqual(10);
   await page.locator("#arrival").fill("08:00");
   await expect.poll(() => modes.length).toBe(8);
-  await expect(cells("Dojazd komunikacją")).toHaveText(["34 min (bez przesiadek)", "34 min (bez przesiadek)"]);
+  await expect(cells("Dojazd komunikacją")).toHaveText(["34 min", "34 min"]);
   await expect(cells("Dojazd rowerem")).toHaveText(["18 min", "18 min"]);
   await expect(page.locator("#tray-status")).toBeEmpty();
 });

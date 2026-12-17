@@ -366,7 +366,13 @@ function compareView(
     const th = text("th", row.label);
     th.setAttribute("scope", "row");
     tr.append(th, ...row.cells.map((cell, index) => {
-      const td = text("td", cell);
+      const isTravel = row.label.startsWith("Dojazd");
+      // Travel cells show only the minutes; the full description stays in the tooltip.
+      const td = text("td", isTravel ? cell.split(" (")[0] : cell);
+      if (isTravel) {
+        td.title = cell;
+        td.classList.add("ellipsis");
+      }
       appendSourceLink(td, row.sourceUrls?.[index] ?? null);
       if (row.label === "Język") td.className = "language-lines";
       const value = row.scores?.[index];
