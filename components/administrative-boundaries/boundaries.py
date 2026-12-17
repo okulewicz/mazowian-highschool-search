@@ -40,6 +40,7 @@ COORD_DIGITS = 6
 
 def normalize_powiat(name):
     text = re.sub(r"\s+", " ", name.casefold()).strip()
+    text = re.sub(r" \(ziemski\)$", "", text)
     return re.sub(r"^(powiat|m\. ?st\.|miasto) ", "", text)
 
 
@@ -108,6 +109,9 @@ def parse_powiaty(gml):
                 raise ValueError(f"Non-finite coordinate in powiat {name}")
             if len(values) < 8 or len(values) % 2:
                 raise ValueError(f"Invalid ring in powiat {name}")
+            if any(not -90 <= lat <= 90 or not -180 <= lon <= 180
+                   for lat, lon in zip(values[::2], values[1::2])):
+                raise ValueError(f"Coordinate out of range in powiat {name}")
             # EPSG:4326 in the urn form is latitude first.
             ring = [(round(values[i + 1], COORD_DIGITS), round(values[i], COORD_DIGITS))
                     for i in range(0, len(values), 2)]

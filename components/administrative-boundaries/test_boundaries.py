@@ -54,6 +54,16 @@ class OutlineTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Non-finite"):
             boundaries.parse_powiaty(bad)
 
+    def test_out_of_range_coordinates_are_rejected(self):
+        bad = GML.replace(b"52 21 52 22", b"152 21 52 22", 1)
+        self.assertNotEqual(bad, GML)
+        with self.assertRaisesRegex(ValueError, "out of range"):
+            boundaries.parse_powiaty(bad)
+
+    def test_ziemski_suffix_is_normalized(self):
+        self.assertEqual(boundaries.normalize_powiat("radomski (ziemski)"), "radomski")
+        self.assertEqual(boundaries.normalize_powiat("powiat radomski"), "radomski")
+
     def test_redirect_outside_https_host_is_rejected(self):
         import urllib.request
         handler = boundaries._SameHostHttps()
