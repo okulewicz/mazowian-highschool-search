@@ -45,4 +45,3 @@ record instead of relying on the version tags alone.
 git clone https://github.com/okulewicz/mazowian-highschool-search.git
 cd mazowian-highschool-search
 ```
-

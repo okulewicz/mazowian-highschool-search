@@ -10,7 +10,7 @@ All notable changes to this project are documented here, following
 - Slimmed the README to an overview and quick demo; moved deployment, licensing
   and routing-calibration detail to `docs/`, and turned `AGENTS.md` and
   `CLAUDE.md` into an on-demand reading map to reduce agent token use.
-  
+
 ## [1.3.2] - 2026-12-17
 
 ### Fixed

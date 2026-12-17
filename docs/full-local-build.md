@@ -133,4 +133,3 @@ fetch can give different classes or points. Next steps, each documented below:
 index, see [geocoder](local-deployment.md#self-hosted-address-search-geocoder)), and
 [synthetic tests](local-deployment.md#tests-and-cached-snapshots) that need no regional data.
 `docker compose down` stops the stack; data stay in the volume.
-

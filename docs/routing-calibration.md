@@ -65,4 +65,3 @@ ranking therefore cannot yet credit waiting in a warm vehicle or shelter;
 being the first stop alone is not proof of those conditions. The synthetic
 tie case deliberately supplies no inferred warmth or early-boarding benefit.
 If early heated boarding were actually available, real preferences could differ.
-
