@@ -357,6 +357,20 @@ export function thresholdRange(classes: ClassView[]): { lo: number; hi: number }
   return mins.length ? { lo: Math.min(...mins), hi: Math.max(...mins) } : null;
 }
 
+// Orders compared classes by their own threshold range; unknown thresholds sort last.
+// Descending: highest max first, ties by min. Ascending: lowest min first, ties by max.
+export function compareClassThresholds(a: Threshold, b: Threshold, key: "threshold-desc" | "threshold-asc"): number {
+  const sign = key === "threshold-desc" ? -1 : 1;
+  const bound = (t: Threshold, primary: "min" | "max") => t[primary] ?? t[primary === "min" ? "max" : "min"];
+  const [first, second] = key === "threshold-desc" ? (["max", "min"] as const) : (["min", "max"] as const);
+  for (const field of [first, second]) {
+    const x = bound(a, field), y = bound(b, field);
+    if (x === null || y === null) return x === null ? (y === null ? 0 : 1) : -1;
+    if (x !== y) return sign * (x - y);
+  }
+  return 0;
+}
+
 // Unknown values sort last in every order.
 export function sortSchools(
   schools: SchoolView[], key: SortKey, travel: Map<string, Travel> = new Map(), allSchools: readonly SchoolView[] = schools,
