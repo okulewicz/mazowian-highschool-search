@@ -3,7 +3,7 @@
 All notable changes to this project are documented here, following
 [Keep a Changelog 1.0.0](https://keepachangelog.com/pl/1.0.0/).
 
-## [Unreleased]
+## [1.3.4] - 2026-12-17
 
 ### Changed
 
