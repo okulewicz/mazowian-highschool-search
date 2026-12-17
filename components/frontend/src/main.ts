@@ -106,7 +106,8 @@ const map = new maplibregl.Map({
 void Promise.all([tileManifestVersion, new Promise<void>((resolve) => map.once("load", () => resolve()))]).then(([version]) => {
   if (!version) return;
   map.addSource(BASEMAP_ID, basemapSource(version, window.location.origin));
-  map.addLayer(BASEMAP_LAYER, map.getStyle().layers[1]?.id);
+  // Overlays may already exist when the manifest arrives late; the basemap must stay below the first of them.
+  map.addLayer(BASEMAP_LAYER, map.getLayer("coverage-wtp") ? "coverage-wtp" : undefined);
 });
 map.addControl(new maplibregl.NavigationControl(), "top-right");
 map.on("error", () => { mapStatus.textContent = "Nie można wczytać lokalnej mapy. Sprawdź, czy wygenerowano kafelki."; });
