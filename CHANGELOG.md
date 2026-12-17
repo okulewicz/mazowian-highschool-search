@@ -5,6 +5,15 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+### Added
+
+- The map draws two thin outlines: a dashed line around the area covered by WTP
+  stops (convex hull recorded as `coverage_hull` in the transport manifest) and
+  a solid line around the powiaty that already have downloaded school data. The
+  latter comes from the new `administrative-boundaries` connector, which fetches
+  PRG powiat boundaries (`A02_Granice_powiatow`) and republishes the outline
+  whenever the set of covered powiaty changes (#180).
+
 ## [1.2.2] - 2026-12-16
 
 ### Fixed

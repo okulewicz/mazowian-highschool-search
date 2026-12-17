@@ -310,6 +310,14 @@ after every required input validates; on any failure, remove staging data and
 leave the current snapshot unchanged. Keep PBFs and snapshot/build artifacts
 out of version control.
 
+## Coverage hull (issue #180)
+
+For every GTFS source the manifest also records `coverage_hull`: the closed
+convex-hull ring (`[lon, lat]`, 5 decimals) of the valid `stops.txt` points, or
+`null` for fewer than three non-collinear stops. The frontend draws the
+`warsaw` (WTP) source's hull as a thin dashed line; it is an approximation of
+the served area, not an official boundary.
+
 ## Implementation round
 
 1. Confirm coverage, permitted use/redistribution, and refresh cadence with owner.

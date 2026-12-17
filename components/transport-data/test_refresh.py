@@ -7,7 +7,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-from refresh import _download, _validate_gtfs, _validate_sources_config, _validate_url, refresh
+from refresh import _download, _record_coverage, _validate_gtfs, _validate_sources_config, _validate_url, refresh
 
 
 def fixture_gtfs(end_date="20991231"):
@@ -29,6 +29,21 @@ def fixture_gtfs(end_date="20991231"):
 
 
 class RefreshTests(unittest.TestCase):
+    def test_coverage_hull_encloses_stops_and_ignores_interior_and_invalid_rows(self):
+        stops = "stop_id,stop_name,stop_lat,stop_lon\n" + "\n".join([
+            "a,A,52.0,21.0", "b,B,52.0,22.0", "c,C,53.0,22.0", "d,D,53.0,21.0",
+            "e,E,52.5,21.5", "f,F,,", "g,G,0,0"]) + "\n"
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "feed.zip"
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("stops.txt", stops)
+            ring = _record_coverage(path)["coverage_hull"]
+            self.assertEqual(ring[0], ring[-1])
+            self.assertEqual({tuple(point) for point in ring}, {(21.0, 52.0), (22.0, 52.0), (22.0, 53.0), (21.0, 53.0)})
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("stops.txt", "stop_id,stop_lat,stop_lon\na,52,21\nb,52,22\n")
+            self.assertIsNone(_record_coverage(path)["coverage_hull"])
+
     def test_rejects_bad_columns_and_missing_required_attribution(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "feed.zip"

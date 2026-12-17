@@ -25,6 +25,7 @@ the open product/design questions below on the owner's behalf.
 | `school-data-format` | Shared contract (no process) for the published school data: JSON files, fields, identifiers, source findings | [Brief](components/school-data-format/ARCHITECTURE.md) |
 | `school-rankings` | Import high school rankings from Perspektywy | [Brief](components/school-rankings/ARCHITECTURE.md) |
 | `frontend` | Local-only comparison projects, import/export, map, and fast route interaction | [Brief](components/frontend/ARCHITECTURE.md) |
+| `administrative-boundaries` | Download official powiat boundaries and publish the outline of powiaty that have school data | [Brief](components/administrative-boundaries/ARCHITECTURE.md) |
 
 Batch jobs count as components; they do not need always-on HTTP servers.
 Package each implemented component as a container or document its designated
@@ -181,6 +182,8 @@ Technical details within the agreed boundaries remain Copilot's responsibility.
 | Question | Status / owner answer |
 | --- | --- |
 | What should an agent do when a development request has no matching issue? | Answered 15 Dec 2026: create an issue automatically. |
+| Where do powiat boundaries for the map's school-coverage outline come from (issue #180)? | Answered 17 Dec 2026: (A) a separate connector, the new `administrative-boundaries` component, downloads them from the PRG WFS (`A02_Granice_powiatow`) and serves a GeoJSON outline; the browser never contacts geoportal.gov.pl. |
+| Under what terms may PRG (GUGiK) boundary data be reused and redistributed? | Open. Not verified; the outline carries the source and retrieval time, and the licence must not be claimed until confirmed. |
 | Should the issue-workflow change also modify CI to avoid running checks on draft PRs? | Answered 15 Dec 2026: change CI in this work, retaining checks for ready PRs and master. |
 | Does coverage mean all Mazowieckie schools, only Warsaw, or also cross-border commutes and neighboring transport feeds? | Open |
 | Which school types are included: licea, technika, vocational, public, private? | Open |

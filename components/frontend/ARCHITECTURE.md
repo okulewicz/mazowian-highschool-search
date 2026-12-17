@@ -420,6 +420,21 @@ never moved. Roll back by exporting the
 previous `FRONTEND_VERSION` and running the same `up -d --no-build --no-deps
 frontend`. Volumes, binds and OTP are untouched.
 
+## Coverage outlines (issue #180)
+
+The map draws two thin lines, both optional (no line and no legend entry when
+the data is missing or malformed; `src/coverage.ts` validates it):
+
+- dashed violet: the `coverage_hull` of the `warsaw` source from
+  `/sources/manifest.json` (transport-data brief);
+- solid teal: the outline of powiaty with downloaded school data, fetched from
+  `/boundaries/coverage.geojson` (`administrative-boundaries` brief). Its
+  attribution and retrieval time are shown as the legend entry's tooltip.
+
+nginx aliases `/boundaries/coverage.geojson` to
+`/data/boundaries/current/coverage.geojson` from the read-only `transport-data`
+volume. Only the plain (non-TLS) config serves it.
+
 ## Implementation round
 
 1. The TypeScript client renders locally generated tiles, lets the user choose

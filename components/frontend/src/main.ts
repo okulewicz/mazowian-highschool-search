@@ -4,6 +4,7 @@ import { arrivalTimestamp, validPoint, type Point } from "./route";
 import { oldestTuesdayForWtp, scheduleSummary } from "./sources";
 import { MIN_QUERY_LENGTH, normalizeQuery, searchAddress, type Candidate } from "./geocode";
 import { mapStyle } from "./map-style";
+import { schoolCoverageLines, schoolCoverageSource, wtpCoverageRing } from "./coverage";
 import { setupClassesView } from "./classes-view";
 import { setColumnCollapsed, setupColumns } from "./columns";
 import { groupMapSchools, MAP_SCHOOL_TYPES, type MapSchool } from "./school-map";
@@ -43,6 +44,7 @@ async function showSources() {
     });
     scheduleSources = sources;
     transportManifest = manifest;
+    showWtpCoverage(manifest);
     travelDate = oldestTuesdayForWtp(sources);
     arrivalDateNote.textContent = travelDate
       ? `Wyliczanie wg daty: ${travelDate} (najstarszy wtorek w rozkładzie WTP).`
@@ -374,6 +376,12 @@ let catalogGroups: ReturnType<typeof groupMapSchools> = [];
 whenStyle(() => {
   for (const { type, image } of schoolIconVariants.values()) map.addImage(`school-${type}`, image, { pixelRatio: 2 });
   map.addSource("catalog", { type: "geojson", data: emptyCollection() });
+  map.addSource("coverage-wtp", { type: "geojson", data: emptyCollection() });
+  map.addLayer({ id: "coverage-wtp", type: "line", source: "coverage-wtp",
+    paint: { "line-color": "#7b3fa0", "line-width": 1.2, "line-opacity": 0.9, "line-dasharray": [4, 2] } });
+  map.addSource("coverage-schools", { type: "geojson", data: emptyCollection() });
+  map.addLayer({ id: "coverage-schools", type: "line", source: "coverage-schools",
+    paint: { "line-color": "#0b7a75", "line-width": 1.2, "line-opacity": 0.9 } });
   map.addLayer({ id: "catalog", type: "symbol", source: "catalog", layout: {
     "icon-image": ["concat", "school-", ["get", "schoolType"]],
     "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.6, 14, 1],
@@ -397,6 +405,36 @@ whenStyle(() => {
 });
 
 let comparedMarkers: maplibregl.Marker[] = [];
+
+// Thin outlines of where data exists: the WTP stop hull and the powiaty with downloaded school data.
+function setCoverage(sourceId: string, geometry: GeoJSON.Geometry | null) {
+  whenStyle(() => (map.getSource(sourceId) as maplibregl.GeoJSONSource | undefined)?.setData(
+    geometry ? { type: "Feature", properties: {}, geometry } : emptyCollection()));
+}
+const coverageWtpLegend = byId<HTMLElement>("coverage-wtp-legend");
+const coverageSchoolsLegend = byId<HTMLElement>("coverage-schools-legend");
+function showWtpCoverage(manifest: unknown) {
+  const ring = wtpCoverageRing(manifest && typeof manifest === "object" && "sources" in manifest ? manifest.sources : null);
+  setCoverage("coverage-wtp", ring && { type: "LineString", coordinates: ring });
+  coverageWtpLegend.hidden = !ring;
+}
+async function showSchoolCoverage() {
+  try {
+    const response = await fetch("/boundaries/coverage.geojson", { cache: "no-cache" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const collection: unknown = await response.json();
+    const lines = schoolCoverageLines(collection);
+    const source = schoolCoverageSource(collection);
+    if (!lines || !source) throw new Error("nieprawidłowy plik");
+    setCoverage("coverage-schools", { type: "MultiLineString", coordinates: lines });
+    coverageSchoolsLegend.hidden = false;
+    coverageSchoolsLegend.title = `${source.attribution} Pobrano: ${source.retrievedAt}.`;
+  } catch {
+    setCoverage("coverage-schools", null);
+    coverageSchoolsLegend.hidden = true;
+  }
+}
+void showSchoolCoverage();
 const SCHOOL_FOCUS_ZOOM = 15;
 const schoolMap = {
   setCatalog(points: MapSchool[]) {
