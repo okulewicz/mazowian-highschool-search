@@ -45,6 +45,7 @@ class BundleTest(unittest.TestCase):
             ("tiles", "current", "versions/" + "a" * 64),
             ("school-data", "current", "versions/school1"),
             ("geocoder", "current", "versions/geocoder1"),
+            ("boundaries", "current", "versions/boundaries1"),
         ):
             base = self.root / component
             base.mkdir(parents=True)
@@ -90,6 +91,11 @@ class BundleTest(unittest.TestCase):
                        "retrieved_at": "2026-01-01T00:00:00Z", "license": "ODbL-1.0"},
             "license": "ODbL-1.0", "attribution": "OpenStreetMap contributors",
             "index_sha256": digest(b"synthetic index"),
+        })
+        write(self.root / "boundaries" / "versions" / "boundaries1" / "coverage.geojson", {
+            "type": "FeatureCollection", "schema_version": 1, "features": [], "powiaty": [],
+            "source": {"service_url": "https://example.test/wfs", "retrieved_at": "2026-01-01T00:00:00Z",
+                       "attribution": "synthetic boundaries"},
         })
         schools = json.dumps({"schema_version": 1, "sources": ["school"],
                               "records": [{"school_id": "s1", "name": "Fixture", "source": "school"}]}).encode()
@@ -137,8 +143,17 @@ class BundleTest(unittest.TestCase):
         self.assertEqual((target / "routing" / "active" / "graph.obj").read_bytes(), b"synthetic graph")
         self.assertEqual((target / "tiles" / "current" / "map.pmtiles").read_bytes(), b"PMTiles\x03synthetic")
         self.assertTrue((target / "school-data" / "current" / "classes.json").is_file())
+        self.assertEqual(json.loads((target / "boundaries" / "current" / "coverage.geojson").read_text())["type"], "FeatureCollection")
         self.assertEqual(json.loads((target / "transport" / "current" / "manifest.json").read_text())["snapshot_id"], "snapshot1")
         self.assertFalse((target / "transport" / "current" / "wkd.gtfs.zip").exists())
+
+    def test_coverage_outline_requires_source_and_attribution(self):
+        path = self.root / "boundaries" / "current" / "coverage.geojson"
+        document = json.loads(path.read_text())
+        document["source"]["attribution"] = "unknown"
+        write(path, document)
+        with self.assertRaisesRegex(ValueError, "coverage outline"):
+            bundle.pack(self.root, self.policy, self.output)
 
     def test_policy_fields_and_secrets_never_enter_bundle_or_restored_tree(self):
         private_values = ("private-reviewer-sentinel", "private-token-sentinel", "private-extra-sentinel")
