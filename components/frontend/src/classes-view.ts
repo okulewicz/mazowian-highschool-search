@@ -10,7 +10,7 @@ import {
 } from "./route";
 import {
   NO_FILTERS, buildSchools, filterSchools, historicalThresholdFilter, isApproximate, isMissingThreshold, latestHistoricalThresholds,
-  comparableHistoricalThresholds, locationNote, parseEnvelope, sortSchools, thresholdRange, thresholdText, travelBurden, travelMinutes, travelText,
+  comparableHistoricalThresholds, compareClassThresholds, locationNote, parseEnvelope, sortSchools, thresholdRange, thresholdText, travelBurden, travelMinutes, travelText,
   type ClassView, type Filters, type SchoolType, type SchoolView, type SortKey, type Travel,
 } from "./school-classes";
 import type { MapSchool } from "./school-map";
@@ -451,15 +451,19 @@ export async function setupClassesView(context: Context) {
   let travelRunning = false;
   const findClass = (school: SchoolView | undefined, classId: string) =>
     school?.classes.find((item) => item.id === classId) ?? school?.historicalClasses.find((item) => item.id === classId);
-  const entries = () => {
-    const order = new Map(sortSchools(schools, el<HTMLSelectElement>("f-sort").value as SortKey, selectedTravel())
+  const entries = (byClassThreshold = false) => {
+    const key = el<HTMLSelectElement>("f-sort").value as SortKey;
+    const order = new Map(sortSchools(schools, key, selectedTravel())
       .map((school, index) => [school.id, index]));
+    const sortByClass = byClassThreshold && (key === "threshold-desc" || key === "threshold-asc");
     return compared.flatMap((key) => {
       const [schoolId, classId] = JSON.parse(key) as [string, string];
       const school = byId.get(schoolId);
       const item = findClass(school, classId);
       return school && item ? [{ school, item, travel: { transit: travel.transit.get(school.id), bike: travel.bike.get(school.id) } }] : [];
-    }).sort((a, b) => order.get(a.school.id)! - order.get(b.school.id)!);
+    }).sort((a, b) => sortByClass
+      ? compareClassThresholds(a.item.threshold, b.item.threshold, key as "threshold-desc" | "threshold-asc")
+      : order.get(a.school.id)! - order.get(b.school.id)!);
   };
 
   function persistComparison() {
@@ -548,7 +552,7 @@ export async function setupClassesView(context: Context) {
   }
 
   function renderCompare(myPoints: number | null) {
-    const current = entries();
+    const current = entries(true);
     comparePanel.hidden = view !== "compare";
     if (!current.length) {
       lastComparisonTable = null;
@@ -563,7 +567,7 @@ export async function setupClassesView(context: Context) {
     }
     const profiles = new Map([...specializations].flatMap(([id, spec]) => (spec ? [[id, spec.text] as [string, string]] : [])));
     const tableView = compareView(current, { labels: config.labels, profiles, myPoints }, (index) => {
-      removeCompared(index);
+      removeCompared(index, true);
     }, focusSchool);
     lastComparisonTable = tableView.table;
     compareExport.disabled = false;
@@ -578,8 +582,8 @@ export async function setupClassesView(context: Context) {
     requestAnimationFrame(updateCompareScrollButtons);
   }
 
-  function removeCompared(index: number) {
-    const entry = entries()[index];
+  function removeCompared(index: number, byClassThreshold = false) {
+    const entry = entries(byClassThreshold)[index];
     if (!entry) return;
     const key = compareKey(entry.school.id, entry.item.id);
     compared.splice(compared.indexOf(key), 1);
@@ -697,7 +701,7 @@ export async function setupClassesView(context: Context) {
   compareExport.addEventListener("click", async () => {
     const table = lastComparisonTable;
     if (!table) return;
-    const selected = entries();
+    const selected = entries(true);
     compareExportStatus.textContent = "Przygotowuję plik Excel…";
     try {
       const { buildComparisonXlsx } = await import("./comparison-export");

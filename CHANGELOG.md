@@ -5,6 +5,8 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-17
+
 ### Added
 
 - The map draws two thin outlines: a dashed line around the area covered by WTP
@@ -13,6 +15,15 @@ All notable changes to this project are documented here, following
   latter comes from the new `administrative-boundaries` connector, which fetches
   PRG powiat boundaries (`A02_Granice_powiatow`) and republishes the outline
   whenever the set of covered powiaty changes (#180).
+
+## [1.2.4] - 2026-12-17
+
+### Fixed
+
+- The comparison view now sorts compared classes by their own threshold range
+  (highest or lowest threshold) instead of by their school's range, and the
+  sort options show direction arrows: ↑ for name, lowest threshold and travel
+  time (ascending) and ↓ for highest threshold (descending).
 
 ## [1.2.3] - 2026-12-17
 

@@ -346,8 +346,11 @@ browsing, a short readable comparison once chosen.
   compact-map popups show only the names and class-list actions. A school with
   no coordinates may appear at another school's location only
   when its complete address matches. Incomplete addresses are not grouped.
-  Comparison columns, tray entries and numbered markers follow the selected
-  school sort order; multiple classes from the same school keep selection order.
+  Tray entries and numbered markers follow the selected school sort order;
+  multiple classes from the same school keep selection order there. Comparison
+  table columns follow the same order, except that the threshold sorts order
+  the classes themselves by their own threshold range (highest max first, or
+  lowest min first; unknown last). Sort options carry direction arrows.
 - Travel time (issue #39): Once point A is set, the frontend automatically
   sends separate transit and bicycle `planConnection` requests (`route.ts`,
   latest arrival) from point A to every catalog school with coordinates, up to
