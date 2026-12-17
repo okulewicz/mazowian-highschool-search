@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { parseTagConfig } from "./profile-tags.ts";
 import {
-  NO_FILTERS, REPORT_URL, buildSchools, comparableHistoricalThresholds, filterSchools, historicalThresholdFilter, isApproximate,
+  NO_FILTERS, REPORT_URL, buildSchools, comparableHistoricalThresholds, compareClassThresholds, filterSchools, historicalThresholdFilter, isApproximate,
   isMissingThreshold, parseEnvelope, safeUrl, sortSchools, thresholdRange, thresholdText, travelBurden, travelMinutes, travelText,
 } from "./school-classes.ts";
 import { groupMapSchools } from "./school-map.ts";
@@ -18,6 +18,15 @@ function schools() {
   return buildSchools(parseEnvelope(schoolsFile, "schools").records, parseEnvelope(classesFile, "classes").records, tagConfig);
 }
 const ids = (list: { id: string }[]) => list.map((item) => item.id).sort();
+
+test("compared classes are ordered by their own threshold range", () => {
+  const t = (min: number | null, max: number | null) => ({ min, max, median: null, note: null, kind: null, year: null, scale: null });
+  const bh = t(160, 174), f = t(130, 168), none = t(null, null);
+  const order = (key: "threshold-desc" | "threshold-asc") =>
+    [["f", f], ["none", none], ["bh", bh]].sort((a, b) => compareClassThresholds(a[1] as ReturnType<typeof t>, b[1] as ReturnType<typeof t>, key)).map((x) => x[0]);
+  assert.deepEqual(order("threshold-desc"), ["bh", "f", "none"]);
+  assert.deepEqual(order("threshold-asc"), ["f", "bh", "none"]);
+});
 
 test("fixtures use only enum values and fields declared by the schemas", () => {
   for (const [file, name, def] of [[classesFile, "classes", "class"], [schoolsFile, "schools", "school"]] as const) {

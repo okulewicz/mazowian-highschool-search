@@ -5,6 +5,13 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+### Fixed
+
+- The comparison view now sorts compared classes by their own threshold range
+  (highest or lowest threshold) instead of by their school's range, and the
+  sort options show ↓ (highest threshold, descending) and ↑ (lowest threshold,
+  ascending) arrows.
+
 ## [1.2.2] - 2026-12-16
 
 ### Fixed
