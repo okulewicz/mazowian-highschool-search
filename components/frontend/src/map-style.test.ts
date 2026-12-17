@@ -33,8 +33,8 @@ test("roads keep casings above narrower fills without special bridge or school l
   assert.equal(byId("road-minor-casing")?.minzoom, 14);
   assert.equal(byId("road-minor-fill")?.minzoom, 11);
   assert.equal(JSON.stringify(byId("road-paths")).includes("dasharray"), false);
-  assert.equal(byId("road-labels-major")?.minzoom, 16);
-  assert.equal(byId("road-labels")?.minzoom, 16);
+  assert.equal(byId("road-labels-major")?.minzoom, 13);
+  assert.equal(byId("road-labels")?.minzoom, 15);
   assert.equal(basemapStyle("x").layers.some((layer) => layer.type === "symbol"), false);
   assert.equal(LABEL_LAYERS.every((layer) => layer.type === "symbol"), true);
   assert.equal(oneway?.minzoom, 16);

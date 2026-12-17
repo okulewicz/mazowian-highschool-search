@@ -126,7 +126,7 @@ const PLACE_TIERS = [
 ] as const;
 
 // Text is drawn by the browser over the server-rendered raster, so labels are placed once for the whole view
-// instead of once per tile. Street labels appear only from zoom 16 to keep the vector work small.
+// instead of once per tile. Major street labels start at zoom 13 and the rest at 15 to keep the vector work small.
 export const LABEL_LAYERS: LayerSpecification[] = [
   ONEWAY_LAYER,
   { id: "poi-stop-labels", type: "symbol", source: "local", "source-layer": "poi", minzoom: 15, filter: ["all", ["has", "name"], ["==", ["get", "class"], "stop"]], layout: { "text-field": ["get", "name"], "text-font": LABEL_FONT, "text-size": 11, "text-anchor": "top", "text-offset": [0, 0.7], "text-max-width": 8 }, paint: { "text-color": "#0b3d91", "text-halo-color": "#ffffff", "text-halo-width": 1.5 } },
@@ -147,8 +147,8 @@ export const LABEL_LAYERS: LayerSpecification[] = [
       paint: { "text-color": "#344451", "text-halo-color": "#f5f2e9", "text-halo-width": 1.5 },
     }),
   ),
-  { id: "road-labels-major", type: "symbol", source: "local", "source-layer": "transportation", minzoom: 16, filter: ["all", ["has", "name"], ["in", ["get", "class"], ["literal", MAJOR_LABEL_CLASSES]]], layout: ROAD_LABEL_LAYOUT, paint: ROAD_LABEL_PAINT },
-  { id: "road-labels", type: "symbol", source: "local", "source-layer": "transportation", minzoom: 16, filter: ["all", ["has", "name"], ["!", ["in", ["get", "class"], ["literal", MAJOR_LABEL_CLASSES]]]], layout: ROAD_LABEL_LAYOUT, paint: ROAD_LABEL_PAINT },
+  { id: "road-labels-major", type: "symbol", source: "local", "source-layer": "transportation", minzoom: 13, filter: ["all", ["has", "name"], ["in", ["get", "class"], ["literal", MAJOR_LABEL_CLASSES]]], layout: ROAD_LABEL_LAYOUT, paint: ROAD_LABEL_PAINT },
+  { id: "road-labels", type: "symbol", source: "local", "source-layer": "transportation", minzoom: 15, filter: ["all", ["has", "name"], ["!", ["in", ["get", "class"], ["literal", MAJOR_LABEL_CLASSES]]]], layout: ROAD_LABEL_LAYOUT, paint: ROAD_LABEL_PAINT },
 ];
 
 export const labelSource = (tileUrl: string): VectorSourceSpecification => ({ type: "vector", url: tileUrl, maxzoom: 14 });
