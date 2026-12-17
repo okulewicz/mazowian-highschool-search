@@ -25,7 +25,7 @@ http.createServer(async (req, res) => {
   const { lon, lat } = center(+z, +x, +y);
   const size = SIZE + 2 * PAD;
   try {
-    const upstream = await fetch(`${RENDERER}/styles/${version}/static/${lon},${lat},${z - 1}/${size}x${size}.png`);
+    const upstream = await fetch(`${RENDERER}/styles/${version}/static/${lon},${lat},${z}/${size}x${size}.png`);
     if (!upstream.ok) {
       res.writeHead(upstream.status).end();
       return;
