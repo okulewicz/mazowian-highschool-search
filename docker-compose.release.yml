@@ -18,15 +18,6 @@ services:
     depends_on:
       - otp
       - geocoder
-      - tile-renderer
-    restart: unless-stopped
-
-  tile-renderer:
-    image: ${TILE_RENDERER_IMAGE:-ghcr.io/okulewicz/mazowian-highschool-search-tile-renderer:${RELEASE_VERSION:-1.0.0}}
-    expose:
-      - "8080"
-    volumes:
-      - transport-data:/data:ro
     mem_limit: 2g
     restart: unless-stopped
 

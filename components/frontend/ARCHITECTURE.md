@@ -58,15 +58,17 @@ No project backend, accounts, or server-side project storage.
   when the style omits a glyph URL, using the browser's sans-serif font;
   appearance depends on the device. No external font or tile service is
   contacted.
-- Raster basemap: the browser does not decode PMTiles. A `tile-renderer`
-  container (tileserver-gl, same `src/map-style.ts` style baked at build time,
-  Noto Sans Regular glyphs under OFL) renders 512 px PNG tiles from the
-  manifest's current archive, once per tile. It serves only the version it
-  loaded at start (other versions give 404). Nginx caches rendered tiles in the
-  `tile-cache` volume, keyed by version + z/x/y, and serves
-  `/tiles/raster/<version>/<z>/<x>/<y>.png` with immutable headers (`X-Tile-Cache`
-  MISS/HIT). To adopt new tiles, recreate `tile-renderer` (and `docker volume rm`
-  the tile cache to free space; old entries otherwise expire). Schools, routes,
+- Raster basemap: the browser does not decode PMTiles. The frontend image also
+  runs tileserver-gl (loopback port 8082, started by `frontend-entrypoint` next
+  to nginx; image base is tileserver-gl on Ubuntu with Ubuntu's nginx). It uses the
+  `src/map-style.ts` style baked at build time and Noto Sans Regular glyphs
+  (OFL) to render 512 px PNG tiles from the manifest's current archive, once per
+  tile. It serves only the version it loaded at start (other versions give 404).
+  Nginx caches rendered tiles in the `tile-cache` volume, keyed by version + z/x/y,
+  and serves `/tiles/raster/<version>/<z>/<x>/<y>.png` with immutable headers
+  (`X-Tile-Cache` MISS/HIT). To adopt new tiles, recreate the frontend container
+  (and `docker volume rm` the tile cache to free space; old entries otherwise
+  expire). If the renderer cannot start (no manifest), tiles answer 502.
   stops, county boundaries and WTP coverage stay client-side GeoJSON. If the
   manifest is invalid the UI warns and shows no basemap; there is no fallback.
 - The client fetches the tile manifest at page load and builds the raster URL

@@ -22,7 +22,6 @@ volume = os.environ["DATA_VOLUME"]
 suffix = uuid.uuid4().hex[:8]
 otp = "highschool-fixture-otp-" + suffix
 frontend = "highschool-fixture-web-" + suffix
-renderer = "highschool-fixture-tiles-" + suffix
 containers = []
 
 
@@ -145,11 +144,6 @@ try:
     ):
         if first_rail_start(departure) != expected:
             raise RuntimeError(f"Unexpected Europe/Warsaw service time for {departure}")
-    docker("run", "-d", "--name", renderer, "--network", network,
-           "--network-alias", "tile-renderer",
-           "--mount", f"type=volume,source={volume},target=/data,readonly",
-           os.environ.get("TILE_RENDERER_IMAGE", "mazowian-highschool-local-tile-renderer:latest"))
-    containers.append(renderer)
     docker("run", "-d", "--name", frontend, "--network", network,
            "--network-alias", "web", "--network-alias", "frontend.test",
            "--mount", f"type=volume,source={volume},target=/data,readonly",
@@ -237,7 +231,7 @@ try:
     print("Fixture graph, point-to-point routing, local tiles and frontend proxy are working.")
 finally:
     for container in reversed(containers):
-        command = ["docker", "rm", "-f", container] if container in (frontend, renderer) else ["docker", "stop", container]
+        command = ["docker", "rm", "-f", container] if container == frontend else ["docker", "stop", container]
         result = subprocess.run(command, capture_output=True, text=True)
         if result.returncode:
             print(f"Could not stop fixture container {container}: {result.stderr}", file=sys.stderr)

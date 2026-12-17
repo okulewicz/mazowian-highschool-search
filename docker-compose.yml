@@ -21,18 +21,6 @@ services:
           - frontend.test
     depends_on:
       - otp
-      - tile-renderer
-    restart: unless-stopped
-
-  tile-renderer:
-    image: ${COMPOSE_PROJECT_NAME}-tile-renderer:${FRONTEND_VERSION:-latest}
-    build:
-      context: .
-      dockerfile: components/frontend/Dockerfile.tile-renderer
-    expose:
-      - "8080"
-    volumes:
-      - transport-data:/data:ro
     mem_limit: 2g
     restart: unless-stopped
 

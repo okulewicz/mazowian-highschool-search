@@ -28,4 +28,4 @@ cat > "$work/config.json" <<EOF
   "data": { "local": { "pmtiles": "map.pmtiles" } }
 }
 EOF
-exec /usr/src/app/docker-entrypoint.sh --config "$work/config.json" --port 8080 --silent
+exec /usr/src/app/docker-entrypoint.sh --config "$work/config.json" --bind 127.0.0.1 --port 8082 --silent

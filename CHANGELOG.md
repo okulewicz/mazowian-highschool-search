@@ -7,7 +7,7 @@ All notable changes to this project are documented here, following
 
 ### Added
 
-- Server-side raster tile renderer (`tile-renderer`) with a persistent nginx
+- Server-side raster tile renderer (tileserver-gl inside the frontend image) with a persistent nginx
   cache replaces in-browser PMTiles decoding; vector overlays stay client-side (#194).
 - Footer shows the app version from the git tag, with commits-after-tag count
   for local pre-releases (#194).
