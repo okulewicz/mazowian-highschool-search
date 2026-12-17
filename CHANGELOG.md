@@ -5,6 +5,8 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-17
+
 ### Changed
 
 - Slimmed the README to an overview and quick demo; moved deployment, licensing
