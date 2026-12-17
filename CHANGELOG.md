@@ -14,11 +14,11 @@ All notable changes to this project are documented here, following
 
 ### Fixed
 
-- Raster basemap tiles are 256 px and rendered with padding, so labels at tile edges are whole and not pixelated (#194).
+- Raster basemap tiles are 256 px and geometry-only; place, street (from zoom 16) and stop labels are drawn in the browser from PMTiles, so labels are never cut at tile edges. Small places appear only when zoomed in (#194).
 
 ### Removed
 
-- Client PMTiles loading and the `/tiles/map.pmtiles` endpoints (#194).
+- Client-side PMTiles geometry rendering; PMTiles is now used for labels only (#194).
 
 ## [1.3.4] - 2026-12-17
 

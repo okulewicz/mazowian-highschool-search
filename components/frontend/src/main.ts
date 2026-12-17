@@ -1,5 +1,7 @@
 import maplibregl from "maplibre-gl";
 import { BASEMAP_ID, BASEMAP_LAYER, basemapSource, tileVersion } from "./basemap";
+import { Protocol } from "pmtiles";
+import { LABEL_LAYERS, labelSource } from "./map-style";
 import { formatVersion } from "./version";
 import { arrivalTimestamp, validPoint, type Point } from "./route";
 import { oldestTuesdayForWtp, scheduleSummary } from "./sources";
@@ -96,18 +98,29 @@ const tileManifestVersion = fetch("/tiles/manifest.json", { cache: "no-cache" })
     mapStatus.textContent = "Nie można sprawdzić wersji mapy; podkład mapy jest niedostępny.";
     return null;
   });
+const protocol = new Protocol();
+maplibregl.addProtocol("pmtiles", protocol.tile);
 const map = new maplibregl.Map({
   container: "map",
   center: [21.0122, 52.2297],
   zoom: 9,
-  style: { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#f5f2e9" } }] },
+  style: {
+    version: 8,
+    glyphs: `${window.location.origin}/fonts/{fontstack}/{range}.pbf`,
+    sources: {},
+    layers: [{ id: "background", type: "background", paint: { "background-color": "#f5f2e9" } }],
+  },
 });
-// The basemap is rendered into raster tiles by the server; it sits directly above the background, below all overlays.
+// The basemap geometry is rendered into raster tiles by the server and sits directly above the background, below
+// all overlays. Text stays vector (PMTiles) so labels are placed once for the whole view, not once per tile.
 void Promise.all([tileManifestVersion, new Promise<void>((resolve) => map.once("load", () => resolve()))]).then(([version]) => {
   if (!version) return;
+  // Overlays may already exist when the manifest arrives late; the basemap and labels must stay below the first of them.
+  const before = map.getLayer("coverage-wtp") ? "coverage-wtp" : undefined;
   map.addSource(BASEMAP_ID, basemapSource(version, window.location.origin));
-  // Overlays may already exist when the manifest arrives late; the basemap must stay below the first of them.
-  map.addLayer(BASEMAP_LAYER, map.getLayer("coverage-wtp") ? "coverage-wtp" : undefined);
+  map.addLayer(BASEMAP_LAYER, before);
+  map.addSource("local", labelSource(`pmtiles://${window.location.origin}/tiles/versions/${version}/map.pmtiles`));
+  for (const layer of LABEL_LAYERS) map.addLayer(layer, before);
 });
 map.addControl(new maplibregl.NavigationControl(), "top-right");
 map.on("error", () => { mapStatus.textContent = "Nie można wczytać lokalnej mapy. Sprawdź, czy wygenerowano kafelki."; });

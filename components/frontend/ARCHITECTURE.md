@@ -65,7 +65,7 @@ No project backend, accounts, or server-side project storage.
   (OFL) to render 256 px PNG tiles (xyz zooms 1–17; each is cropped by the internal `tile-padder` from a larger render, so labels crossing tile edges are not cut) from the manifest's current archive, once per
   tile. It serves only the version it loaded at start (other versions give 404).
   Nginx caches rendered tiles in the `tile-cache` volume, keyed by version + z/x/y,
-  and serves `/tiles/raster/<version>/<z>/<x>/<y>.png` with immutable headers
+  and serves geometry-only `/tiles/raster/<version>/<z>/<x>/<y>.png?style=<rev>` (labels are drawn by the browser from PMTiles, glyphs via `/fonts/`) with immutable headers
   (`X-Tile-Cache` MISS/HIT). To adopt new tiles, recreate the frontend container
   (and `docker volume rm` the tile cache to free space; old entries otherwise
   expire). If the renderer cannot start (no manifest), tiles answer 502.

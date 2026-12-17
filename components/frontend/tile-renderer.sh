@@ -1,5 +1,5 @@
 #!/bin/bash
-# Renders the basemap of the tile archive that `current` points to when the container starts.
+# Renders the basemap geometry of the tile archive that `current` points to when the container starts.
 # The style is published under the archive version, so a request for any other version gets 404
 # and the frontend cache can never store tiles of one archive under the key of another.
 set -eu
@@ -19,14 +19,13 @@ cat > "$work/config.json" <<EOF
   "options": {
     "paths": { "root": "$work", "fonts": "fonts", "styles": ".", "pmtiles": "$tiles/versions/$version" },
     "formatQuality": { "png": 90 },
-    "maxSize": 1024,
-    "serveStaticMaps": true,
+    "maxSize": 512,
+    "serveStaticMaps": false,
     "serveAllStyles": false,
-    "serveAllFonts": false
+    "serveAllFonts": true
   },
   "styles": { "$version": { "style": "style.json", "serve_rendered": true, "serve_data": false } },
   "data": { "local": { "pmtiles": "map.pmtiles" } }
 }
 EOF
-NODE_PATH=/usr/src/app/node_modules node /usr/local/bin/tile-padder.js &
 exec /usr/src/app/docker-entrypoint.sh --config "$work/config.json" --bind 127.0.0.1 --port 8082 --silent

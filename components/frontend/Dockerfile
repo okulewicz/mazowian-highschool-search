@@ -47,7 +47,6 @@ COPY components/frontend/nginx.conf /etc/nginx/conf.d/default.conf
 COPY components/frontend/graph-manifest.sh /docker-entrypoint.d/40-graph-manifest.sh
 COPY components/frontend/routing-queue.sh /docker-entrypoint.d/50-routing-queue.sh
 COPY components/frontend/tile-renderer.sh /usr/local/bin/tile-renderer
-COPY components/frontend/tile-padder.js /usr/local/bin/tile-padder.js
 COPY components/frontend/entrypoint.sh /usr/local/bin/frontend-entrypoint
 COPY --from=routing-queue-build /routing-queue /usr/local/bin/routing-queue
 COPY --from=style /app/style.json /opt/render/style.json
