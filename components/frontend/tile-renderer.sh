@@ -42,7 +42,7 @@ renderer=$!
 trap 'kill "$renderer" 2>/dev/null' TERM INT
 
 while kill -0 "$renderer" 2>/dev/null; do
-  sleep "${RELOAD_POLL_SECONDS:-30}"
+  sleep "${RELOAD_POLL_SECONDS:-3}"
   latest=$(current_version 2>/dev/null) || continue
   if [ "$latest" != "$version" ]; then
     version=$latest

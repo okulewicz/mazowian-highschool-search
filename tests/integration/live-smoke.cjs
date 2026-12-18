@@ -5,7 +5,7 @@ const { chromium } = require("playwright");
   try {
     const page = await browser.newPage();
     const tile = page.waitForResponse(
-      (response) => response.url().includes("/tiles/map.pmtiles") && response.status() === 206,
+      (response) => response.url().includes("/tiles/raster/") && response.status() === 200,
       { timeout: 60000 },
     );
     await page.goto("http://frontend.test:8080/");
