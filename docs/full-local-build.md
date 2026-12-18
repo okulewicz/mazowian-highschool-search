@@ -35,7 +35,7 @@ is limited to 8 GB; the Photon index build peaks at about 6 GB).
    refresh keeps the previous usable artifacts.
 
    ```sh
-   docker compose --profile jobs build update frontend
+   APP_VERSION=$(git describe --tags --long --dirty) docker compose --profile jobs build update frontend
    docker compose --profile jobs run --rm update
    ```
 
