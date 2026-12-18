@@ -5,6 +5,11 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+### Fixed
+
+- Local runner image build: bumped the pinned `curl` to `8.5.0-2ubuntu10.17`, as `10.16`
+  is no longer in the Ubuntu archive.
+
 ## [1.4.0] - 2026-12-18
 
 ### Added

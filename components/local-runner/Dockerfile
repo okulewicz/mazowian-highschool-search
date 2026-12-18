@@ -25,7 +25,7 @@ RUN sed -i 's|http://security.ubuntu.com/ubuntu/|http://archive.ubuntu.com/ubunt
         /etc/apt/sources.list.d/ubuntu.sources \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
-        curl=8.5.0-2ubuntu10.16 \
+        curl=8.5.0-2ubuntu10.17 \
         git=1:2.43.0-1ubuntu7.5 \
         libatomic1=14.2.0-4ubuntu2~24.04.2 \
         python3=3.12.3-0ubuntu2.1 \
