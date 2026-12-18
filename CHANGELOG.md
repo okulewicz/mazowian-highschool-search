@@ -9,7 +9,7 @@ All notable changes to this project are documented here, following
 
 - Support banner: on mobile it stays pinned as a slim bar with only the button
   (hides while scrolling down); on desktop the button gets a single gentle
-  highlight (glow, scale and a spiralling arrow) once after 100 s of use,
+  highlight (glow, scale and a spiralling arrow) once per tab session after 100 s of use,
   skipped with reduced motion or once the link was clicked (remembered in the
   browser only) (#196).
 ### Fixed

@@ -2,6 +2,7 @@ export const SUPPORT_NUDGE_DELAY_MS = 100_000;
 const NUDGE_DURATION_MS = 2_500;
 const HIDE_AFTER_SCROLL_PX = 120;
 const CLICKED_KEY = "support-link-clicked";
+const SHOWN_KEY = "support-nudge-shown";
 
 function supportClicked(): boolean {
   try { return localStorage.getItem(CLICKED_KEY) === "1"; } catch { return false; }
@@ -55,7 +56,7 @@ function flyArrow(link: HTMLElement): void {
 
 /**
  * Support banner behaviour: on desktop one brief highlight after 100 s
- * (skipped once the link was clicked); on mobile the sticky bar slides away
+ * (once per tab session, skipped once the link was clicked); on mobile the sticky bar slides away
  * while scrolling down and returns when scrolling up.
  */
 export function setupSupportNudge(): void {
@@ -70,12 +71,28 @@ export function setupSupportNudge(): void {
     try { localStorage.setItem(CLICKED_KEY, "1"); } catch { /* storage unavailable */ }
   });
 
-  window.setTimeout(() => {
-    if (clicked || !desktop.matches || reduced.matches || document.hidden) return;
+  const alreadyShown = () => {
+    try { return sessionStorage.getItem(SHOWN_KEY) === "1"; } catch { return false; }
+  };
+  const runCue = () => {
+    if (clicked || alreadyShown() || !desktop.matches || reduced.matches) return;
+    try { sessionStorage.setItem(SHOWN_KEY, "1"); } catch { /* storage unavailable */ }
     link.classList.add("nudge");
     window.setTimeout(() => link.classList.remove("nudge"), NUDGE_DURATION_MS);
     flyArrow(link);
+  };
+  window.setTimeout(() => {
+    if (!document.hidden) { runCue(); return; }
+    // Wait for the user to come back to the tab instead of dropping the cue.
+    const onVisible = () => {
+      if (document.hidden) return;
+      document.removeEventListener("visibilitychange", onVisible);
+      runCue();
+    };
+    document.addEventListener("visibilitychange", onVisible);
   }, SUPPORT_NUDGE_DELAY_MS);
+
+  banner.addEventListener("focusin", () => banner.classList.remove("support-hidden"));
 
   let lastY = window.scrollY;
   window.addEventListener("scroll", () => {
