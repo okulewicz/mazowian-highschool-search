@@ -26,7 +26,7 @@ function flyArrow(link: HTMLElement): void {
     const t = i / 40;
     const p = point(t);
     const q = point(Math.min(1, t + 0.01));
-    const angle = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI + 180;
+    const angle = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
     frames.push({
       transform: `translate(${p.x}px, ${p.y}px) rotate(${angle}deg) scale(${1 - t * 0.4})`,
       opacity: t < 0.1 ? t * 10 : t > 0.9 ? (1 - t) * 10 : 1,
