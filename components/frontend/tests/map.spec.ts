@@ -133,7 +133,8 @@ test("renders the basemap from versioned raster tiles with a persistent server c
   // A second request for the same tile is served from the shared nginx cache, not rendered again.
   const again = await request.get(response.url());
   expect(again.headers()["x-tile-cache"]).toBe("HIT");
-  expect(requests.filter((url) => /\.pmtiles|glyphs|fonts/i.test(url))).toEqual([]);
+  // Labels are drawn in the browser from the versioned PMTiles archive.
+  await expect.poll(() => requests.some((url) => /\/tiles\/versions\/[0-9a-f]{64}\/map\.pmtiles$/.test(url))).toBe(true);
   await expect(page.locator("#map-status")).toBeEmpty();
 });
 
