@@ -58,15 +58,27 @@ No project backend, accounts, or server-side project storage.
   when the style omits a glyph URL, using the browser's sans-serif font;
   appearance depends on the device. No external font or tile service is
   contacted.
-- The client fetches the tile manifest at page load and requests the
-  immutable versioned archive with its output SHA-256 in the URL. HTML and
-  the legacy `current` archive are not stored, while Vite's content-hashed assets
-  and versioned archives are cacheable for one year. If the manifest is
-  unavailable or invalid, a visible warning accompanies fallback to the
-  uncached `current` archive. Existing tiles need not be rebuilt for style
-  changes. Version directories must remain available to clients while in use.
-  Nginx gzip-compresses JavaScript, CSS, JSON and HTML for clients that accept
-  it; PMTiles range responses remain uncompressed.
+- Raster basemap: the browser does not decode PMTiles. The frontend image also
+  runs tileserver-gl (loopback port 8082, started by `frontend-entrypoint` next
+  to nginx; image base is tileserver-gl on Ubuntu with Ubuntu's nginx). It uses the
+  `src/map-style.ts` style baked at build time and Noto Sans Regular glyphs
+  (OFL) to render 256 px PNG tiles (xyz zooms 1–17; each is cropped by the internal `tile-padder` from a larger render, so labels crossing tile edges are not cut) from the manifest's current archive, once per
+  tile. It serves only the version it loaded at start (other versions give 404).
+  Nginx caches rendered tiles in the `tile-cache` volume, keyed by version + z/x/y,
+  and serves geometry-only `/tiles/raster/<version>/<z>/<x>/<y>.png?style=<rev>` (labels are drawn by the browser from PMTiles, glyphs via `/fonts/`) with immutable headers
+  (`X-Tile-Cache` MISS/HIT). The renderer polls `tiles/current` and reloads itself (SIGHUP) when a
+  data update publishes a new archive; the cache key includes the archive version and `style` revision.
+  `docker volume rm` the tile cache to free space; old entries otherwise expire. If the renderer cannot start (no manifest), tiles answer 502.
+  stops, county boundaries and WTP coverage stay client-side GeoJSON. If the
+  manifest is invalid the UI warns and shows no basemap; there is no fallback.
+- The client fetches the tile manifest at page load and builds the raster URL
+  from its version. HTML and the manifest are not stored, while Vite's
+  content-hashed assets and raster tiles are cacheable for one year. Nginx
+  gzip-compresses JavaScript, CSS, JSON and HTML for clients that accept it.
+- The footer shows the app version on the right, from `git describe --tags
+  --long` passed as the `APP_VERSION` build argument: `1.3.4` for a clean tag,
+  `1.3.4+7 (abc1234)` after commits, `, zmiany lokalne` when dirty, `dev` when
+  unknown.
 - Nginx serves only `/.well-known/pki-validation/C6AD70B2815C674175A9DF2B604E7FA4.txt`
   from the host directory `PKI_VALIDATION_DIR` (default
   `/run/secrets/pki-validation`), mounted read-only at `/var/www/pki-validation`.

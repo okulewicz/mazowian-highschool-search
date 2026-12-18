@@ -161,9 +161,19 @@ try:
             time.sleep(0.5)
     if b"Mapa dojazdu" not in html:
         raise RuntimeError("Frontend did not serve its page")
-    status, tile = request("http://web:8080/tiles/map.pmtiles", headers={"Range": "bytes=0-127"})
-    if status != 206 or not tile.startswith(b"PMTiles"):
-        raise RuntimeError("Frontend did not serve PMTiles range requests")
+    _, tile_manifest = request("http://web:8080/tiles/manifest.json")
+    tile_version = json.loads(tile_manifest)["version"]
+    # The renderer starts alongside nginx and may still be loading its archive on the first request.
+    for attempt in range(30):
+        try:
+            status, tile = request(f"http://web:8080/tiles/raster/{tile_version}/5/17/10.png")
+            break
+        except urllib.error.HTTPError:
+            if attempt == 29:
+                raise
+            time.sleep(1)
+    if status != 200 or not tile.startswith(b"\x89PNG"):
+        raise RuntimeError("Frontend did not serve a rendered raster tile")
     _, proxy_result = request("http://web:8080/otp/gtfs/v1", body, headers)
     if json.loads(proxy_result).get("errors"):
         raise RuntimeError("Frontend routing proxy rejected the query")

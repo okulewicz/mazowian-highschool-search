@@ -8,10 +8,12 @@ services:
       dockerfile: components/frontend/Dockerfile
       args:
         REVISION: ${FRONTEND_REVISION:-unknown}
+        APP_VERSION: ${APP_VERSION:-}
     ports:
       - "${FRONTEND_BIND_ADDRESS:-127.0.0.1}:${FRONTEND_PORT:-8088}:8080"
     volumes:
       - transport-data:/data:ro
+      - tile-cache:/var/cache/nginx/tiles
       - ${PKI_VALIDATION_DIR:-/run/secrets/pki-validation}:/var/www/pki-validation:ro
     networks:
       default:
@@ -19,6 +21,7 @@ services:
           - frontend.test
     depends_on:
       - otp
+    mem_limit: 2g
     restart: unless-stopped
 
   otp:
@@ -141,6 +144,7 @@ volumes:
   transport-data:
     name: mazowian-highschool-data
   geocoder-work:
+  tile-cache:
 
 networks:
   default:

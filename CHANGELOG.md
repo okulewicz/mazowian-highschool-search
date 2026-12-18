@@ -3,6 +3,26 @@
 All notable changes to this project are documented here, following
 [Keep a Changelog 1.0.0](https://keepachangelog.com/pl/1.0.0/).
 
+## [Unreleased]
+
+## [1.4.0] - 2026-12-18
+
+### Added
+
+- Server-side raster tile renderer (tileserver-gl inside the frontend image) with a persistent nginx
+  cache renders the basemap geometry; labels, stops and overlays stay vector in the browser (#194).
+- Footer shows the app version from the git tag, with commits-after-tag count
+  for local pre-releases (#194).
+
+### Fixed
+
+- Overlays (schools, WTP, counties) no longer disappear when the vector sources load slowly; stop dots are vector.
+- Raster basemap tiles are 256 px and geometry-only; place, street (major from zoom 13, others from 15) and stop labels are drawn in the browser from PMTiles, so labels are never cut at tile edges. Districts appear from zoom 10, villages from 10 and hamlets from 12. HiDPI screens get 512 px (@2x) tiles for sharp roads (#194).
+
+### Removed
+
+- Client-side PMTiles geometry rendering; PMTiles is now used for labels only (#194).
+
 ## [1.3.4] - 2026-12-17
 
 ### Changed
