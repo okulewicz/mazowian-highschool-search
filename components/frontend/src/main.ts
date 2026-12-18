@@ -11,7 +11,10 @@ import { setupClassesView } from "./classes-view";
 import { setColumnCollapsed, setupColumns } from "./columns";
 import { groupMapSchools, MAP_SCHOOL_TYPES, type MapSchool } from "./school-map";
 import { loadSchoolManifest, renderProvenance } from "./provenance-view";
+import { setupSupportNudge } from "./support-nudge";
 import "./style.css";
+
+setupSupportNudge();
 
 const byId = <T extends HTMLElement>(id: string): T => {
   const element = document.getElementById(id);

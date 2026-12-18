@@ -5,6 +5,12 @@ All notable changes to this project are documented here, following
 
 ## [Unreleased]
 
+### Added
+
+- Support banner: on mobile it stays pinned as a slim bar with only the button
+  (hides while scrolling down); on desktop the button gets a single gentle
+  highlight after 100 s of use, skipped after a click or with reduced motion (#196).
+
 ## [1.4.0] - 2026-12-18
 
 ### Added
