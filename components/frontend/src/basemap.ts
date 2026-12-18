@@ -6,6 +6,7 @@ export const BASEMAP_ID = "basemap";
 export function tileVersion(manifest: unknown): string | null {
   if (!manifest || typeof manifest !== "object" || !("schema_version" in manifest) || manifest.schema_version !== 1) return null;
   if (!("version" in manifest) || typeof manifest.version !== "string" || !/^[0-9a-f]{64}$/.test(manifest.version)) return null;
+  if (!("tiles_sha256" in manifest) || typeof manifest.tiles_sha256 !== "string" || !/^[0-9a-f]{64}$/.test(manifest.tiles_sha256)) return null;
   return manifest.version;
 }
 
