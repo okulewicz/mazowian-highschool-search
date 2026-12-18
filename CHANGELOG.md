@@ -3,13 +3,21 @@
 All notable changes to this project are documented here, following
 [Keep a Changelog 1.0.0](https://keepachangelog.com/pl/1.0.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- Support banner: the desktop cue now shows once per tab session (not on every reload),
+  waits for the tab to become visible, and keyboard focus reveals the mobile bar when
+  it is scrolled away (#196).
+
 ## [1.4.1]
 
 ### Added
 
 - Support banner: on mobile it stays pinned as a slim bar with only the button
   (hides while scrolling down); on desktop the button gets a single gentle
-  highlight (glow, scale and a spiralling arrow) once per tab session after 100 s of use,
+  highlight (glow, scale and a spiralling arrow) once after 100 s of use,
   skipped with reduced motion or once the link was clicked (remembered in the
   browser only) (#196).
 ### Fixed

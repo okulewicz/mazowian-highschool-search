@@ -39,6 +39,21 @@ test.describe("desktop support nudge", () => {
     await expect(page.locator(`${link}.nudge`)).toHaveCount(0);
   });
 
+  test("waits for the tab to become visible", async ({ page }) => {
+    await page.clock.install();
+    await page.goto("/");
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    });
+    await page.clock.fastForward(101_000);
+    await expect(page.locator(`${link}.nudge`)).toHaveCount(0);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect(page.locator(`${link}.nudge`)).toHaveCount(1);
+  });
+
   test("respects reduced motion", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.clock.install();
