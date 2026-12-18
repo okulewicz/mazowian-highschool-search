@@ -3,7 +3,7 @@
 All notable changes to this project are documented here, following
 [Keep a Changelog 1.0.0](https://keepachangelog.com/pl/1.0.0/).
 
-## [Unreleased]
+## [1.4.1]
 
 ### Added
 
@@ -12,6 +12,10 @@ All notable changes to this project are documented here, following
   highlight (glow, scale and a spiralling arrow) once after 100 s of use,
   skipped with reduced motion or once the link was clicked (remembered in the
   browser only) (#196).
+### Fixed
+
+- Local runner image build: bumped the pinned `curl` to `8.5.0-2ubuntu10.17`, as `10.16`
+  is no longer in the Ubuntu archive.
 
 ## [1.4.0] - 2026-12-18
 
