@@ -29,6 +29,31 @@ test.describe("desktop support nudge", () => {
     await expect(page.locator(`${link}.nudge`)).toHaveCount(0);
   });
 
+  test("does not repeat after a reload in the same tab", async ({ page }) => {
+    await page.clock.install();
+    await page.goto("/");
+    await page.clock.fastForward(101_000);
+    await expect(page.locator(`${link}.nudge`)).toHaveCount(1);
+    await page.reload();
+    await page.clock.fastForward(110_000);
+    await expect(page.locator(`${link}.nudge`)).toHaveCount(0);
+  });
+
+  test("waits for the tab to become visible", async ({ page }) => {
+    await page.clock.install();
+    await page.goto("/");
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    });
+    await page.clock.fastForward(101_000);
+    await expect(page.locator(`${link}.nudge`)).toHaveCount(0);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect(page.locator(`${link}.nudge`)).toHaveCount(1);
+  });
+
   test("respects reduced motion", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.clock.install();
@@ -49,6 +74,16 @@ test.describe("mobile support bar", () => {
     await page.evaluate(() => window.scrollTo(0, 600));
     await expect(banner).toHaveClass(/support-hidden/);
     await page.evaluate(() => window.scrollTo(0, 300));
+    await expect(banner).not.toHaveClass(/support-hidden/);
+  });
+
+  test("keyboard focus reveals a hidden bar", async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(() => { document.body.style.minHeight = "3000px"; });
+    const banner = page.locator(".support-banner");
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await expect(banner).toHaveClass(/support-hidden/);
+    await page.locator(link).focus();
     await expect(banner).not.toHaveClass(/support-hidden/);
   });
 

@@ -154,7 +154,7 @@ browsing, a short readable comparison once chosen.
   above the header; support must not be presented as a transaction. On
   narrow screens the banner is a sticky button-only bar that slides away while
   scrolling down; on desktop `src/support-nudge.ts` highlights the button once
-  after 100 s with a spiralling arrow, glow and scale (once per page load; skipped
+  after 100 s with a spiralling arrow, glow and scale (once per tab session via `sessionStorage`, deferred while the tab is hidden; skipped
   with reduced motion or once the link was clicked, remembered in browser
   `localStorage` key `support-link-clicked`; no telemetry, #196). The footer
   links to sources and retains OSM attribution. The
