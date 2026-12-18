@@ -10,6 +10,9 @@ body { margin: 0; display: flex; flex-direction: column; height: 100vh; height: 
 .support-banner a { padding: .3rem .8rem; border-radius: 999px; background: #67358a; color: white; font-weight: 700; text-decoration: none; }
 .support-banner a:hover, .support-banner a:focus-visible { background: #4a2367; }
 .support-banner a.nudge { animation: support-nudge 2.5s ease-in-out 1; }
+.support-banner a { position: relative; }
+.nudge-arrow, .nudge-dust { position: absolute; right: 0; top: 50%; margin-top: -.6em; pointer-events: none; color: #e0a800; text-shadow: 0 0 8px #ffd54f, 0 0 16px #ffb300; line-height: 1; z-index: 60; }
+.nudge-dust { font-size: .7rem; }
 @keyframes support-nudge {
   0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgb(103 53 138 / 0); }
   40%, 60% { transform: scale(1.1); box-shadow: 0 0 14px 5px rgb(103 53 138 / .45); }
